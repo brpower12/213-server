@@ -463,6 +463,8 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
       <input id="fAlliance" maxlength="20" autocomplete="organization" enterkeyhint="next"></div>
     <div class="field"><label><span id="tNick"></span> <b>*</b></label>
       <input id="fNick" maxlength="40" autocomplete="nickname" enterkeyhint="next"></div>
+    <div class="field"><label for="fGameUid"><span id="tGameUid"></span> <span class="opt" id="tGameUidOptional"></span></label>
+      <input id="fGameUid" type="text" inputmode="numeric" maxlength="32" autocomplete="off" enterkeyhint="next"></div>
     <div class="row2">
       <div class="field"><label><span id="tTroop"></span> <b>*</b></label>
         <select id="fTroop"></select></div>
@@ -571,6 +573,7 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 
 <script>
 let sb=null, lang='ko', submitting=false, voteSubmitting=false;
+const pendingPowerUidRequests=new Map();
 let publicPolls=[], selectedPublicPollId=null, currentPage='home';
 let latestVoteReceipt=null;
 let voteStatusRequestSeq=0;
@@ -608,6 +611,9 @@ ko:{
   guide:'📸 입력 예시',
   alliance:'연맹', alliancePh:'예: NXT, AST',
   nick:'게임 닉네임', nickPh:'게임 내 닉네임을 정확히 입력',
+  gameUid:'게임 UID', gameUidPh:'게임 UID 숫자 16자리', errGameUid:'게임 UID는 숫자 16자리로 입력해 주세요.', gameUidUnavailable:'UID를 포함한 제출을 지금 이용할 수 없습니다. 입력은 유지했습니다. 운영진에게 문의하거나 UID를 비운 뒤 제출해 주세요.',
+  gameUidSubmitUnconfirmed:'UID 제출 결과를 확인하지 못했습니다. 같은 화면에서 입력을 그대로 두고 다시 시도해 주세요.', gameUidRequestConflict:'이 요청 번호로 다른 제출 내용이 접수됐습니다. 재제출하기 전에 운영진에게 문의해 주세요.',
+  gameUidIdentityChanged:'연맹이나 닉네임이 바뀌었습니다. UID를 포함하려면 다시 입력해 주세요.',
   troop:'주병종', troopPrompt:'선택', troops:['슈터','파이터','라이더'],
   shelter:'산업 레벨', shelterPh:'예: 4, 7, 10',
   s1:'1편대 전투력', s1Ph:'예: 6.22G',
@@ -628,6 +634,9 @@ en:{
   guide:'📸 Example',
   alliance:'Alliance', alliancePh:'e.g. NXT, AST',
   nick:'In-game Nickname', nickPh:'Exact in-game nickname',
+  gameUid:'In-game UID', gameUidPh:'Enter your 16-digit game UID', errGameUid:'Enter a game UID with exactly 16 digits.', gameUidUnavailable:'Submitting with a UID is unavailable right now. Your entries are still here. Contact staff or clear the UID to submit.',
+  gameUidSubmitUnconfirmed:'We could not confirm your UID submission. Retry on this page with the same entries.', gameUidRequestConflict:'This request number was used with different entries. Contact staff before submitting again.',
+  gameUidIdentityChanged:'The alliance or nickname changed. Enter the UID again to include it.',
   troop:'Main Troop Type', troopPrompt:'Select', troops:['Shooter','Fighter','Rider'],
   shelter:'Industry Level', shelterPh:'e.g. 4, 7, 10',
   s1:'Squad 1 Combat Power', s1Ph:'e.g. 6.22G',
@@ -648,6 +657,9 @@ ja:{
   guide:'📸 入力例',
   alliance:'同盟', alliancePh:'例: NXT, AST',
   nick:'ゲーム内ニックネーム', nickPh:'正確なゲーム内ニックネーム',
+  gameUid:'ゲーム内UID', gameUidPh:'ゲーム内UIDの数字16桁', errGameUid:'ゲーム内UIDは数字16桁で入力してください。', gameUidUnavailable:'現在、UIDを含めた提出は利用できません。入力内容は残っています。運営側に問い合わせるか、UIDを空欄にして提出してください。',
+  gameUidSubmitUnconfirmed:'UIDを含む提出結果を確認できませんでした。この画面で入力内容を変えずに再試行してください。', gameUidRequestConflict:'このリクエスト番号は別の入力内容で使用されています。再提出する前に運営側にお問い合わせください。',
+  gameUidIdentityChanged:'連盟またはニックネームが変更されました。UIDを含める場合は再入力してください。',
   troop:'主力兵種', troopPrompt:'選択', troops:['シューター','ファイター','ライダー'],
   shelter:'産業レベル', shelterPh:'例: 4, 7, 10',
   s1:'第1部隊戦力', s1Ph:'例: 6.22G',
@@ -668,6 +680,9 @@ zh:{
   guide:'📸 填写示例',
   alliance:'联盟', alliancePh:'例：NXT, AST',
   nick:'游戏昵称', nickPh:'请准确输入游戏内昵称',
+  gameUid:'游戏UID', gameUidPh:'输入16位数字的游戏UID', errGameUid:'请输入16位数字的游戏UID。', gameUidUnavailable:'目前无法提交带UID的信息。填写内容已保留。请联系管理员，或清空UID后提交。',
+  gameUidSubmitUnconfirmed:'无法确认带UID的提交结果。请在此页面保留原有填写内容并重试。', gameUidRequestConflict:'此请求编号已用于其他填写内容。再次提交前请联系管理员。',
+  gameUidIdentityChanged:'联盟或昵称已变更。如需提交 UID，请重新输入。',
   troop:'主兵种', troopPrompt:'请选择', troops:['射手','战士','骑手'],
   shelter:'产业等级', shelterPh:'例：4, 7, 10',
   s1:'第1编队战力', s1Ph:'例：6.22G',
@@ -827,6 +842,7 @@ function setLang(l){
   $('tGuide').textContent=t.guide;
   $('tAlliance').textContent=t.alliance; $('fAlliance').placeholder=t.alliancePh;
   $('tNick').textContent=t.nick; $('fNick').placeholder=t.nickPh;
+  $('tGameUid').textContent=t.gameUid; $('tGameUidOptional').textContent=t.opt; $('fGameUid').placeholder=t.gameUidPh;
   $('tTroop').textContent=t.troop;
   const cur=$('fTroop').value;
   $('fTroop').innerHTML=`<option value="">${t.troopPrompt}</option>`+TROOP_CANON.map((c,i)=>`<option value="${c}">${t.troops[i]}</option>`).join('');
@@ -1298,6 +1314,15 @@ $('vSquad1Input').addEventListener('input',updateVotePreview);
 });
 
 
+function newPowerUidRequestId(){
+  if(typeof crypto.randomUUID==='function')return crypto.randomUUID();
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&15)|64;
+  bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+
 async function doSubmit(){
   if(submitting)return;
   if(!ensureSubmissionService())return;
@@ -1305,6 +1330,13 @@ async function doSubmit(){
   const t=I18N[lang]||I18N.ko,alliance=$('fAlliance').value.trim(),nickname=$('fNick').value.trim();
   if(!alliance){showFieldError('fAlliance',t.errAlliance,'formMsg');return;}
   if(!nickname){showFieldError('fNick',t.errNick,'formMsg');return;}
+  if(syncPowerUidIdentity()){
+    renderPowerDraftNotice();
+    showFieldError('fGameUid',t.gameUidIdentityChanged,'formMsg');
+    return;
+  }
+  const gameUid=normalizeNumericText($('fGameUid').value).trim();
+  if(gameUid&&!/^[0-9]{16}$/.test(gameUid)){showFieldError('fGameUid',t.errGameUid,'formMsg');return;}
   const troop=$('fTroop').value;
   if(!troop){showFieldError('fTroop',t.errTroop,'formMsg');return;}
   const industry=normalizeNumericText($('fShelter').value).trim().replace(/\s/g,'');
@@ -1323,32 +1355,45 @@ async function doSubmit(){
   const kills=parseKills($('fKills').value);
   if(kills!==null&&(!Number.isSafeInteger(kills)||kills<0)){showFieldError('fKills',t.errKills,'formMsg');return;}
   const troopText=$('fTroop').selectedOptions[0]?.textContent||troop;
-  const lines=[t.alliance+': '+alliance.toUpperCase(),t.nick+': '+nickname,t.troop+': '+troopText,t.shelter+': '+industry];
+  const lines=[t.alliance+': '+alliance.toUpperCase(),t.nick+': '+nickname];
+  if(gameUid)lines.push(t.gameUid+': '+gameUid);
+  lines.push(t.troop+': '+troopText,t.shelter+': '+industry);
   powers.forEach((value,index)=>{if(value!==null)lines.push(t.squadWord[index]+': '+fmtG(value));});
   if(kills!==null)lines.push(t.kills+': '+kills.toLocaleString(pollLocale()));
   if(!confirm(t.confirmQ+'\n\n'+lines.join('\n')))return;
   submitting=true;setPowerInputsBusy(true);$('submitBtn').disabled=true;$('submitBtn').textContent=t.submitting;
   $('formMsg').style.color='var(--muted)';$('formMsg').textContent=t.submitting;
-  let response=null,requestFailed=false;
+  let response=null,requestFailed=false,requestKey=null;
   try{
-    response=await sb.rpc('submit_power',{
+    const payload={
       p_server:'213',p_alliance:alliance,p_nickname:nickname,p_troop:troop,p_shelter:industry,
       p_s1:powers[0],p_s2:powers[1],p_s3:powers[2],p_s4:powers[3],p_kills:kills
-    });
+    };
+    if(gameUid){
+      payload.p_game_uid=gameUid;
+      requestKey=JSON.stringify(payload);
+      if(!pendingPowerUidRequests.has(requestKey))pendingPowerUidRequests.set(requestKey,newPowerUidRequestId());
+      payload.p_request_id=pendingPowerUidRequests.get(requestKey);
+    }
+    response=await sb.rpc(gameUid?'submit_power_with_uid':'submit_power',payload);
   }catch(_error){requestFailed=true;}
   finally{
     submitting=false;setPowerInputsBusy(false);$('submitBtn').disabled=!submissionServiceReady();$('submitBtn').textContent=(I18N[lang]||I18N.ko).submit;
   }
   const current=I18N[lang]||I18N.ko;
-  if(requestFailed||response?.error){showFieldError('',current.submitUnconfirmed,'formMsg');return;}
+  if(gameUid&&response?.error?.code==='PGRST202'){showFieldError('fGameUid',current.gameUidUnavailable,'formMsg');return;}
+  const unconfirmed=gameUid?current.gameUidSubmitUnconfirmed:current.submitUnconfirmed;
+  if(requestFailed||response?.error){showFieldError('',unconfirmed,'formMsg');return;}
   if(response?.data!=='ok'){
-    const errors={no_nickname:['fNick',current.errNick],no_alliance:['fAlliance',current.errAlliance],no_troop:['fTroop',current.errTroop],no_shelter:['fShelter',current.errShelter],bad_shelter:['fShelter',current.errShelter],too_long:['',current.errLong],bad_power:['fS1',current.errS1]};
-    const error=Object.prototype.hasOwnProperty.call(errors,response?.data)?errors[response.data]:['',current.submitUnconfirmed];
+    const errors={request_conflict:['',current.gameUidRequestConflict],no_nickname:['fNick',current.errNick],bad_game_uid:['fGameUid',current.errGameUid],no_alliance:['fAlliance',current.errAlliance],no_troop:['fTroop',current.errTroop],no_shelter:['fShelter',current.errShelter],bad_shelter:['fShelter',current.errShelter],too_long:['',current.errLong],bad_power:['fS1',current.errS1]};
+    const error=Object.prototype.hasOwnProperty.call(errors,response?.data)?errors[response.data]:['',unconfirmed];
     showFieldError(error[0],error[1],'formMsg');return;
   }
-  latestPowerReceipt={alliance:alliance.toUpperCase(),nickname,troop,industry,powers:powers.slice(),kills};
+  if(requestKey!==null)pendingPowerUidRequests.delete(requestKey);
+  latestPowerReceipt={alliance:alliance.toUpperCase(),nickname,gameUid,troop,industry,powers:powers.slice(),kills};
   ['fAlliance','fNick','fTroop','fShelter'].forEach(id=>writeSubmitPreference('sub_'+id,$(id).value));
   renderPowerDoneSummary();
+  $('fGameUid').value='';
   ['fS1','fS2','fS3','fS4','fKills'].forEach(id=>{$(id).value='';});
   ['pS1','pS2','pS3','pS4','pS5'].forEach(id=>{$(id).textContent='';$(id).classList.remove('bad');});
   syncPowerUnitButtons();
@@ -1573,7 +1618,9 @@ function renderPowerDoneSummary(){
   const receipt=latestPowerReceipt;if(!receipt)return;
   const t=I18N[lang]||I18N.ko;
   const troopIndex=TROOP_CANON.indexOf(receipt.troop);
-  const details=[[t.troop,t.troops[troopIndex]||receipt.troop],[t.shelter,receipt.industry]];
+  const details=[];
+  if(receipt.gameUid)details.push([t.gameUid,receipt.gameUid]);
+  details.push([t.troop,t.troops[troopIndex]||receipt.troop],[t.shelter,receipt.industry]);
   receipt.powers.forEach((value,index)=>{if(value!==null)details.push([t.squadWord[index],fmtG(value)]);});
   if(receipt.kills!==null)details.push([t.kills,receipt.kills.toLocaleString(pollLocale())]);
   $('doneSummary').innerHTML='<b>'+escapeHtml(receipt.alliance)+' / '+escapeHtml(receipt.nickname)+'</b>'+
@@ -1616,7 +1663,7 @@ let submissionRuntimeFailed=false;
 const POWER_DRAFT_KEY='213_power_draft_v1';
 const POWER_DRAFT_TTL=24*60*60*1000;
 const POWER_DRAFT_FIELDS=['fS1','fS2','fS3','fS4','fKills'];
-let currentPowerDraft=null;
+let currentPowerDraft=null, powerUidIdentity=null;
 
 function submissionServiceReady(){return !submissionRuntimeFailed&&Boolean(sb&&typeof sb.rpc==='function');}
 function renderConnectionStatus(){
@@ -1653,6 +1700,28 @@ function handleSubmissionRuntimeError(){
 function removeSubmitPreference(key){try{window.localStorage.removeItem(key);return true;}catch(_error){return false;}}
 function powerDraftIdentity(){return {alliance:String($('fAlliance').value||'').normalize('NFKC').trim().toUpperCase(),nickname:String($('fNick').value||'').normalize('NFKC').trim()};}
 function samePowerDraftIdentity(a,b){return Boolean(a&&b&&a.alliance===b.alliance&&a.nickname===b.nickname);}
+function syncPowerUidIdentity(){
+  const field=$('fGameUid'),identity=powerDraftIdentity();
+  if(!powerUidIdentity||samePowerDraftIdentity(powerUidIdentity,identity)){
+    if(field.value.trim()&&identity.alliance&&identity.nickname)powerUidIdentity=identity;
+    return false;
+  }
+  const previousIdentity=powerUidIdentity, hadUid=Boolean(field.value.trim());
+  field.value='';
+  powerUidIdentity=null;
+  pendingPowerUidRequests.clear();
+  if(currentPowerDraft?.fields.fGameUid&&samePowerDraftIdentity(currentPowerDraft.identity,previousIdentity)){
+    const {restored,...draft}={...currentPowerDraft,fields:{...currentPowerDraft.fields}};
+    delete draft.fields.fGameUid;
+    if(POWER_DRAFT_FIELDS.some(id=>String(draft.fields[id]??'').trim())){
+      writeSubmitPreference(POWER_DRAFT_KEY,JSON.stringify(draft));
+      currentPowerDraft={...draft,restored};
+    }else{
+      clearPowerDraft();
+    }
+  }
+  return hadUid;
+}
 function renderPowerDraftNotice(){
   const panel=$('powerDraftNotice');if(!panel)return;
   const t=I18N[lang]||I18N.ko,draft=currentPowerDraft;
@@ -1664,9 +1733,10 @@ function renderPowerDraftNotice(){
   $('powerDraftMessage').textContent=(draft.restored?t.draftRestored:t.draftSaved)+' '+t.draftSavedAt+' '+time;
 }
 function savePowerDraft(){
+  syncPowerUidIdentity();
   const identity=powerDraftIdentity();
   if(!identity.alliance||!identity.nickname)return false;
-  const fields=Object.fromEntries(POWER_DRAFT_FIELDS.map(id=>[id,$(id).value.slice(0,id==='fKills'?20:16)]));
+  const fields=Object.fromEntries([...POWER_DRAFT_FIELDS,'fGameUid'].map(id=>[id,$(id).value.slice(0,$(id).maxLength)]));
   if(!Object.values(fields).some(value=>value.trim())){clearPowerDraft();return false;}
   const draft={version:1,savedAt:Date.now(),identity,fields};
   if(!writeSubmitPreference(POWER_DRAFT_KEY,JSON.stringify(draft)))return false;
@@ -1679,7 +1749,11 @@ function restorePowerDraft(){
   const age=Date.now()-Number(draft.savedAt);
   if(draft.version!==1||!Number.isFinite(age)||age<0||age>POWER_DRAFT_TTL||!draft.fields||typeof draft.fields!=='object'||!draft.identity){removeSubmitPreference(POWER_DRAFT_KEY);return false;}
   if(!samePowerDraftIdentity(draft.identity,powerDraftIdentity()))return false;
-  if(POWER_DRAFT_FIELDS.some(id=>$(id).value.trim()))return false;
+  if($('fGameUid').value.trim()||POWER_DRAFT_FIELDS.some(id=>$(id).value.trim()))return false;
+  if(typeof draft.fields.fGameUid==='string'){
+    $('fGameUid').value=draft.fields.fGameUid.slice(0,$('fGameUid').maxLength);
+    syncPowerUidIdentity();
+  }
   POWER_DRAFT_FIELDS.forEach((id,index)=>{
     const value=draft.fields[id];$(id).value=typeof value==='string'?value.slice(0,id==='fKills'?20:16):'';refreshPreview(id,'pS'+(index+1));
   });
@@ -1688,18 +1762,26 @@ function restorePowerDraft(){
 function clearPowerDraft(){removeSubmitPreference(POWER_DRAFT_KEY);currentPowerDraft=null;renderPowerDraftNotice();}
 function discardPowerDraft(){
   if(submitting)return;
-  clearPowerDraft();POWER_DRAFT_FIELDS.forEach((id,index)=>{$(id).value='';refreshPreview(id,'pS'+(index+1));});
+  clearPowerDraft();$('fGameUid').value='';POWER_DRAFT_FIELDS.forEach((id,index)=>{$(id).value='';refreshPreview(id,'pS'+(index+1));});
   syncPowerUnitButtons();clearFieldErrors('formView');$('fS1').focus({preventScroll:true});
 }
 function setupPowerDraft(){
   POWER_DRAFT_FIELDS.forEach(id=>$(id).addEventListener('input',savePowerDraft));
-  ['fAlliance','fNick'].forEach(id=>$(id).addEventListener('input',renderPowerDraftNotice));
+  $('fGameUid').addEventListener('input',()=>{
+    const identity=powerDraftIdentity();
+    if(identity.alliance&&identity.nickname)powerUidIdentity=identity;
+    savePowerDraft();
+  });
+  ['fAlliance','fNick'].forEach(id=>$(id).addEventListener('input',()=>{
+    syncPowerUidIdentity();
+    renderPowerDraftNotice();
+  }));
 }
 
 
 Object.entries({"ko":{"powerUnitRequired":"전투력 단위를 선택해 주세요. 예: 99M / 6.22G","powerUnitLabel":"전투력 단위","powerUseG":"G 단위 적용","powerUseM":"M 단위 적용","badNum":"숫자와 G/M 단위를 확인해 주세요. 예: 100M / 6.22G","errKills":"킬수는 0 이상의 정수로 입력해 주세요. 예: 27,066,265","submitUnconfirmed":"제출 결과를 확인하지 못했습니다. 입력 내용은 유지했습니다. 다시 제출하기 전에 운영진에게 접수 여부를 확인해 주세요."},"en":{"powerUnitRequired":"Choose G or M for this value, for example 99M or 6.22G.","powerUnitLabel":"Combat power unit","powerUseG":"Use G units","powerUseM":"Use M units","badNum":"Check the number and its G/M unit, for example 100M or 6.22G.","errKills":"Enter a whole-number kill count of 0 or more, for example 27,066,265.","submitUnconfirmed":"We could not confirm whether your submission was saved. Your entries are still here. Please check with staff before submitting again."},"ja":{"powerUnitRequired":"この値にはGまたはMを付けてください。例：99M / 6.22G","powerUnitLabel":"戦闘力の単位","powerUseG":"単位をGにする","powerUseM":"単位をMにする","badNum":"数値とG/Mの単位をご確認ください。例：100M / 6.22G","errKills":"キル数は0以上の整数で入力してください。例：27,066,265","submitUnconfirmed":"送信結果を確認できませんでした。入力内容は残っています。再送信する前に運営側へ受付状況をご確認ください。"},"zh":{"powerUnitRequired":"请选择G或M作为单位。例如：99M / 6.22G。","powerUnitLabel":"战力单位","powerUseG":"使用G单位","powerUseM":"使用M单位","badNum":"请检查数值及G/M单位。例如：100M / 6.22G。","errKills":"击杀数请输入大于或等于0的整数。例如：27,066,265。","submitUnconfirmed":"无法确认是否提交成功，已保留填写内容。再次提交前，请先向管理员确认是否已收到。"}}).forEach(([locale,values])=>Object.assign(I18N[locale],values));
 
-Object.entries({"ko":{"serviceUnavailable":"연결에 필요한 파일을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.","retry":"다시 시도","draftRestored":"이 기기에 임시 저장한 입력을 불러왔습니다. 최신 전투력인지 확인해 주세요.","draftSaved":"입력 내용이 이 기기에 임시 저장됩니다. 제출된 상태를 의미하지는 않습니다.","draftSavedAt":"저장 시간:","draftClear":"전투력 입력 지우기","done":"제출이 완료되었습니다"},"en":{"serviceUnavailable":"A file needed to connect could not be loaded. Check your internet connection and try again.","retry":"Try again","draftRestored":"Your draft from this device has been restored. Check that these power values are still current.","draftSaved":"Your entries are saved temporarily on this device. This does not mean they have been submitted.","draftSavedAt":"Saved:","draftClear":"Clear power entries","done":"Submission Complete"},"ja":{"serviceUnavailable":"接続に必要なファイルを読み込めませんでした。通信状態を確認して、もう一度お試しください。","retry":"再試行","draftRestored":"この端末に一時保存した入力を復元しました。現在の戦闘力と一致するかご確認ください。","draftSaved":"入力内容はこの端末に一時保存されます。提出が完了したことを示すものではありません。","draftSavedAt":"保存日時：","draftClear":"戦闘力の入力を消去","done":"提出が完了しました"},"zh":{"serviceUnavailable":"无法加载连接所需的文件。请检查网络连接后重试。","retry":"重试","draftRestored":"已恢复此设备暂存的内容，请确认战力是否仍为最新数值。","draftSaved":"填写内容会暂存在此设备上，不代表已经提交。","draftSavedAt":"保存时间：","draftClear":"清空战力输入","done":"提交成功"}}).forEach(([locale,values])=>Object.assign(I18N[locale],values));
+Object.entries({"ko":{"serviceUnavailable":"연결에 필요한 파일을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.","retry":"다시 시도","draftRestored":"이 기기에 임시 저장한 입력을 불러왔습니다. 최신 전투력인지 확인해 주세요.","draftSaved":"입력 내용이 이 기기에 임시 저장됩니다. 제출된 상태를 의미하지는 않습니다.","draftSavedAt":"저장 시간:","draftClear":"임시 입력 지우기","done":"제출이 완료되었습니다"},"en":{"serviceUnavailable":"A file needed to connect could not be loaded. Check your internet connection and try again.","retry":"Try again","draftRestored":"Your draft from this device has been restored. Check that these power values are still current.","draftSaved":"Your entries are saved temporarily on this device. This does not mean they have been submitted.","draftSavedAt":"Saved:","draftClear":"Clear draft entries","done":"Submission Complete"},"ja":{"serviceUnavailable":"接続に必要なファイルを読み込めませんでした。通信状態を確認して、もう一度お試しください。","retry":"再試行","draftRestored":"この端末に一時保存した入力を復元しました。現在の戦闘力と一致するかご確認ください。","draftSaved":"入力内容はこの端末に一時保存されます。提出が完了したことを示すものではありません。","draftSavedAt":"保存日時：","draftClear":"一時保存した入力を消去","done":"提出が完了しました"},"zh":{"serviceUnavailable":"无法加载连接所需的文件。请检查网络连接后重试。","retry":"重试","draftRestored":"已恢复此设备暂存的内容，请确认战力是否仍为最新数值。","draftSaved":"填写内容会暂存在此设备上，不代表已经提交。","draftSavedAt":"保存时间：","draftClear":"清空暂存内容","done":"提交成功"}}).forEach(([locale,values])=>Object.assign(I18N[locale],values));
 
 Object.entries({"ko":{"voteLoadFailed":"투표 목록을 새로 불러오지 못했습니다. 이전 목록이 있으면 그대로 표시합니다. 다시 시도해 주세요.","voteSaveUnconfirmed":"제출 결과를 확인하지 못했습니다. 다시 제출하기 전에 내 투표 완료 여부를 확인해 주세요.","voteSavedElsewhere":"선택했던 투표의 응답을 저장했습니다. 입력한 연맹과 닉네임으로 완료 여부를 확인할 수 있습니다.","statusNoteCached":"마지막으로 확인한 상태입니다. 최신 상태는 다시 조회해 주세요."},"en":{"voteLoadFailed":"The survey list could not be refreshed. Any previously loaded surveys remain available. Please try again.","voteSaveUnconfirmed":"We could not confirm whether your response was saved. Check your survey status before submitting again.","voteSavedElsewhere":"Your response to the previous survey was saved. You can check its status with the alliance and nickname you entered.","statusNoteCached":"Showing the last confirmed status. Check again for the latest information."},"ja":{"voteLoadFailed":"投票一覧を更新できませんでした。読み込み済みの一覧がある場合は、そのまま表示しています。もう一度お試しください。","voteSaveUnconfirmed":"回答の保存結果を確認できませんでした。再提出する前に、自分の回答状況を確認してください。","voteSavedElsewhere":"先ほど選択した投票への回答を保存しました。入力した同盟名とニックネームで回答状況を確認できます。","statusNoteCached":"最後に確認した状況を表示しています。最新の状況は再度確認してください。"},"zh":{"voteLoadFailed":"无法刷新调查列表。如有之前加载的调查，会继续显示。请重试。","voteSaveUnconfirmed":"无法确认回答是否已保存。请先查看提交状态，再决定是否重新提交。","voteSavedElsewhere":"已保存之前所选调查的回答。您可以使用填写的联盟和昵称查询提交状态。","statusNoteCached":"显示上次确认的状态。请重新查询最新状态。"}}).forEach(([locale,values])=>Object.assign(HUB_I18N[locale],values));
 

@@ -6543,7 +6543,7 @@ function updateSubScopeSummary(){
   el.textContent=`213서버 / ${alliance} / ${formatSubDate(getSubDateStart())} 이후 제출`;
 }
 async function refreshSubBadge(){
-  const r=await sb.from('submissions').select('id',{count:'exact',head:true}).eq('server_name','213').eq('status','pending');
+  const r=await sb.from('submissions').select('id',{count:'exact',head:true}).eq('server_name','213').in('status',['pending','uid_pending']);
   if(!r.error){
     const n=r.count||0;
     $('subBadge').style.display=n?'inline-block':'none';
@@ -6675,6 +6675,9 @@ function submissionMatchesSelectedAlliance(submission){
 function submissionStatusLabel(status){
   return status==='applied'?'반영됨':status==='rejected'?'거절됨':'대기 중';
 }
+function isPendingSubmission(submission){
+  return submission?.status==='pending'||submission?.status==='uid_pending';
+}
 function renderSubAudit(){
   const members=subAuditMembers||[];
   const submissions=subCache||[];
@@ -6682,7 +6685,9 @@ function renderSubAudit(){
   const unresolved=[];
 
   submissions.forEach(submission=>{
-    const match=resolveSubmissionMember(submission.nickname,members);
+    const match=submission.game_uid
+      ?{member:members.find(member=>String(member.id)===String(submission.applied_member_id??'')),kind:'uid'}
+      :resolveSubmissionMember(submission.nickname,members);
     if(!match.member){
       unresolved.push({submission,match});
       return;
@@ -6728,7 +6733,7 @@ function renderSubAudit(){
       </div>`;
     }
 
-    const status=submission.status||'pending';
+    const status=isPendingSubmission(submission)?'pending':submission.status||'pending';
     const corrected=String(submission.nickname||'').trim()!==String(member.nickname||'').trim();
     const nameNote=corrected
       ?`<span class="sub-match-note ${match?.kind==='contained'||match?.kind==='fuzzy'?'warn':''}">입력명 ${esc(submission.nickname)} → ${esc(member.nickname)}</span>`
@@ -6754,7 +6759,8 @@ function renderSubAudit(){
       const allianceText=allianceResolved.alliance&&normalizeIdentity(submission.alliance_name)!==normalizeIdentity(allianceResolved.alliance.name)
         ?` / ${esc(submission.alliance_name)}→${esc(allianceResolved.alliance.name)}`
         :'';
-      return `${esc(submission.nickname)}${allianceText} (${fmtTime(submission.submitted_at)})`;
+      const uidNote=submission.game_uid?' / UID 대상 확인':'';
+      return `${esc(submission.nickname)}${allianceText}${uidNote} (${fmtTime(submission.submitted_at)})`;
     }).join('<br>')}</div>`
     :'';
   const viewLabel={all:'전체 표시',submitted:'제출만 표시',missing:'미제출만 표시',unmatched:'명단 일치 실패만 표시'}[subAuditFilter];
@@ -6772,8 +6778,8 @@ function renderSubAudit(){
 }
 function renderSubs(){
   const all=subCache||[];
-  const pend=all.filter(x=>x.status==='pending');
-  const done=all.filter(x=>x.status!=='pending');
+  const pend=all.filter(isPendingSubmission);
+  const done=all.filter(x=>!isPendingSubmission(x));
   if($('subPendingCount')) $('subPendingCount').textContent=pend.length;
   if($('subDoneCount')) $('subDoneCount').textContent=done.length;
   if($('subAllCount')) $('subAllCount').textContent=all.length;
@@ -6792,7 +6798,7 @@ function renderSubs(){
 
   const shown=subFilter==='pending'?pend:subFilter==='done'?done:all;
   const card=(s)=>{
-    const isPend=s.status==='pending';
+    const isPend=isPendingSubmission(s);
     const allianceResolved=resolveSubmissionAlliance(s.alliance_name);
     const officialAlliance=allianceResolved.alliance?.name||s.alliance_name;
     const allianceCorrection=allianceResolved.alliance&&normalizeIdentity(s.alliance_name)!==normalizeIdentity(officialAlliance)
@@ -6808,9 +6814,9 @@ function renderSubs(){
         ${stale?'<span class="st-tag stale">24시간 경과</span>':''}
         ${isPend?'':`<span class="st-tag ${s.status}">${s.status==='applied'?'반영됨':'거절됨'}${s.processed_by?' / '+esc(s.processed_by):''}</span>`}
         <span class="when">${fmtTime(s.submitted_at)}</span></div>
-      <div class="vals">${vals||'값 없음'}</div>
+      <div class="vals">${vals||'값 없음'}${s.game_uid?`<span class="vchip">UID 끝 4자리 <b>${esc(String(s.game_uid).slice(-4))}</b></span>`:''}</div>
       ${allianceCorrection}
-      ${isPend?`<div class="acts"><button class="btn sm ok" onclick="applySub(${s.id})">✓ 자동 반영</button><button class="btn sm" onclick="applySub(${s.id},true)">✎ 대상 지정</button><button class="btn sm danger" onclick="rejectSub(${s.id})">✕ 거절</button></div>`:''}
+      ${isPend?`<div class="acts"><button class="btn sm ok" onclick="applySub(${s.id})">${s.game_uid?'UID 대상 확인':'✓ 자동 반영'}</button>${s.game_uid?'':`<button class="btn sm" onclick="applySub(${s.id},true)">✎ 대상 지정</button>`}<button class="btn sm danger" onclick="rejectSub(${s.id})">✕ 거절</button></div>`:''}
     </div>`;
   };
   const title=subFilter==='pending'?'대기 중':subFilter==='done'?'처리 완료':'전체 제출';
@@ -6865,12 +6871,75 @@ async function loadSubs(){
   await refreshSubBadge();
   renderSubs();
 }
+const uidApprovalsInFlight=new Set();
+function uidApprovalMessage(status){
+  return ({
+    conflict:'UID가 다른 인원에게 연결되어 있습니다. 공식 명단과 UID를 확인해 주세요.',
+    stale:'검토 중에 연결 정보나 전투력 기록이 바뀌었습니다. 다시 확인해 주세요.',
+    already_processed:'이미 처리된 제출입니다. 목록을 새로고침해 주세요.',
+    forbidden:'승인된 기기와 제출 반영 권한을 확인해 주세요.'
+  })[status]||'UID 정보를 확인할 수 없습니다. 제출 내용을 다시 조회해 주세요.';
+}
+async function applyUidSubmission(submission,editor){
+  if(deviceStatus!=='approved'||!canView('subs')){toast(uidApprovalMessage('forbidden'));return;}
+  const id=String(submission.id),uid=String(submission.game_uid);
+  if(!/^\d{16}$/.test(uid)){toast('제출된 UID가 16자리 숫자인지 확인해 주세요.');return;}
+  if(uidApprovalsInFlight.has(id))return;
+  uidApprovalsInFlight.add(id);
+  const identity={p_submission_id:id,p_name:editor,p_device_id:getDeviceId()};
+  async function readReview(memberId=null){
+    const {data,error}=await sb.rpc('preview_power_submission_uid',{...identity,p_member_id:memberId});
+    if(error){toast('UID 승인 서버를 확인해 주세요. 이 제출은 대기 상태로 유지됩니다.');return null;}
+    return data;
+  }
+  try{
+    let review=await readReview();
+    if(!review)return;
+    let linkNewUid=false;
+    if(review.status==='link_required'){
+      const name=prompt(`아직 연결되지 않은 UID ${uid}\n\n게임에서 동일 인원인지 확인하고 공식 명단의 닉네임을 입력하세요.`);
+      if(name===null)return;
+      const key=normalizeIdentity(name);
+      const candidates=(review.candidates||[]).filter(row=>key&&normalizeIdentity(row.nickname)===key);
+      if(candidates.length!==1){toast('연결 대상이 하나로 확인되지 않았습니다. 공식 명단을 확인해 주세요.');return;}
+      const candidateId=String(candidates[0].id);
+      review=await readReview(candidateId);
+      if(!review)return;
+      if(review.status!=='link_candidate'||String(review.member?.id)!==candidateId){toast(uidApprovalMessage(review.status));return;}
+      linkNewUid=true;
+    }
+    if((review.status!=='matched'&&!linkNewUid)||review.member?.id==null||typeof review.review_token!=='string'||!review.review_token){
+      toast(uidApprovalMessage(review.status));return;
+    }
+    const member=review.member,previous=review.latest_power||{};
+    const formatPower=value=>value==null?'미입력':fmtG(Number(value));
+    const formatKills=value=>value==null?'미입력':String(value).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    const lines=[`대상 인원 / ${member.alliance_name} / ${member.nickname}`,`제출 닉네임 / ${submission.nickname}`,`게임 UID / ${uid}`,''];
+    for(let n=1;n<=4;n++)lines.push(`${n}편대 / ${formatPower(previous['squad'+n])} → ${formatPower(submission['squad'+n])}`);
+    lines.push(`킬수 / ${formatKills(previous.kills)} → ${formatKills(submission.kills)}`);
+    if(!confirm((linkNewUid?'이 인원에게 UID를 연결하고 반영할까요?':'이 인원에게 전투력을 반영할까요?')+'\n\n'+lines.join('\n')))return;
+    const {data,error}=await sb.rpc('apply_power_submission_with_uid',{
+      ...identity,p_member_id:String(member.id),p_review_token:review.review_token,p_link_uid:linkNewUid
+    });
+    if(error){toast('반영 결과를 확인하지 못했습니다. 목록을 새로고침해 처리 상태를 확인해 주세요.');return;}
+    if(data?.status!=='applied'){toast(uidApprovalMessage(data?.status));return;}
+    rankCache=null;lastRaw=null;
+    toast(`✅ ${submission.nickname} → ${member.nickname} 반영 완료`);
+    await loadSubs();
+  }catch(_error){
+    toast('UID 제출 처리 상태를 다시 조회해 주세요.');
+  }finally{
+    uidApprovalsInFlight.delete(id);
+  }
+}
 async function applySub(id,manual=false){
   const editor=getEditor();
   if(!editor){askEditor();return;}
 
   const {data:submission,error}=await sb.from('submissions').select('*').eq('id',id).single();
   if(error){toast(error.message);return;}
+  if(!isPendingSubmission(submission)){toast('이미 처리된 제출입니다. 목록을 새로고침해 주세요.');return;}
+  if(submission.status==='uid_pending'||submission.game_uid!=null)return applyUidSubmission(submission,editor);
 
   const server=get213Server();
   if(!server){toast('213서버를 찾을 수 없습니다. 관리 탭에서 확인해주세요.');return;}
@@ -7024,8 +7093,9 @@ async function applySub(id,manual=false){
 async function rejectSub(id){
   const editor=getEditor(); if(!editor){askEditor();return;}
   if(!confirm('이 제출을 거절할까요?'))return;
-  const r=await sb.from('submissions').update({status:'rejected',processed_by:editor,processed_at:new Date().toISOString()}).eq('id',id);
+  const r=await sb.from('submissions').update({status:'rejected',processed_by:editor,processed_at:new Date().toISOString()}).eq('id',id).in('status',['pending','uid_pending']).select('id');
   if(r.error){toast(r.error.message);return;}
+  if(!r.data?.length){toast('이미 처리된 제출입니다. 목록을 새로고침해 주세요.');return;}
   toast('거절했습니다'); loadSubs();
 }
 
