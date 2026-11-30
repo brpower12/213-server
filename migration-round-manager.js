@@ -8,11 +8,17 @@ function migrationRoundOwner(){
   try{return embeddedPermissionGranted()&&window.parent.canManageMigrationRound()===true;}
   catch(_error){return false;}
 }
+function canUseMigrationRoundControls(){
+  const settings=$('migration-round-controls').closest('#capacity-details');
+  return (!settings||settings.classList.contains('on'))&&migrationRoundOwner();
+}
 function syncRoundControls(){
   const panel=$('migration-round-controls');
   if(!panel)return;
-  const owner=migrationRoundOwner(),ready=owner&&migrationRoundConnected&&!!migrationRoundState;
-  panel.hidden=!owner;
+  const visible=canUseMigrationRoundControls(),ready=visible&&migrationRoundConnected&&!!migrationRoundState;
+  panel.hidden=!visible;
+  const status=$('migration-round-settings-status');
+  if(status)status.textContent=$('migrationRoundLabel').textContent;
   $('migration-round-start').hidden=!ready||!ROUND_CLOSED;
   $('migration-round-close').hidden=!ready||ROUND_CLOSED;
   for(const id of ['migration-round-input','migration-round-open','migration-round-close']){
@@ -20,7 +26,7 @@ function syncRoundControls(){
   }
   $('migration-round-feedback').textContent=ready?'':'접수 상태를 확인한 뒤 열거나 마감할 수 있습니다. 연결이 되지 않으면 새로고침해 주세요.';
   const dialog=$('migration-round-dialog');
-  if(!owner&&dialog.open&&!migrationRoundPending)dialog.close();
+  if(!visible&&dialog.open&&!migrationRoundPending)dialog.close();
 }
 function parseManagerRoundState(data){
   if(data?.result!=='ok'||data.roundVersion!==1||!ROUND_PATTERN.test(data.applicationRound||'')||
@@ -50,7 +56,7 @@ async function refreshMigrationRound(){
   }
 }
 function showMigrationRoundDialog(operation){
-  if(!migrationRoundOwner()||!migrationRoundConnected||!migrationRoundState||migrationRoundPending)return;
+  if(!canUseMigrationRoundControls()||!migrationRoundConnected||!migrationRoundState||migrationRoundPending)return;
   if(operation!==(ROUND_CLOSED?'open':'close'))return;
   const input=$('migration-round-input'),next=operation==='open'?input.value.trim():APPLICATION_ROUND;
   const feedback=$('migration-round-feedback');
@@ -85,7 +91,7 @@ async function confirmMigrationRound(event){
   event.preventDefault();
   const edit=migrationRoundEdit,dialog=$('migration-round-dialog'),secretField=$('migration-round-secret');
   const secret=secretField.value;
-  if(!edit||!secret||!migrationRoundOwner()||migrationRoundPending)return;
+  if(!edit||!secret||!canUseMigrationRoundControls()||migrationRoundPending)return;
   if(!migrationRoundConnected||migrationRoundState?.revision!==edit.expectedRevision){
     dialog.close();toast('회차 상태가 바뀌었습니다. 현재 접수 상태를 다시 확인해 주세요.');return;
   }
@@ -117,6 +123,7 @@ async function confirmMigrationRound(event){
     }
     $('migration-round-input').value='';
     setRound(edit.operation==='open'?'current':'archive');
+    closeCapacitySettings();
     toast(edit.operation==='open'?'새 회차 접수를 열었습니다.':'접수를 마감했습니다.');
     await loadData();
   }finally{
