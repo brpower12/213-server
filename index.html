@@ -3,7 +3,6 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<script src="./migration-config.js?v=20261126-round"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>213 SERVER | MIGRATION</title>
 <meta name="description" content="Apply for migration to Server 213.">
@@ -50,6 +49,7 @@ body.lang-zh{font-family:'Noto Sans SC','Noto Sans KR','Microsoft YaHei','PingFa
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
 .hdr-title{font-family:'Black Han Sans',sans-serif;font-size:32px;letter-spacing:2px;background:linear-gradient(135deg,#fff 30%,var(--accent2) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
 .hdr-sub{font-size:13px;color:var(--text2);margin-bottom:8px}
+.round-retry{margin:2px 0 8px;padding:8px 14px;min-height:44px;font-size:13px}
 .hdr-credit{font-size:11px;color:var(--text3)}
 .hdr-credit b{color:rgba(212,168,67,.7);font-weight:400}
 
@@ -136,6 +136,7 @@ select option{background:var(--bg3)}
 .btn-save{width:100%;background:linear-gradient(135deg,#1ea86a,#0d7a4d);color:#fff;border:none;border-radius:var(--r2);padding:17px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:.5rem;letter-spacing:1px;transition:.2s;box-shadow:0 6px 25px rgba(30,168,106,.4);text-shadow:0 1px 3px rgba(0,0,0,.2)}
 .btn-save:hover{filter:brightness(1.1);box-shadow:0 8px 30px rgba(30,168,106,.5)}
 .btn-save:active{transform:scale(.99)}
+.btn-save:disabled,.btn-confirm:disabled{opacity:.6;cursor:default}
 
 /* 완료 */
 .done{display:none;text-align:center;padding:2.5rem 0 1rem}
@@ -221,9 +222,10 @@ select option{background:var(--bg3)}
   </div>
 
   <div class="hdr">
-    <div class="live-badge" id="application-status"><span class="live-dot" aria-hidden="true"></span><span id="t-live"></span></div>
+    <div class="live-badge inactive" id="application-status" role="status"><span class="live-dot" aria-hidden="true"></span><span id="t-live"></span></div>
     <div class="hdr-title" id="t-main-title"></div>
     <div class="hdr-sub" id="t-sub"></div>
+    <button type="button" class="lang-btn round-retry" id="t-round-retry" onclick="refreshApplicationRound()" hidden></button>
     <div class="hdr-credit">Designed by <b>213NXT Bu-ang</b></div>
   </div>
 
@@ -458,10 +460,15 @@ const TX = {
   ko:{
     't-main-title':'213 이민 신청',
     't-live':'LIVE / 이민 신청 접수 중',
+    LOADING_LABEL:'이민 신청 접수 상태 확인 중',
     CLOSED_LABEL:'이민 신청 접수 마감',
     CLOSED_MESSAGE:'이번 이민 회차의 신청 접수가 종료되었습니다.',
     UNAVAILABLE_LABEL:'접수 상태 확인 불가',
-    UNAVAILABLE_MESSAGE:'접수 상태를 불러오지 못했습니다. 새로고침 후 다시 확인해 주세요.',
+    UNAVAILABLE_MESSAGE:'접수 상태를 불러오지 못했습니다. 상태를 다시 확인해 주세요.',
+    't-round-retry':'접수 상태 다시 확인',
+    ROUND_CHANGED_MESSAGE:'접수 회차가 바뀌었습니다. 새 회차에 신청하려면 위에서 플레이어 정보를 다시 확인해 주세요. 입력 내용은 유지됩니다.',
+    ROUND_CONFIRM:'이 회차로 플레이어 정보 다시 확인',
+    SEND_UNCONFIRMED:'서버에서 접수 결과를 확인하지 못했습니다. 입력 내용은 유지됩니다. 연결을 확인한 뒤 다시 시도해 주세요.',
     't-sub':'다른 서버 → 213서버 합류',
     't-sec1':'플레이어 정보',
     't-sec-alliance':'연맹 정보',
@@ -502,8 +509,8 @@ const TX = {
     't-rec-tip':'이민을 소개해준 213 서버 유저 닉네임, 또는 이민 상담을 해준 분의 닉네임을 입력해주세요.',
     'recommender':'213 서버 유저 닉네임',
     't-submit':'신청서 제출하기',
-    't-done-title':'신청 내용 전송',
-    't-done-sub':'신청 내용을 전송했습니다.\n이 화면에서는 서버 저장 결과를 확인할 수 없습니다. 접수 여부는 운영진에게 확인해 주세요.',
+    't-done-title':'신청 접수 완료',
+    't-done-sub':'서버에서 이민 신청 접수를 확인했습니다.',
     't-admin-btn':'운영진 관리 패널',
     't-admin-total':'총 신청자','t-admin-ppl':'명',
     't-excel':'엑셀 내보내기',
@@ -533,10 +540,15 @@ const TX = {
   en:{
     't-main-title':'213 Migration Application',
     't-live':'LIVE / Applications Open',
+    LOADING_LABEL:'Checking Application Status',
     CLOSED_LABEL:'Applications Closed',
     CLOSED_MESSAGE:'Applications for this migration round have closed.',
     UNAVAILABLE_LABEL:'Application Status Unavailable',
-    UNAVAILABLE_MESSAGE:'We could not load the application status. Refresh the page to try again.',
+    UNAVAILABLE_MESSAGE:'We could not load the application status. Please check again.',
+    't-round-retry':'Check Application Status Again',
+    ROUND_CHANGED_MESSAGE:'The open round has changed. To apply for the new round, confirm your player information again above. Your entries are still here.',
+    ROUND_CONFIRM:'Confirm Player Information for This Round',
+    SEND_UNCONFIRMED:'We could not confirm receipt with the server. Your entries are still here. Check your connection and try again.',
     't-sub':'Move from Another Server → Server 213',
     't-sec1':'Player Information',
     't-sec-alliance':'Alliance Info',
@@ -577,8 +589,8 @@ const TX = {
     't-rec-tip':'Enter the nickname of the Server 213 player who referred you or assisted with your migration inquiry.',
     'recommender':'Server 213 Player Nickname',
     't-submit':'Submit Application',
-    't-done-title':'Application Sent',
-    't-done-sub':'Your application has been sent.\nPlease confirm receipt with the staff; this page cannot verify that it was saved.',
+    't-done-title':'Application Received',
+    't-done-sub':'The server confirmed receipt of your migration application.',
     't-admin-btn':'Staff Panel',
     't-admin-total':'Total','t-admin-ppl':' applicants',
     't-excel':'Export Excel',
@@ -608,10 +620,15 @@ const TX = {
   ja:{
     't-main-title':'213サーバー移転申請',
     't-live':'LIVE / 移転申請受付中',
+    LOADING_LABEL:'移転申請の受付状況を確認中',
     CLOSED_LABEL:'移転申請受付終了',
     CLOSED_MESSAGE:'今回の移転申請の受付は終了しました。',
     UNAVAILABLE_LABEL:'受付状況を確認できません',
-    UNAVAILABLE_MESSAGE:'受付状況を読み込めませんでした。ページを再読み込みしてください。',
+    UNAVAILABLE_MESSAGE:'受付状況を読み込めませんでした。もう一度ご確認ください。',
+    't-round-retry':'受付状況を再確認する',
+    ROUND_CHANGED_MESSAGE:'受付回が変更されました。新しい回に申請するには、上のプレイヤー情報をもう一度確認してください。入力内容は保持されています。',
+    ROUND_CONFIRM:'この受付回にプレイヤー情報を再確認する',
+    SEND_UNCONFIRMED:'サーバーで受付結果を確認できませんでした。入力内容は保持されています。通信状況を確認して、もう一度お試しください。',
     't-sub':'他サーバー → 213サーバーへ移転',
     't-sec1':'プレイヤー情報',
     't-sec-alliance':'連盟情報',
@@ -652,8 +669,8 @@ const TX = {
     't-rec-tip':'213サーバーを紹介してくれた方、または移転相談に対応した方のニックネームを入力してください。',
     'recommender':'213サーバーのニックネーム',
     't-submit':'申請書を提出する',
-    't-done-title':'申請内容を送信しました',
-    't-done-sub':'この画面では保存結果を確認できません。\n受付状況は運営スタッフにご確認ください。',
+    't-done-title':'申請を受け付けました',
+    't-done-sub':'サーバーで移転申請の受付を確認しました。',
     't-admin-btn':'運営管理パネル',
     't-admin-total':'申請者合計','t-admin-ppl':'名',
     't-excel':'エクセルに出力',
@@ -683,10 +700,15 @@ const TX = {
   zh:{
     't-main-title':'213服务器迁移申请',
     't-live':'LIVE / 迁移申请开放中',
+    LOADING_LABEL:'正在确认迁移申请状态',
     CLOSED_LABEL:'迁移申请已截止',
     CLOSED_MESSAGE:'本轮迁移申请已截止。',
     UNAVAILABLE_LABEL:'无法确认申请状态',
-    UNAVAILABLE_MESSAGE:'无法加载申请状态。请刷新页面后重试。',
+    UNAVAILABLE_MESSAGE:'无法加载申请状态，请再次确认。',
+    't-round-retry':'重新确认申请状态',
+    ROUND_CHANGED_MESSAGE:'申请轮次已变更。若要申请新一轮，请在上方重新确认玩家信息。填写的内容仍已保留。',
+    ROUND_CONFIRM:'为本轮重新确认玩家信息',
+    SEND_UNCONFIRMED:'未能从服务器确认申请结果。填写的内容仍已保留，请检查网络后重试。',
     't-sub':'从其他服务器迁入213服务器',
     't-sec1':'玩家信息',
     't-sec-alliance':'联盟信息',
@@ -727,8 +749,8 @@ const TX = {
     't-rec-tip':'请输入向您推荐213服务器或为您提供迁移咨询的213服玩家昵称。',
     'recommender':'213服务器玩家昵称',
     't-submit':'提交申请',
-    't-done-title':'申请信息已发送',
-    't-done-sub':'本页面无法确认是否保存成功。\n请联系管理人员确认接收情况。',
+    't-done-title':'申请已受理',
+    't-done-sub':'服务器已确认收到您的迁移申请。',
     't-admin-btn':'运营管理面板',
     't-admin-total':'申请者总计','t-admin-ppl':'人',
     't-excel':'导出Excel',
@@ -758,10 +780,9 @@ const TX = {
 };
 const MIGRATION_GRADES=['통솔자','특급','고급','중견'];
 const DESIRED_ALLIANCES=['NXT','AST','G','KABZ','VJP'];
-const APPLICATION_ROUND=window.MIGRATION_CONFIG?.applicationRound||'';
-const CLOSED_ROUNDS=window.MIGRATION_CONFIG?.closedRounds;
-const ROUND_AVAILABLE=/^\d{4}-(0[1-9]|1[0-2])$/.test(APPLICATION_ROUND)&&Array.isArray(CLOSED_ROUNDS);
-const APPLICATIONS_OPEN=ROUND_AVAILABLE&&!CLOSED_ROUNDS.includes(APPLICATION_ROUND);
+const ROUND_PATTERN=/^\d{4}-(0[1-9]|1[0-2])$/;
+let applicationRound='', roundStatus='loading', roundRequest=null;
+let confirmedRound='', applicationBusy=false, sendError='';
 let lang='ko', pData=null, selModeVal='혼자', selIndVal=null, selSqVal='파이터', selDesiredAllianceVal='', lastSubmittedEntry=null;
 const getDB=()=>{try{const value=JSON.parse(localStorage.getItem('dw213')||'[]');return Array.isArray(value)?value:[];}catch{return[]}};
 const saveDB=d=>{try{localStorage.setItem('dw213',JSON.stringify(d));return true;}catch{return false;}};
@@ -788,6 +809,69 @@ function normalizeApcPower(value){
 }
 function normalizeApcInput(input){try{if(input.value.trim())input.value=normalizeApcPower(input.value);}catch(_error){/* 제출 시 해당 언어로 오류를 안내한다. */}}
 
+function renderApplicationRound(){
+  const t=TX[lang];
+  const open=roundStatus==='open';
+  const changed=open&&confirmedRound&&confirmedRound!==applicationRound;
+  const label={loading:t.LOADING_LABEL,open:t['t-live'],closed:t.CLOSED_LABEL,unavailable:t.UNAVAILABLE_LABEL};
+  const message={loading:t['t-sub'],open:t['t-sub'],closed:t.CLOSED_MESSAGE,unavailable:t.UNAVAILABLE_MESSAGE};
+  document.getElementById('application-status').classList.toggle('inactive',!open);
+  document.getElementById('t-live').textContent=label[roundStatus];
+  document.getElementById('t-sub').textContent=message[roundStatus]+(applicationRound?' / '+applicationRound:'');
+  document.getElementById('t-round-retry').hidden=roundStatus!=='unavailable'||Boolean(lastSubmittedEntry);
+  document.getElementById('t-round-retry').disabled=Boolean(roundRequest)||applicationBusy;
+  document.getElementById('player-card').hidden=Boolean(lastSubmittedEntry)||(!open&&!pData);
+  const confirmButton=document.getElementById('t-confirm');
+  confirmButton.disabled=!open||applicationBusy;
+  confirmButton.textContent=changed?t.ROUND_CONFIRM:t['t-confirm'];
+  document.getElementById('t-submit').disabled=!open||applicationBusy||Boolean(changed);
+  const formMessage=roundStatus==='closed'?t.CLOSED_MESSAGE:roundStatus==='unavailable'?t.UNAVAILABLE_MESSAGE:'';
+  const notice=changed?t.ROUND_CHANGED_MESSAGE:(sendError?t[sendError]:formMessage);
+  const status=document.getElementById('application-send-status');
+  status.hidden=!notice;
+  status.textContent=notice;
+}
+
+async function requestApplicationJson(url,options){
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(),20000);
+  try{
+    const response=await fetch(url,{...options,credentials:'omit',signal:controller.signal});
+    if(!response.ok)throw new Error('Application request failed');
+    return await response.json();
+  }finally{
+    window.clearTimeout(timeout);
+  }
+}
+
+function refreshApplicationRound(){
+  if(roundRequest)return roundRequest;
+  roundRequest=(async()=>{
+    const url=new URL(SHEET_URL);
+    url.searchParams.set('action','getMigrationRound');
+    url.searchParams.set('t',String(Date.now()));
+    const state=await requestApplicationJson(url,{cache:'no-store'});
+    if(state?.result!=='ok'||state.roundVersion!==1||
+       typeof state.applicationRound!=='string'||!ROUND_PATTERN.test(state.applicationRound)||
+       !['open','closed'].includes(state.status)||!Number.isSafeInteger(state.revision)||state.revision<0||
+       !Array.isArray(state.closedRounds)||!state.closedRounds.every(round=>typeof round==='string'&&ROUND_PATTERN.test(round))||
+       state.closedRounds.includes(state.applicationRound)!==(state.status==='closed')){
+      throw new Error('Invalid application round');
+    }
+    applicationRound=state.applicationRound;
+    roundStatus=state.status;
+    if(roundStatus==='open'&&sendError==='UNAVAILABLE_MESSAGE')sendError='';
+  })().catch(()=>{
+    applicationRound='';
+    roundStatus='unavailable';
+  }).finally(()=>{
+    roundRequest=null;
+    renderApplicationRound();
+  });
+  renderApplicationRound();
+  return roundRequest;
+}
+
 // ═══════════ 언어 전환 ═══════════
 function setLang(l){
   lang=l;
@@ -813,11 +897,7 @@ function setLang(l){
     if(el.tagName==='INPUT'||el.tagName==='TEXTAREA') el.placeholder=t[id];
     else el.textContent=t[id];
   });
-  if(!APPLICATIONS_OPEN){
-    document.getElementById('application-status').classList.add('inactive');
-    document.getElementById('t-live').textContent=ROUND_AVAILABLE?t.CLOSED_LABEL:t.UNAVAILABLE_LABEL;
-    document.getElementById('t-sub').textContent=ROUND_AVAILABLE?t.CLOSED_MESSAGE:t.UNAVAILABLE_MESSAGE;
-  }
+  renderApplicationRound();
   buildDesiredAlliance();
   buildInd();
   if(lastSubmittedEntry&&document.getElementById('done-screen').classList.contains('on'))renderDoneInfo(lastSubmittedEntry);
@@ -877,8 +957,8 @@ function onUID(inp){
 }
 
 // ═══════════ 플레이어 확인 ═══════════
-function confirmPlayer(){
-  if(!APPLICATIONS_OPEN)return;
+async function confirmPlayer(){
+  if(roundStatus!=='open'||applicationBusy||lastSubmittedEntry)return;
   const t=TX[lang];
   const name=document.getElementById('inp-name').value.trim();
   const srv=document.getElementById('inp-server').value.trim();
@@ -889,9 +969,20 @@ function confirmPlayer(){
   if(!srv){err.textContent=t.ERR_SERVER;err.classList.add('on');return;}
   if(uid.length!==16){err.textContent=t.ERR_UID;err.classList.add('on');return;}
   if(!/^\d+$/.test(uid)){err.textContent=t.ERR_NUM;err.classList.add('on');return;}
-  pData={name,sid:srv,uid};
-  document.getElementById('form-body').style.display='block';
-  document.getElementById('form-body').scrollIntoView({behavior:'smooth',block:'start'});
+  const expectedRound=applicationRound;
+  applicationBusy=true;
+  try{
+    await refreshApplicationRound();
+    if(roundStatus!=='open'||applicationRound!==expectedRound)return;
+    pData={name,sid:srv,uid};
+    confirmedRound=applicationRound;
+    sendError='';
+    document.getElementById('form-body').style.display='block';
+    document.getElementById('form-body').scrollIntoView({behavior:'smooth',block:'start'});
+  }finally{
+    applicationBusy=false;
+    renderApplicationRound();
+  }
 }
 document.getElementById('inp-uid').addEventListener('keydown',e=>{if(e.key==='Enter')confirmPlayer();});
 
@@ -962,10 +1053,9 @@ function renderDoneInfo(entry){
 
 async function save(){
   const t=TX[lang];
-  if(!APPLICATIONS_OPEN){
-    alert(ROUND_AVAILABLE?t.CLOSED_MESSAGE:t.UNAVAILABLE_MESSAGE);return;
-  }
+  if(applicationBusy||lastSubmittedEntry||roundStatus!=='open')return;
   if(!pData){alert(t.ERR_NAME);return;}
+  if(confirmedRound!==applicationRound)return;
   const currentAlliance=document.getElementById('inp-current-alliance').value.trim();
   const desiredAlliance=selDesiredAllianceVal;
   if(!currentAlliance){alert(t.ERR_CURRENT_ALLIANCE);return;}
@@ -978,15 +1068,10 @@ async function save(){
   let apcValues;
   try{apcValues=['apc1','apc2','apc3'].map(id=>normalizeApcPower(document.getElementById(id).value));}
   catch(_error){alert(t.APC_ERROR);return;}
-  var sbtn=document.getElementById('t-submit');
-  if(sbtn&&sbtn.disabled)return;
-  if(sbtn){sbtn.disabled=true;sbtn.style.opacity='0.6';}
-  const sendStatus=document.getElementById('application-send-status');sendStatus.hidden=true;sendStatus.textContent='';
-
   const entry={
     schemaVersion:2,
-    applicationRound:APPLICATION_ROUND,
-    submissionKey:'migration:'+APPLICATION_ROUND+':'+pData.uid,
+    applicationRound:confirmedRound,
+    submissionKey:'migration:'+confirmedRound+':'+pData.uid,
     id:Date.now(), registeredAt:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}),
     name:pData.name, uid:pData.uid, fromSid:pData.sid,
     currentAlliance:pData.currentAlliance,
@@ -1001,25 +1086,41 @@ async function save(){
     activeTime:document.getElementById('time-from').value+' ~ '+document.getElementById('time-to').value,
     industry:selIndVal, squad:selSqVal, recommender:rec, status:'검토중'
   };
-  const db=getDB();
-  const existing=db.findIndex(r=>String(r.submissionKey||'')===entry.submissionKey);
-  if(existing>=0)db[existing]={...db[existing],...entry};else db.push(entry);
-  saveDB(db);
+  applicationBusy=true;
+  sendError='';
+  renderApplicationRound();
   try{
-    if(!SHEET_URL)throw new Error('Missing application endpoint');
-    await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(entry)});
-  }catch(_error){
-    const messages={ko:'신청 내용을 전송하지 못했습니다. 입력 내용은 유지되어 있습니다. 연결을 확인한 뒤 다시 시도해 주세요.',en:'Your application could not be sent. Your entries are still here. Check your connection and try again.',ja:'申請内容を送信できませんでした。入力内容は保持されています。通信状況を確認して、もう一度お試しください。',zh:'申请信息未能发送，填写的内容仍已保留。请检查网络连接后重试。'};
-    sendStatus.textContent=messages[lang]||messages.ko;sendStatus.hidden=false;
-    if(sbtn){sbtn.disabled=false;sbtn.style.opacity='';}return;
-  }
+    await refreshApplicationRound();
+    if(roundStatus!=='open'||applicationRound!==entry.applicationRound)return;
+    const result=await requestApplicationJson(SHEET_URL,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify(entry)
+    });
+    if(result?.code==='ROUND_CLOSED'||result?.code==='ROUND_MISMATCH'){
+      sendError=result.code==='ROUND_CLOSED'?'CLOSED_MESSAGE':'ROUND_CHANGED_MESSAGE';
+      roundStatus=result.code==='ROUND_CLOSED'?'closed':'unavailable';
+      await refreshApplicationRound();
+      return;
+    }
+    if(result?.result!=='ok'||result.submissionKey!==entry.submissionKey)throw new Error('Application receipt not confirmed');
 
-  lastSubmittedEntry=entry;
-  renderDoneInfo(entry);
-  document.getElementById('player-card').style.display='none';
-  document.getElementById('form-body').style.display='none';
-  document.getElementById('done-screen').classList.add('on');
-  window.scrollTo({top:0,behavior:'smooth'});
+    const db=getDB();
+    const existing=db.findIndex(r=>r?.submissionKey===entry.submissionKey);
+    if(existing>=0)db[existing]={...db[existing],...entry};else db.push(entry);
+    saveDB(db);
+
+    lastSubmittedEntry=entry;
+    renderDoneInfo(entry);
+    document.getElementById('form-body').style.display='none';
+    document.getElementById('done-screen').classList.add('on');
+    window.scrollTo({top:0,behavior:'smooth'});
+  }catch(_error){
+    sendError='SEND_UNCONFIRMED';
+  }finally{
+    applicationBusy=false;
+    renderApplicationRound();
+  }
 }
 
 // ═══════════ 관리 패널 ═══════════
@@ -1077,8 +1178,14 @@ function exportExcel(){
 }
 
 // ═══════════ 초기화 ═══════════
-document.getElementById('player-card').hidden=!APPLICATIONS_OPEN;
 setLang('ko');
+refreshApplicationRound();
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&!applicationBusy&&!lastSubmittedEntry)refreshApplicationRound();
+});
+window.addEventListener('pageshow',event=>{
+  if(event.persisted&&!applicationBusy&&!lastSubmittedEntry)refreshApplicationRound();
+});
 </script>
 </body>
 </html>
