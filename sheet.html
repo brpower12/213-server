@@ -3266,12 +3266,14 @@ body.mem-modal-open{overflow:hidden}
 }
 </style>
 <link rel="stylesheet" href="./sheet-ui.css?v=20261127-growth3">
-<link rel="stylesheet" href="./power-screenshot-import.css?v=1">
+<link rel="stylesheet" href="./power-screenshot-import.css?v=2">
 <style>
 #view-entry .entry-screenshot-btn{color:#d4e6ff;border-color:#456c9e}
 @media(min-width:641px){#view-entry .entry-excel-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){
   #view-entry .entry-excel-actions .entry-screenshot-btn{grid-column:1 / -1;min-height:44px!important;height:44px!important}
+  #expOverlay .btn,#expOverlay select{min-height:44px}
+  #expOverlay select{font-size:16px}
 }
 </style>
 <script src="./migration-config.js?v=20261126-round"></script>
@@ -3794,7 +3796,7 @@ body.mem-modal-open{overflow:hidden}
   <div class="panel manage-nav">
     <button class="btn active" data-manage="servers" onclick="setManageSection('servers')">🗂 서버/연맹</button>
     <button class="btn" data-manage="factions" onclick="setManageSection('factions')">⚜️ 파벌</button>
-    <button class="btn" data-manage="exports" data-admin-only onclick="setManageSection('exports')">📤 반출 승인</button>
+    <button class="btn" data-manage="exports" data-admin-only onclick="setManageSection('exports')">📤 반출 승인 / 이력</button>
     <button class="btn" data-manage="permissions" data-admin-only onclick="setManageSection('permissions')">🔐 운영진 권한</button>
     <button class="btn" data-manage="tacticalAccess" data-admin-only onclick="setManageSection('tacticalAccess');openTacticalAccessManager()">🗺 전략맵 권한</button>
   </div>
@@ -3824,6 +3826,12 @@ body.mem-modal-open{overflow:hidden}
     </div>
   </div>
   <div class="manage-section" data-manage-section="exports">
+    <div class="panel" style="margin-bottom:14px">
+      <h2 class="acc-blue">입력 탭 엑셀 반출 이력</h2>
+      <button class="btn" type="button" id="entryExportHistoryBtn" onclick="openEntryExportHistory()">반출 이력 확인</button>
+      <p class="hint" id="entryExportHistoryStatus" role="status" style="margin-top:8px"></p>
+      <div id="entryExportHistory" style="margin-top:8px"></div>
+    </div>
     <div class="panel" style="margin-bottom:14px">
       <h2 class="acc-blue">📤 엑셀 반출 승인 <span class="hint" style="font-weight:400">(관리자 PIN 필요)</span></h2>
       <div class="row">
@@ -6034,8 +6042,11 @@ function isCurrentEntryScreenshotScope(scope){
 }
 function openEntryScreenshotImport(){
   const scope=entryLoadedSelection;
+  if(deviceStatus!=='approved'||!canView('entry')||!getEditor()){
+    toast('승인된 기기에서 전투력 입력 권한을 확인해 주세요.');return;
+  }
   if(!isCurrentEntryScreenshotScope(scope)){
-    toast('입력 권한을 확인한 뒤 서버와 연맹의 명단을 불러와 주세요.');return;
+    toast('서버와 연맹을 선택하고 명단을 먼저 불러와 주세요.');return;
   }
   if(entrySaving){toast('저장이 끝난 뒤 스크린샷을 가져와 주세요.');return;}
   const sourceRows=new Map(entryRows.filter(row=>row.memberId!=null&&row.el.isConnected).map(row=>[String(row.memberId),row]));
@@ -6044,6 +6055,8 @@ function openEntryScreenshotImport(){
   const server=servers.find(item=>item.id===scope.sid),alliance=alliances.find(item=>item.id===scope.aid);
   window.PowerScreenshotImport.open({
     scopeLabel:`${server?.name||scope.sid} 서버 / ${alliance?.name||scope.aid}`,
+    scopeServer:server?.name,
+    scopeAlliance:alliance?.name,
     members:[...sourceRows].map(([id,row])=>({id,nickname:row.origMeta.nickname,currentPower:row.origPow.squad1})),
     isCurrent:()=>isCurrentEntryScreenshotScope(scope)&&!entrySaving,
     onStage:values=>stageEntryScreenshotPowers(scope,sourceRows,values)
@@ -7247,6 +7260,27 @@ function renderExportReqs(list){
       <button class="btn sm danger" onclick="processExport(${r.id},false)">✕ 거절</button>`:''}
     </div></div>`).join('');
 }
+async function openEntryExportHistory(){
+  const editor=getEditor(),device=getDeviceId();
+  const allowed=()=>editor&&deviceStatus==='approved'&&editorRole==='admin'&&canView('manage')&&
+    getEditor()===editor&&getDeviceId()===device;
+  if(!allowed()){toast('승인된 관리자 기기에서 반출 이력을 볼 수 있습니다.');return;}
+  const button=$('entryExportHistoryBtn'),status=$('entryExportHistoryStatus'),list=$('entryExportHistory');
+  if(button.disabled)return;
+  button.disabled=true;status.textContent='반출 이력을 불러오는 중입니다.';list.replaceChildren();
+  try{
+    const {data,error}=await sb.rpc('list_entry_excel_exports',{p_editor:editor,p_device_id:device});
+    if(!allowed()){status.textContent='';return;}
+    if(error?.code==='PGRST202'){status.textContent='입력 탭 반출 이력 기능을 설정한 뒤 이용할 수 있습니다.';return;}
+    if(error||data?.result!=='ok'||!Array.isArray(data.rows))throw new Error('반출 이력을 불러오지 못했습니다.');
+    status.textContent=data.rows.length?`최근 반출 ${data.rows.length}건`:'기록된 반출이 없습니다.';
+    list.innerHTML=data.rows.map(row=>`<div class="srv-card" style="background:var(--panel)">
+      <div class="head"><b>${esc(row.editor)}</b><span class="cnt">${esc(fmtTime(row.exported_at))}</span></div>
+      <div class="hint">${esc(row.server_name)} / ${esc(row.alliance_name)} / ${esc(row.row_count)}명</div>
+    </div>`).join('');
+  }catch(_error){status.textContent='반출 이력을 불러오지 못했습니다. 다시 시도해 주세요.';}
+  finally{button.disabled=false;}
+}
 async function processExport(id,approve){
   let res;
   if(roleSystemReady){
@@ -7986,7 +8020,13 @@ async function importExcel(file){
   loadEntryTable();
   toast(`✅ 엑셀 입력 완료: ${done}명 (새 연맹 ${newAlli}, 새 인원 ${newMem}${fail?', 실패 '+fail:''})`);
 }
+let excelExportBusy=false,pendingEntryExcelExport=null;
+function hasExcelExportAccess(source){
+  return deviceStatus==='approved'&&canView(source)&&$('view-'+source)?.classList.contains('active');
+}
 function exportExcel(source='manage'){
+  if(!['entry','manage'].includes(source)||!hasExcelExportAccess(source))return;
+  if(excelExportBusy){toast('엑셀 파일을 준비하는 중입니다.');return;}
   $('expServer').innerHTML='<option value="0">전체 서버</option>'+servers.map(s=>`<option value="${s.id}">${esc(s.name)} 서버</option>`).join('');
   let presetSid=0,presetAid=0;
   if(source==='entry'){
@@ -8019,24 +8059,20 @@ function setExportSheetLayout(ws,widths,autoFilter=false,rowCount=0){
     ws['!autofilter']={ref:XLSX.utils.encode_range(range)};
   }
 }
-async function runExport(){
-  const expSid=+$('expServer').value||0, expAid=+$('expAlliance').value||0;
-  $('expOverlay').classList.remove('show');
-  const editor=getEditor(); if(!editor){askEditor();return;}
-  // 기존 반출 승인 흐름을 그대로 사용합니다.
+async function requestExcelExportApproval(editor){
   const chk=await sb.rpc('check_export_approval',{p_editor:editor,p_device:getDeviceId()});
-  if(chk.error){toast('오류: '+chk.error.message);return;}
-  if(chk.data==='pending'){toast(`⏳ 승인 대기 중입니다. 관리자(${programAdminName}) 승인 후 다시 눌러주세요.`);return;}
-  if(chk.data==='rejected'){toast('❌ 반출 요청이 거절되었습니다.');return;}
+  if(chk.error){toast('오류: '+chk.error.message);return false;}
+  if(chk.data==='pending'){toast(`⏳ 승인 대기 중입니다. 관리자(${programAdminName}) 승인 후 다시 눌러주세요.`);return false;}
+  if(chk.data==='rejected'){toast('❌ 반출 요청이 거절되었습니다.');return false;}
   if(chk.data!=='ok'){
     if(editorRole==='admin'){
       const pin=prompt('📊 관리자 PIN을 입력하면 즉시 내보낼 수 있습니다.\n빈 칸으로 확인하면 승인 요청으로 등록됩니다.');
-      if(pin===null) return;
+      if(pin===null) return false;
       if(pin.trim()===''){
         const rq=await sb.rpc('request_export',{p_editor:editor,p_device:getDeviceId()});
-        if(rq.error){toast('오류: '+rq.error.message);return;}
+        if(rq.error){toast('오류: '+rq.error.message);return false;}
         toast(rq.data==='already_pending'?'⏳ 이미 요청되어 승인 대기 중입니다.':'📨 승인 요청을 등록했습니다.');
-        return;
+        return false;
       }
       let ok;
       if(roleSystemReady){
@@ -8046,19 +8082,65 @@ async function runExport(){
       }else{
         ok=await sb.rpc('verify_export_pin',{p_pin:pin.trim(),p_editor:editor,p_device:getDeviceInfo()});
       }
-      if(ok.error){toast('오류: '+ok.error.message);return;}
-      if(ok.data!==true){toast('❌ 관리자 권한 또는 PIN을 확인하세요');return;}
+      if(ok.error){toast('오류: '+ok.error.message);return false;}
+      if(ok.data!==true){toast('❌ 관리자 권한 또는 PIN을 확인하세요');return false;}
     }else{
       const rq=await sb.rpc('request_export',{p_editor:editor,p_device:getDeviceId()});
-      if(rq.error){toast('오류: '+rq.error.message);return;}
+      if(rq.error){toast('오류: '+rq.error.message);return false;}
       toast(rq.data==='already_pending'
         ?`⏳ 이미 요청되어 관리자(${programAdminName}) 승인 대기 중입니다.`
         :`📨 관리자(${programAdminName})에게 반출 승인 요청을 보냈습니다.`);
-      return;
+      return false;
     }
   }
-  toast('배치용 엑셀 파일 생성 중...');
+  return true;
+}
+function newEntryExcelRequestId(){
+  if(typeof crypto.randomUUID==='function')return crypto.randomUUID();
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&15)|64;
+  bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+async function recordEntryExcelExport(editor,device,sid,aid,count){
+  const key=JSON.stringify([editor,device,sid,aid,count]);
+  if(pendingEntryExcelExport?.key!==key)pendingEntryExcelExport={key,id:newEntryExcelRequestId()};
+  const {data,error}=await sb.rpc('record_entry_excel_export',{
+    p_editor:editor,p_device_id:device,p_server_id:sid,p_alliance_id:aid,p_row_count:count,
+    p_request_id:pendingEntryExcelExport.id
+  });
+  if(error?.code==='PGRST202'){
+    pendingEntryExcelExport=null;
+    return requestExcelExportApproval(editor);
+  }
+  if(error)throw new Error('반출 기록 저장을 확인하지 못했습니다. 다시 시도해 주세요.');
+  pendingEntryExcelExport=null;
+  if(data==='forbidden')throw new Error('승인된 기기와 전투력 입력 권한을 확인해 주세요.');
+  if(data!=='ok')throw new Error('반출 범위나 기록을 확인하지 못했습니다. 다시 선택해 주세요.');
+  return true;
+}
+function downloadEntryExcel(data,filename){
+  const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const link=document.createElement('a');
+  link.href=url;link.download=filename;document.body.append(link);
+  try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+}
+async function runExport(){
+  const overlay=$('expOverlay'),source=overlay.dataset.source;
+  if(excelExportBusy||!overlay.classList.contains('show')||!['entry','manage'].includes(source)||!hasExcelExportAccess(source))return;
+  const editor=getEditor(),device=getDeviceId();
+  if(!editor){askEditor();return;}
+  const expSid=+$('expServer').value||0,expAid=+$('expAlliance').value||0;
+  const svList=expSid?servers.filter(server=>server.id===expSid):servers;
+  const scope=alliances.filter(alliance=>svList.some(server=>server.id===alliance.server_id)&&(!expAid||alliance.id===expAid));
+  if(!scope.length){toast('선택 범위에 반출할 연맹이 없습니다.');return;}
+  const entry=source==='entry';
+  const stillAllowed=()=>hasExcelExportAccess(source)&&getEditor()===editor&&getDeviceId()===device;
+  overlay.classList.remove('show');excelExportBusy=true;
   try{
+    if(!entry&&!await requestExcelExportApproval(editor))return;
+    toast('배치용 엑셀 파일 생성 중...');
     if(!window.XLSX){
       await new Promise((res,rej)=>{
         const sc=document.createElement('script');
@@ -8067,19 +8149,21 @@ async function runExport(){
         document.head.appendChild(sc);
       });
     }
-    const m=await readAllRows(()=>sb.from('members').select('*').eq('is_active',true).order('id'));
-    if(m.error) throw m.error;
-    const recs=await fetchLatest(m.data.map(x=>x.id));
+    const pages=await Promise.all(chunk(scope.map(alliance=>alliance.id),100).map(ids=>readAllRows(()=>
+      sb.from('members').select('id,alliance_id,nickname,troop_type,shelter').eq('is_active',true).in('alliance_id',ids).order('id'))));
+    const failure=pages.find(page=>page.error);
+    if(failure)throw failure.error;
+    const members=pages.flatMap(page=>page.data);
+    const recs=await fetchLatest(members.map(member=>member.id));
     const G=v=>v==null?null:+(v/1000).toFixed(3);
     const wb=XLSX.utils.book_new();
-    const svList=expSid?servers.filter(s=>s.id===expSid):servers;
     const summary=[];
     const planRows=[];
 
     for(const sv of svList){
-      const als=alliances.filter(a=>a.server_id===sv.id&&(!expAid||a.id===expAid));
+      const als=scope.filter(a=>a.server_id===sv.id);
       for(const al of als){
-        const mem=m.data.filter(x=>x.alliance_id===al.id)
+        const mem=members.filter(x=>x.alliance_id===al.id)
           .sort((a,b)=>((recs.get(b.id)||{}).squad1||0)-((recs.get(a.id)||{}).squad1||0));
         let s1=0,tot=0,withPow=0;
         mem.forEach((mm,idx)=>{
@@ -8114,10 +8198,10 @@ async function runExport(){
     // 서버별 원본형 시트도 유지합니다.
     const safe=n=>('S_'+n).replace(/[\\\/\?\*\[\]:]/g,'_').slice(0,28);
     for(const sv of svList){
-      const als=alliances.filter(a=>a.server_id===sv.id&&(!expAid||a.id===expAid));
+      const als=scope.filter(a=>a.server_id===sv.id);
       const rows=[];
       for(const al of als){
-        const mem=m.data.filter(x=>x.alliance_id===al.id)
+        const mem=members.filter(x=>x.alliance_id===al.id)
           .sort((a,b)=>((recs.get(b.id)||{}).squad1||0)-((recs.get(a.id)||{}).squad1||0));
         for(const mm of mem){
           const r=recs.get(mm.id)||{};
@@ -8138,9 +8222,17 @@ async function runExport(){
     const d=new Date();
     const svSel=servers.find(s=>s.id===expSid), alSel=alliances.find(a=>a.id===expAid);
     const label=expSid?(svSel.name+'서버'+(alSel?'_'+alSel.name:'')):'213통합시트';
-    XLSX.writeFile(wb, `${label}_배치용_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.xlsx`);
+    const filename=`${label}_배치용_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.xlsx`;
+    if(!stillAllowed())throw new Error('승인된 기기와 탭 권한을 확인해 주세요.');
+    if(entry){
+      const contents=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+      if(!await recordEntryExcelExport(editor,device,expSid,expAid,planRows.length))return;
+      if(!stillAllowed())throw new Error('승인된 기기와 탭 권한을 확인해 주세요.');
+      downloadEntryExcel(contents,filename);
+    }else XLSX.writeFile(wb,filename);
     toast(`✅ 엑셀 반출 완료 / 배치용 명단 ${planRows.length}명`);
   }catch(e){ toast('내보내기 실패: '+e.message); }
+  finally{excelExportBusy=false;}
 }
 
 async function downloadBackup(){
@@ -9129,8 +9221,8 @@ function exportPollResultsCsv(){
 
 init();
 </script>
-<script src="./power-screenshot-ocr.js?v=1"></script>
-<script src="./power-screenshot-import.js?v=1"></script>
+<script src="./power-screenshot-ocr.js?v=2"></script>
+<script src="./power-screenshot-import.js?v=2"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./capital-host.js?v=20261104-map2"></script>
 </body>

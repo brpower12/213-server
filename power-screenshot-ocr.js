@@ -12,8 +12,14 @@
   const MAX_POWER_RECHECKS_PER_LANE=12;
   // The two text lanes begin to the right of each member portrait.
   const LANES=[{left:.165,right:.501},{left:.623,right:.985}];
+  const ARENA_LANE={left:.32,right:.75};
+  const ARENA_TITLE_RE=/폭풍경기장|stormarena/u;
+  const ARENA_HEADER_NAMES=[/(?:랭킹|ranking|rank)/u,/(?:서바이버|survivor)/u,/(?:포인트|points)/u];
+  const ARENA_HEADER_LABEL_RE=/^(?:랭킹|ranking|rank|서바이버|survivor|포인트|points)$/u;
+  const ARENA_TAG_RE=/^\[\s*([\p{L}\p{N}_-]{1,12})\s*\]\s*(.*)$/u;
   const POWER_RE=/(^|[^\p{L}\p{N}.])([0-9OIl]{1,6}(?:\s*[.,·]\s*[0-9OIl]{1,5})?)\s*([GgMm])(?=$|[^\p{L}\p{N}])/gu;
   const UNSURE_POWER_RE=/([0-9OIl]{1,6}[.,·][0-9OIl]{2,4})\s*$/u;
+  const ARENA_PARTIAL_POWER_RE=/(^|[^\p{L}\p{N}.])([0-9OIl]{1,6}[.,·][0-9OIl]{2,4})(?=$|[^\p{L}\p{N}.])/u;
   const NON_MEMBER_RE=/^(?:멤버|연맹원|연맹장|부연맹장|연맹\s*(?:관리|직책|순위)|경기장\s*전투력|전투력|접속\s*(?:중|상태)|온라인|오프라인|산업\s*(?:레벨|수치)?|순위|활동|members?|(?:online|offline|leader|rank|power)|[0-9]+\s*(?:초|분|시간|일|주)\s*(?:전)?|[0-9]+\s*(?:h|d|m)\s+ago)$/iu;
 
   function abortError() {
@@ -155,7 +161,7 @@
     if(matches.length>1)return null;
     const match=matches[0],at=match.index+match[1].length;
     const powerText=match[2].replace(/\s/g,'')+match[3].toUpperCase();
-    const suffix=line.text.slice(at+match[0].length-match[1].length);
+    const suffix=line.text.slice(match.index+match[0].length);
     if(/^\s*(?:(?:ago|left|remaining)\b|(?:초|분|시간|일|전|남음)(?=$|[\s.,!?]))/iu.test(suffix))return null;
     const uncertain=!/^[0-9]+(?:\.[0-9]+)?[GM]$/.test(powerText)||Number(powerText.slice(0,-1))<=0||Number(line.confidence)<76;
     return {powerText,at,uncertain,hasUnit:true};
@@ -203,6 +209,58 @@
     return rows;
   }
 
+  function isArenaName(text) {
+    const normalized=text.toLocaleLowerCase('ko').replace(/[^\p{L}\p{N}]/gu,'');
+    return looksLikeName(text)&&!/^(?:#\s*\d{1,4}|\[\s*[^\]]+\s*\])$/u.test(text)&&
+      !ARENA_TITLE_RE.test(normalized)&&!ARENA_HEADER_LABEL_RE.test(normalized);
+  }
+
+  function readArenaPower(line) {
+    const initial=readPower(line);
+    if(initial?.hasUnit)return initial;
+    const raw=ARENA_PARTIAL_POWER_RE.exec(line.text);
+    return raw?{powerText:raw[2],at:raw.index+raw[1].length,uncertain:true,hasUnit:false}:null;
+  }
+
+  function findArenaRows(lines,frameWidth) {
+    const rows=[];
+    let previousPowerY=-Infinity;
+    for(const [index,value] of lines.entries()){
+      const power=readArenaPower(value);
+      if(!power)continue;
+      const box=value.bbox,valueBox=powerBox(value,power);
+      if(valueBox.x0<frameWidth*.042||valueBox.x0>frameWidth*.265)continue;
+      let name=null,tagOnly=null;
+      for(let i=index-1;i>=0;i--){
+        const line=lines[i],b=line.bbox;
+        const gap=box.y0-b.y0;
+        if(gap>frameWidth*.137||b.y0<=previousPowerY)break;
+        if(gap<frameWidth*.024||b.y1>box.y1+frameWidth*.028||b.x0>frameWidth*.117||b.x0>valueBox.x0+frameWidth*.016)continue;
+        const tag=ARENA_TAG_RE.exec(line.text);
+        if(tag&&!tag[2]){tagOnly??={line,tag:tag[1]};continue;}
+        if(!isArenaName(line.text))continue;
+        name=line;break;
+      }
+      previousPowerY=box.y0;
+      if(!name&&!tagOnly)continue;
+      const tag=name&&ARENA_TAG_RE.exec(name.text),nickname=tag?tag[2].trim():name?.text||'';
+      if(name&&!isArenaName(nickname))continue;
+      const topLine=name||tagOnly.line;
+      const row={nickname,powerText:power.powerText,valueBox,top:topLine.bbox.y0,bottom:Math.max(topLine.bbox.y1,box.y1),needsReview:true};
+      if(tag||tagOnly)row.allianceTag=tag?.[1]||tagOnly.tag;
+      for(let i=index+1;i<lines.length;i++){
+        const line=lines[i];
+        if(line.bbox.y0-box.y0>frameWidth*.09)break;
+        const server=/^#\s*(\d{1,4})$/u.exec(line.text);
+        if(!server||line.bbox.x0>frameWidth*.115||line.bbox.y0<box.y1-frameWidth*.007)continue;
+        row.serverText='#'+server[1];row.bottom=Math.max(row.bottom,line.bbox.y1);
+        break;
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
   async function recognizeCanvas(canvas,worker,options,progress) {
     const image=new Uint8Array(await (await encode(canvas)).arrayBuffer());
     return worker.run('recognize',{
@@ -211,10 +269,34 @@
     },{transfer:[image.buffer],progress});
   }
 
-  async function recheckPower(column,row,worker,frameWidth) {
+  async function inspectArenaHeader(source,worker,progress) {
+    const height=Math.min(source.height,Math.ceil(source.width*.93));
+    const top=canvasOf(source.width,height);
+    try{
+      top.getContext('2d',{alpha:false}).drawImage(source,0,0,source.width,height,0,0,top.width,top.height);
+      const lines=collectLines(await recognizeCanvas(top,worker,{tessedit_pageseg_mode:'11'},progress));
+      const header=lines.map(({text,bbox})=>({text:text.toLocaleLowerCase('ko').replace(/[^\p{L}\p{N}]/gu,''),bbox}));
+      const title=ARENA_TITLE_RE.test(header.filter(line=>line.bbox.y0<source.width*.205&&line.bbox.x0>source.width*.22&&line.bbox.x1<source.width*.78)
+        .map(line=>line.text).join(''));
+      for(const label of header){
+        if(!ARENA_HEADER_NAMES.some(pattern=>pattern.test(label.text)))continue;
+        const near=header.filter(line=>Math.abs(line.bbox.y0-label.bbox.y0)<=source.width*.045);
+        const rankColumns=near.map(line=>line.text).join('');
+        if(ARENA_HEADER_NAMES[1].test(rankColumns)&&ARENA_HEADER_NAMES[2].test(rankColumns)){
+          return {isArena:true,top:Math.max(...near.map(line=>line.bbox.y1))+Math.round(source.width*.012)};
+        }
+      }
+      // Do not capture the podium if the title is present but its list headings are illegible.
+      return {isArena:title,top:title?Math.min(source.height-1,Math.round(source.width*.78)):0};
+    }finally{top.width=0;top.height=0;}
+  }
+
+  async function recheckPower(column,row,worker,frameWidth,arena) {
     const box=row.valueBox,padding=Math.ceil(frameWidth*.009);
-    const x=Math.max(0,box.x0-padding),y=Math.max(0,box.y0-padding);
-    const width=Math.min(column.width-x,box.x1+padding-x),height=Math.min(column.height-y,box.y1+padding-y);
+    const x=arena?Math.max(0,Math.min(box.x0-padding,Math.round(frameWidth*.068))):Math.max(0,box.x0-padding);
+    const y=Math.max(0,box.y0-padding);
+    const right=arena?Math.max(box.x1+padding,Math.round(frameWidth*.277)):box.x1+padding;
+    const width=Math.min(column.width-x,right-x),height=Math.min(column.height-y,box.y1+padding-y);
     const crop=canvasOf(width*2,height*2);
     try{
       crop.getContext('2d',{alpha:false}).drawImage(column,x,y,width,height,0,0,crop.width,crop.height);
@@ -238,35 +320,44 @@
     }finally{crop.width=0;crop.height=0;}
   }
 
-  async function scanImage(source,worker,signal,notify,limit) {
+  async function scanImage(source,worker,signal,notify,limit,requestedLayout) {
+    const detected=requestedLayout==='members'?{isArena:false,top:0}:
+      await inspectArenaHeader(source,worker,value=>notify(value*.15));
+    const arena=requestedLayout==='arena'||detected.isArena;
+    const layout=arena?'arena':'members',lanes=arena?[ARENA_LANE]:LANES;
+    const top=arena?detected.top:0;
+    const progress=(index,value)=>notify(.15+.85*(index+value)/lanes.length);
     const rows=[];
-    for(const [index,lane] of LANES.entries()){
+    for(const [index,lane] of lanes.entries()){
       checkAbort(signal);
       const left=Math.round(source.width*lane.left),width=Math.round(source.width*lane.right)-left;
-      const column=canvasOf(width,source.height);
+      const column=canvasOf(width,source.height-top);
       try{
-        column.getContext('2d',{alpha:false}).drawImage(source,left,0,width,source.height,0,0,width,source.height);
-        const data=await recognizeCanvas(column,worker,{tessedit_pageseg_mode:'11'},value=>notify((index+value*.8)/LANES.length));
-        const recognized=findRows(collectLines(data),source.width);
-        const needsRecheck=recognized.filter(row=>!/^[0-9]+(?:\.[0-9]+)?[GM]$/.test(row.powerText)).slice(0,MAX_POWER_RECHECKS_PER_LANE);
+        column.getContext('2d',{alpha:false}).drawImage(source,left,top,width,column.height,0,0,width,column.height);
+        const data=await recognizeCanvas(column,worker,{tessedit_pageseg_mode:'11'},value=>progress(index,value*.8));
+        const reader=arena?findArenaRows:findRows;
+        const recognized=reader(collectLines(data),source.width);
+        const needsRecheck=recognized.filter(row=>!/^[0-9]+(?:\.[0-9]+)?[GM]$/.test(row.powerText)||arena&&/^\d+G$/.test(row.powerText))
+          .slice(0,MAX_POWER_RECHECKS_PER_LANE);
         for(const [step,row] of needsRecheck.entries()){
           checkAbort(signal);
-          await recheckPower(column,row,worker,source.width);
-          notify((index+.8+.2*(step+1)/needsRecheck.length)/LANES.length);
+          await recheckPower(column,row,worker,source.width,arena);
+          progress(index,.8+.2*(step+1)/needsRecheck.length);
         }
-        rows.push(...recognized.map(row=>({...row,lane,index})));
+        rows.push(...recognized.map(row=>({...row,lane,index,top:row.top+top,bottom:row.bottom+top})));
       }finally{column.width=0;column.height=0;}
     }
     const chosen=rows.sort((a,b)=>a.top-b.top||a.index-b.index).slice(0,limit);
     const result=[];
-    for(const {nickname,powerText,needsReview,lane,...row} of chosen){
+    for(const {nickname,powerText,needsReview,allianceTag,serverText,lane,...row} of chosen){
       checkAbort(signal);
-      result.push({nickname,powerText,needsReview,crop:await makeCrop(source,lane,row)});
+      result.push({nickname,powerText,needsReview,source:layout,...(allianceTag?{allianceTag}:{}),...(serverText?{serverText}:{}),
+        crop:await makeCrop(source,lane,row)});
     }
-    return {rows:result,truncated:chosen.length<rows.length};
+    return {rows:result,layout,truncated:chosen.length<rows.length};
   }
 
-  async function scan(files,{signal,onProgress}={}) {
+  async function scan(files,{signal,onProgress,layout='auto'}={}) {
     checkAbort(signal);
     const selected=Array.from(files||[]),input=selected.slice(0,MAX_FILES),rows=[],warnings=[];
     if(input.length<selected.length)warnings.push(`사진은 한 번에 ${MAX_FILES}장까지 인식합니다.`);
@@ -291,10 +382,12 @@
           }
           notify('recognizing',0);
           try{
-            const result=await scanImage(image,worker,signal,value=>notify('recognizing',value),MAX_ROWS-rows.length);
+            const result=await scanImage(image,worker,signal,value=>notify('recognizing',value),MAX_ROWS-rows.length,layout);
             checkAbort(signal);
             rows.push(...result.rows.map(row=>({...row,fileIndex:index})));
-            if(!result.rows.length)warnings.push(`${index}번 사진: 닉네임과 전투력을 함께 읽은 인원이 없습니다. 원본 사진에서 두 값이 보이는지 확인해 주세요.`);
+            if(!result.rows.length)warnings.push(result.layout==='arena'
+              ?`${index}번 사진: 경기장 순위 목록에서 닉네임과 전투력을 함께 읽지 못했습니다. 두 값이 보이는 원본 사진을 확인해 주세요.`
+              :`${index}번 사진: 닉네임과 전투력을 함께 읽은 인원이 없습니다. 원본 사진에서 두 값이 보이는지 확인해 주세요.`);
             if(result.truncated||rows.length>=MAX_ROWS&&index<input.length){
               warnings.push(`한 번에 최대 ${MAX_ROWS}개 후보를 표시합니다. 나머지 사진은 나누어 올려 주세요.`);
               break;

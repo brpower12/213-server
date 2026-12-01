@@ -185,6 +185,15 @@
     return review.length;
   }
 
+  function outsideArenaScope(state,result){
+    if(result?.source!=='arena')return false;
+    const tag=value=>exactName(value).replace(/^\[|\]$/g,'').replace(/\s/g,'');
+    const server=value=>exactName(value).match(/^#?\s*(\d+)$/)?.[1];
+    const seenTag=tag(result.allianceTag),expectedTag=tag(state.options.scopeAlliance);
+    const seenServer=server(result.serverText),expectedServer=server(state.options.scopeServer);
+    return Boolean((seenTag&&expectedTag&&seenTag!==expectedTag)||(seenServer&&expectedServer&&seenServer!==expectedServer));
+  }
+
   function addResult(state,result,index){
     if(!result||typeof result!=='object')return;
     const nickname=typeof result.nickname==='string'?result.nickname.slice(0,150).trim():'';
@@ -193,14 +202,15 @@
     const matches=key?state.members.filter(member=>exactName(member.nickname)===key):[];
     const row={
       nickname,matches:matches.length,memberId:matches.length===1?matches[0].id:'',
-      needsReview:Boolean(result.needsReview),edited:false
+      needsReview:result.source==='arena'||Boolean(result.needsReview),edited:false
     };
     const card=add(state.results,'article',null,'power-shot-row');
     row.card=card;
     card.dataset.resultIndex=String(index);
     const title=add(card,'div',null,'power-shot-row-title');
     add(title,'strong',nickname||'닉네임을 읽지 못했습니다');
-    const source=Number.isInteger(result.fileIndex)&&result.fileIndex>0?'스크린샷 '+result.fileIndex:'스크린샷';
+    const screen=result.source==='arena'?'경기장 사진':'스크린샷';
+    const source=Number.isInteger(result.fileIndex)&&result.fileIndex>0?screen+' '+result.fileIndex:screen;
     add(title,'span',source,'power-shot-muted');
     const url=cropUrl(result.crop,state);
     if(url){
@@ -261,6 +271,7 @@
 
   function invalidate(state){
     state.picker.disabled=true;
+    state.layout.disabled=true;
     state.progress.hidden=true;
     state.cancel.hidden=true;
     announce(state,'전투력 입력 화면이 변경되었습니다. 창을 닫고 서버와 연맹을 다시 확인하세요.',true);
@@ -285,6 +296,7 @@
     state.scan=controller;
     const moveFocus=document.activeElement===state.picker;
     state.picker.disabled=true;
+    state.layout.disabled=true;
     state.cancel.hidden=false;
     state.cancel.disabled=false;
     state.progress.hidden=false;
@@ -303,18 +315,21 @@
       }
     };
     try{
-      const result=await engine.scan(valid,{signal:controller.signal,onProgress:report});
+      const result=await engine.scan(valid,{signal:controller.signal,onProgress:report,layout:state.layout.value});
       if(active!==state)return;
       if(!current(state)){invalidate(state);return;}
       if(controller.signal.aborted){announce(state,'스크린샷 인식을 취소했습니다.');return;}
       const rows=Array.isArray(result?.rows)?result.rows:[];
       const warnings=Array.isArray(result?.warnings)?result.warnings.filter(value=>typeof value==='string'):[];
+      const eligibleRows=rows.filter(row=>!outsideArenaScope(state,row));
+      const outside=rows.length-eligibleRows.length;
+      if(outside)warnings.unshift(`선택한 서버나 연맹이 다른 경기장 인원 ${outside}건을 제외했습니다.`);
       if(valid.length!==files.length)warnings.unshift('지원하지 않는 형식의 파일은 제외했습니다.');
       if(warnings.length){
         warnings.forEach(warning=>add(state.warnings,'li',warning));
         state.warnings.hidden=false;
       }
-      rows.forEach((row,index)=>addResult(state,row,index));
+      eligibleRows.forEach((row,index)=>addResult(state,row,index));
       refreshRows(state);
       let preselected=0;
       for(const row of state.rows){
@@ -336,6 +351,7 @@
         state.cancel.hidden=true;
         state.progress.hidden=true;
         state.picker.disabled=!current(state);
+        state.layout.disabled=state.picker.disabled;
         if(focusPicker&&!state.picker.disabled)state.picker.focus();
         refreshRows(state);
       }
@@ -359,6 +375,7 @@
     state.staged=success;
     if(success){
       state.picker.disabled=true;
+      state.layout.disabled=true;
       state.summary.scrollTop=0;
     }
     announce(state,typeof result?.message==='string'&&result.message?result.message:
@@ -376,8 +393,8 @@
     dialog.setAttribute('aria-describedby','powerScreenshotHelp');
     dialog.setAttribute('aria-modal','true');
     dialog.innerHTML='<header class="power-shot-header"><div><h2 id="powerScreenshotTitle">스크린샷 인식</h2><p id="powerScreenshotScope"></p></div><button type="button" class="btn" id="powerScreenshotClose">닫기</button></header>'+
-      '<div class="power-shot-main"><p id="powerScreenshotHelp">게임에서 ‘경기장 전투력’이 표시된 멤버 목록을 올려 주세요. 확인한 행을 1편대에 채운 뒤 변경사항을 저장하세요.</p>'+
-      '<div class="power-shot-actions"><input type="file" id="powerScreenshotFiles" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple hidden><button type="button" id="powerScreenshotPicker" class="btn">스크린샷 선택</button><button type="button" id="powerScreenshotCancel" class="btn" hidden>인식 취소</button><button type="button" id="powerScreenshotSelectMatches" class="btn" hidden>일치 항목 선택</button></div>'+
+      '<div class="power-shot-main"><p id="powerScreenshotHelp">연맹 멤버 또는 폭풍 경기장 화면을 올려 주세요. 경기장에서 읽은 행은 명단과 전투력을 직접 확인해 주세요.</p>'+
+      '<div class="power-shot-actions"><label class="power-shot-field power-shot-layout"><span>화면 종류</span><select id="powerScreenshotLayout"><option value="auto">자동 구분</option><option value="members">연맹 멤버</option><option value="arena">폭풍 경기장</option></select></label><input type="file" id="powerScreenshotFiles" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple hidden><button type="button" id="powerScreenshotPicker" class="btn">스크린샷 선택</button><button type="button" id="powerScreenshotCancel" class="btn" hidden>인식 취소</button><button type="button" id="powerScreenshotSelectMatches" class="btn" hidden>일치 항목 선택</button></div>'+
       '<p id="powerScreenshotStatus" class="power-shot-status" role="status"></p><progress id="powerScreenshotProgress" aria-label="스크린샷 인식 진행률" max="1" hidden></progress>'+
       '<ul id="powerScreenshotWarnings" class="power-shot-warnings" hidden></ul><p id="powerScreenshotEmpty" class="power-shot-muted" hidden>인식한 행이 없습니다. 닉네임과 1편대가 선명한 스크린샷을 선택하세요.</p><div id="powerScreenshotResults" class="power-shot-results"></div></div>'+
       '<footer class="power-shot-footer"><span id="powerScreenshotSelectionCount" aria-live="polite"></span><button type="button" class="btn primary" id="powerScreenshotStage" disabled>선택한 1편대 반영</button></footer>';
@@ -389,7 +406,7 @@
     const state={
       options,dialog,memberById,previousFocus:document.activeElement,urls:new Set(),rows:[],
       members:[...memberById.values()].sort((a,b)=>a.nickname.localeCompare(b.nickname,'ko')),
-      picker:el('Picker'),cancel:el('Cancel'),bulk:el('SelectMatches'),stage:el('Stage'),
+      picker:el('Picker'),layout:el('Layout'),cancel:el('Cancel'),bulk:el('SelectMatches'),stage:el('Stage'),
       message:el('Status'),progress:el('Progress'),warnings:el('Warnings'),empty:el('Empty'),results:el('Results'),
       count:el('SelectionCount'),summary:dialog.querySelector('.power-shot-main'),scan:null,staged:false
     };
@@ -434,6 +451,7 @@
     }
     if(!state.members.length){
       state.picker.disabled=true;
+      state.layout.disabled=true;
       announce(state,'선택한 연맹에 반영할 인원이 없습니다.');
     }
     refreshRows(state);

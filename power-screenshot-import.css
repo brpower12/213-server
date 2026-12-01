@@ -23,7 +23,8 @@ body.power-shot-open{overflow:hidden}
 }
 .power-shot-main>p,.power-shot-review>p{margin:0;font-size:.88rem;line-height:1.5;overflow-wrap:anywhere}
 .power-shot-status:empty{display:none}
-.power-shot-actions{display:flex;flex-wrap:wrap;gap:8px}
+.power-shot-actions{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px}
+.power-shot-layout{flex:0 1 140px}
 .power-shot-dialog .btn{min-height:44px;white-space:normal;text-align:center}
 .power-shot-dialog progress{width:100%;accent-color:var(--gold,#e7b951)}
 .power-shot-footer{border-top:1px solid var(--line,#35445c)}
