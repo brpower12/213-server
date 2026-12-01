@@ -7,7 +7,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self' blob:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; connect-src 'self' https://lrvjbtesukremdyxwvtd.supabase.co wss://lrvjbtesukremdyxwvtd.supabase.co https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; form-action 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self' blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; connect-src 'self' https://lrvjbtesukremdyxwvtd.supabase.co wss://lrvjbtesukremdyxwvtd.supabase.co https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net; worker-src 'self' blob:; form-action 'self'; upgrade-insecure-requests">
 <title>213 SERVER | 통합 시트</title>
 <!-- Tactical workspace V3.10: public-state preserved + HQ PNG grid readability + 5-cell guides -->
 <meta property="og:title" content="213 SERVER | 통합 시트">
@@ -3266,6 +3266,14 @@ body.mem-modal-open{overflow:hidden}
 }
 </style>
 <link rel="stylesheet" href="./sheet-ui.css?v=20261127-growth3">
+<link rel="stylesheet" href="./power-screenshot-import.css?v=1">
+<style>
+#view-entry .entry-screenshot-btn{color:#d4e6ff;border-color:#456c9e}
+@media(min-width:641px){#view-entry .entry-excel-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){
+  #view-entry .entry-excel-actions .entry-screenshot-btn{grid-column:1 / -1;min-height:44px!important;height:44px!important}
+}
+</style>
 <script src="./migration-config.js?v=20261126-round"></script>
 </head>
 <body>
@@ -3639,7 +3647,8 @@ body.mem-modal-open{overflow:hidden}
           <span>추가 수</span>
           <input id="addMemberCount" aria-label="추가할 인원 수" type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
         </label>
-        <div class="entry-excel-actions" aria-label="엑셀 데이터 도구">
+        <div class="entry-excel-actions" aria-label="전투력 파일 도구">
+          <button class="btn entry-screenshot-btn" type="button" id="entryScreenshotImport" aria-haspopup="dialog" onclick="openEntryScreenshotImport()">스크린샷 가져오기</button>
           <button class="btn entry-excel-btn" onclick="$('xlsxFile').click()" title="엑셀 파일 내용을 현재 서버/연맹에 일괄 입력"><span>📤 엑셀 입력</span></button>
           <button class="btn entry-export-btn" onclick="exportExcel('entry')" title="입력된 전투 데이터를 배치 작업용 엑셀로 반출"><span>📥 엑셀 반출</span></button>
         </div>
@@ -4389,6 +4398,7 @@ function applyPerms(){
   document.querySelector('nav').style.display=none?'none':'flex';
   document.querySelector('main').style.display=none?'none':'block';
   $('noPerm').style.display=none?'block':'none';
+  if(deviceStatus!=='approved'||!canView('entry'))window.PowerScreenshotImport?.close();
   try{$('migrationFrame')?.contentWindow?.syncRoundControls?.();}catch(_error){}
   if(none) return;
   document.querySelectorAll('nav button').forEach(b=>{ b.style.display=canView(b.dataset.view)?'':'none'; });
@@ -5067,6 +5077,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPer
 
 function switchView(v){
   if(!canView(v)){toast('이 탭을 볼 권한이 없습니다');return;}
+  if(v!=='entry')window.PowerScreenshotImport?.close();
   const tactical=v==='tactical';
   const migration=v==='migration';
   document.body.classList.toggle('tactical-tab-open',tactical);
@@ -5974,6 +5985,8 @@ function fillEntrySelectors(){
 }
 function showEntryEmpty(message='서버와 연맹을 선택하세요'){
   entryLoadSeq++;
+  entryLoadedSelection=null;
+  window.PowerScreenshotImport?.close();
   entryRows=[];
   $('entryTableBox').innerHTML=`<div class="entry-empty-state"><div class="empty-icon">✎</div>${esc(message)}</div>`;
   $('entryCards').innerHTML='';
@@ -5985,11 +5998,13 @@ function onEntryServerChange(){
   $('entryAlliance').value='';
   showEntryEmpty(sid?'연맹을 선택하세요':'서버와 연맹을 선택하세요');
 }
-let entryLoadSeq=0;
+let entryLoadSeq=0,entryLoadedSelection=null,entrySaving=false;
 async function loadEntryTable(){
-  const requestId=++entryLoadSeq,aid=entryAid();
-  const current=()=>requestId===entryLoadSeq&&entryAid()===aid;
-  if(!aid){ showEntryEmpty(); return; }
+  const requestId=++entryLoadSeq,sid=entrySid(),aid=entryAid();
+  entryLoadedSelection=null;
+  window.PowerScreenshotImport?.close();
+  const current=()=>requestId===entryLoadSeq&&entrySid()===sid&&entryAid()===aid;
+  if(!sid||!aid){ showEntryEmpty(); return; }
   $('entryTableBox').innerHTML='<div class="empty">불러오는 중...</div>';
   try{
   const m=await readAllRows(()=>sb.from('members').select('*').eq('alliance_id',aid).eq('is_active',true).order('nickname').order('id'));
@@ -6008,9 +6023,61 @@ async function loadEntryTable(){
   tb.classList.toggle('noblack',!entryIsOurs);
   tb.classList.toggle('no4',!entryIsOurs);
   $('entryTableBox').innerHTML=''; $('entryTableBox').appendChild(tb);
+  entryLoadedSelection={sid,aid};
   renderEntryCards();
   updateDirty();
   }catch(error){if(current()){showEntryEmpty('연맹원 정보를 불러오지 못했습니다. 다시 조회해 주세요.');toast('조회 오류: '+(error.message||String(error)));}}
+}
+function isCurrentEntryScreenshotScope(scope){
+  return Boolean(scope&&scope===entryLoadedSelection&&deviceStatus==='approved'&&canView('entry')&&getEditor()&&
+    $('view-entry').classList.contains('active')&&entrySid()===scope.sid&&entryAid()===scope.aid);
+}
+function openEntryScreenshotImport(){
+  const scope=entryLoadedSelection;
+  if(!isCurrentEntryScreenshotScope(scope)){
+    toast('입력 권한을 확인한 뒤 서버와 연맹의 명단을 불러와 주세요.');return;
+  }
+  if(entrySaving){toast('저장이 끝난 뒤 스크린샷을 가져와 주세요.');return;}
+  const sourceRows=new Map(entryRows.filter(row=>row.memberId!=null&&row.el.isConnected).map(row=>[String(row.memberId),row]));
+  if(!sourceRows.size){toast('선택한 연맹에 등록된 인원이 없습니다.');return;}
+  if(!window.PowerScreenshotImport){toast('스크린샷 가져오기를 불러오지 못했습니다. 새로고침해 주세요.');return;}
+  const server=servers.find(item=>item.id===scope.sid),alliance=alliances.find(item=>item.id===scope.aid);
+  window.PowerScreenshotImport.open({
+    scopeLabel:`${server?.name||scope.sid} 서버 / ${alliance?.name||scope.aid}`,
+    members:[...sourceRows].map(([id,row])=>({id,nickname:row.origMeta.nickname,currentPower:row.origPow.squad1})),
+    isCurrent:()=>isCurrentEntryScreenshotScope(scope)&&!entrySaving,
+    onStage:values=>stageEntryScreenshotPowers(scope,sourceRows,values)
+  });
+}
+function stageEntryScreenshotPowers(scope,sourceRows,values){
+  if(!isCurrentEntryScreenshotScope(scope)||entrySaving)return {applied:0,reason:'stale',message:'서버나 연맹 명단이 바뀌었습니다. 다시 가져와 주세요.'};
+  const planned=new Map();
+  for(const {id,power} of values){
+    if(!sourceRows.has(id)||!Number.isFinite(power)||power<=0||power>Number.MAX_SAFE_INTEGER||
+        (planned.has(id)&&planned.get(id)!==power)){
+      return {applied:0,reason:'invalid',message:'선택한 인원과 전투력 값을 다시 확인해 주세요.'};
+    }
+    planned.set(id,power);
+  }
+  let applied=0,skipped=0,unchanged=0;
+  for(const [id,power] of planned){
+    const row=sourceRows.get(id);
+    if(!entryRows.includes(row)||!row.el.isConnected){skipped++;continue;}
+    if(rowPow(row,'squad1')===power){unchanged++;continue;}
+    if(isDirty(row)){skipped++;continue;}
+    row.entryScreenshotScope=scope;
+    setRowPow(row,'squad1',power);
+    row.el.classList.add('dirty');
+    updSum(row.el);
+    applied++;
+  }
+  if(applied){updateDirty();renderEntryCards();}
+  const message=[applied?`1편대 ${applied}명 입력 완료 / 변경사항을 저장해 주세요.`:'',
+    skipped?`기존 수정이 있거나 명단에서 빠진 ${skipped}명은 건너뛰었습니다.`:'',
+    unchanged?`이미 같은 값 ${unchanged}명`:''
+  ].filter(Boolean).join(' ');
+  if(applied)toast(message);
+  return {applied,message};
 }
 function buildRow(mem,rec,idx){
   rec=rec||{};
@@ -6145,7 +6212,7 @@ function updateDirty(){
   const status=$('dirtyCount'), bar=$('entrySaveBar'), btn=$('entrySaveBtn');
   if(status) status.textContent=n?`저장 대기 ${n}개`:'변경된 항목 없음';
   if(bar) bar.classList.toggle('has-dirty',n>0);
-  if(btn) btn.disabled=n===0;
+  if(btn) btn.disabled=entrySaving||n===0;
 }
 async function addMemberRows(){
   if(!entryAid()){
@@ -6233,8 +6300,34 @@ async function removeMember(btn){
   if(r.error){toast(r.error.message);return;}
   tr.remove(); entryRows=entryRows.filter(x=>x!==row); rankCache=null; resortEntryTable(); renderEntryCards(); toast('제외했습니다');
 }
-async function saveRow(r){
+async function readEntryScreenshotSaveState(rows){
+  const ids=rows.map(row=>row.memberId);
+  try{
+    const [memberPages,latest]=await Promise.all([
+      Promise.all(chunk(ids,150).map(idsPart=>sb.from('members').select('id,nickname,alliance_id,is_active').in('id',idsPart))),
+      fetchLatest(ids)
+    ]);
+    if(memberPages.some(page=>page.error||!Array.isArray(page.data)))return null;
+    const members=new Map(memberPages.flatMap(page=>page.data).map(member=>[String(member.id),member]));
+    const powers=new Map([...latest].map(([id,record])=>[String(id),record]));
+    return {members,powers};
+  }catch(_error){return null;}
+}
+function canSaveEntryScreenshotRow(row,state){
+  if(!state||!entryRows.includes(row)||!isCurrentEntryScreenshotScope(row.entryScreenshotScope))return false;
+  const id=String(row.memberId),member=state.members.get(id),power=state.powers.get(id);
+  return Boolean(member?.is_active&&String(member.alliance_id)===String(row.entryScreenshotScope.aid)&&
+    member.nickname===row.origMeta.nickname&&Object.entries(row.origPow).every(([field,original])=>
+      (power?.[field]==null?null:Number(power[field]))===original));
+}
+async function saveRow(r,screenshotState){
   const editor=getEditor(); if(!editor){askEditor();return false;}
+  if(r.entryScreenshotScope){
+    const state=screenshotState===undefined?await readEntryScreenshotSaveState([r]):screenshotState;
+    if(!canSaveEntryScreenshotRow(r,state)){
+      toast('명단이나 최신 전투력을 다시 불러온 뒤 스크린샷을 확인해 주세요.');return false;
+    }
+  }
   const aid=entryAid();
   const nick=rowMeta(r,'nickname'); if(!nick){toast('닉네임이 비어있습니다');return false;}
   // 전투력 값 검증
@@ -6263,17 +6356,33 @@ async function saveRow(r){
   }
   for(const f in r.origMeta) r.origMeta[f]=rowMeta(r,f);
   for(const f in r.origPow){ const v=rowPow(r,f); r.origPow[f]=v; setRowPow(r,f,v); }
+  delete r.entryScreenshotScope;
   r.el.classList.remove('dirty');
   r.el.querySelector('.meta').textContent=fmtTime(new Date())+' / '+editor;
   return true;
 }
 async function saveEntries(){
+  if(entrySaving)return;
   const dirty=entryRows.filter(isDirty);
   if(!dirty.length){toast('변경된 내용이 없습니다');return;}
-  let saved=0;
-  for(const r of dirty){ if(await saveRow(r)) saved++; }
-  rankCache=null; resortEntryTable(); renderEntryCards();
-  updateDirty(); toast(`✅ ${saved}개 항목 저장 완료`);
+  entrySaving=true;updateDirty();
+  const screenshotRows=dirty.filter(row=>row.entryScreenshotScope);
+  const screenshotScope=screenshotRows[0]?.entryScreenshotScope;
+  let saved=0,skipped=0;
+  try{
+    const state=screenshotRows.length?await readEntryScreenshotSaveState(screenshotRows):undefined;
+    for(const row of dirty){
+      if(screenshotScope&&!isCurrentEntryScreenshotScope(screenshotScope)){
+        toast(`${saved}개 저장 / 입력 탭 명단이 바뀌어 나머지 저장을 멈췄습니다.`);return;
+      }
+      if(await saveRow(row,state))saved++;
+      else if(row.entryScreenshotScope)skipped++;
+    }
+    rankCache=null; resortEntryTable(); renderEntryCards();
+    toast(skipped?`${saved}개 저장 / 스크린샷 ${skipped}명 보류. 최신 명단과 전투력을 불러온 뒤 다시 확인해 주세요.`:`✅ ${saved}개 항목 저장 완료`);
+  }finally{
+    entrySaving=false;updateDirty();
+  }
 }
 let mvRow=null;
 function openMove(btn){
@@ -6364,15 +6473,20 @@ function closeMemModal(){
   memModalRow=null;
 }
 async function memModalSave(){
-  const r=memModalRow; if(!r) return;
+  const r=memModalRow; if(!r||entrySaving) return;
   const set=(f,v)=>{ const el=r.el.querySelector(`[data-f=${f}]`); el.value=v; };
   set('nickname',$('mNick').value.trim()); set('troop_type',$('mTroop').value); set('shelter',$('mShelter').value.trim());
   set('squad1',$('mS1').value); set('squad2',$('mS2').value); set('squad3',$('mS3').value); set('squad4',$('mS4').value);
   set('black',$('mBlack').value); set('kills',$('mKills').value);
   markDirty(r); updSum(r.el);
   if(!isDirty(r)){ closeMemModal(); toast('변경된 내용이 없습니다'); return; }
-  const ok=await saveRow(r);
-  if(ok){ rankCache=null; resortEntryTable(); renderEntryCards(); updateDirty(); closeMemModal(); toast('✅ 저장했습니다'); }
+  entrySaving=true;updateDirty();
+  try{
+    const ok=await saveRow(r);
+    if(ok){ rankCache=null; resortEntryTable(); renderEntryCards(); closeMemModal(); toast('✅ 저장했습니다'); }
+  }finally{
+    entrySaving=false;updateDirty();
+  }
 }
 async function memModalRemove(){
   const r=memModalRow;
@@ -9015,6 +9129,8 @@ function exportPollResultsCsv(){
 
 init();
 </script>
+<script src="./power-screenshot-ocr.js?v=1"></script>
+<script src="./power-screenshot-import.js?v=1"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./capital-host.js?v=20261104-map2"></script>
 </body>

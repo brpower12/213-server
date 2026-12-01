@@ -1,0 +1,67 @@
+body.power-shot-open{overflow:hidden}
+.power-shot-dialog{
+  position:fixed;inset:0;margin:auto;padding:0;width:min(760px,calc(100% - 24px));
+  max-width:none;max-height:min(850px,92vh);max-height:min(850px,92dvh);
+  border:1px solid var(--line,#35445c);border-radius:14px;
+  color:var(--text,#e4eaf4);background:var(--bg,#151c2a);
+  box-shadow:0 18px 80px #0009;overflow:hidden;font:inherit
+}
+.power-shot-dialog[open]{display:flex;flex-direction:column}
+.power-shot-dialog[open].power-shot-fallback{z-index:1800;box-shadow:0 0 0 100vmax #050911cc}
+.power-shot-dialog::backdrop{background:#050911cc}
+.power-shot-dialog [hidden]{display:none!important}
+.power-shot-header,.power-shot-footer{
+  display:flex;align-items:center;gap:10px;justify-content:space-between;flex:0 0 auto;
+  padding:12px 16px;background:var(--panel,#1a2332)
+}
+.power-shot-header{border-bottom:1px solid var(--line,#35445c)}
+.power-shot-header h2{margin:0;font-size:1.1rem}
+.power-shot-header p{margin:3px 0 0;color:var(--muted,#aab6cb);overflow-wrap:anywhere}
+.power-shot-main{
+  display:flex;flex-direction:column;gap:10px;min-height:0;
+  padding:14px 16px;overflow:auto;overscroll-behavior:contain
+}
+.power-shot-main>p,.power-shot-review>p{margin:0;font-size:.88rem;line-height:1.5;overflow-wrap:anywhere}
+.power-shot-status:empty{display:none}
+.power-shot-actions{display:flex;flex-wrap:wrap;gap:8px}
+.power-shot-dialog .btn{min-height:44px;white-space:normal;text-align:center}
+.power-shot-dialog progress{width:100%;accent-color:var(--gold,#e7b951)}
+.power-shot-footer{border-top:1px solid var(--line,#35445c)}
+.power-shot-footer span{color:var(--muted,#aab6cb);font-size:.86rem}
+.power-shot-results{display:grid;gap:10px}
+.power-shot-row{
+  display:grid;gap:8px;min-width:0;padding:12px;border-radius:10px;
+  border:1px solid var(--line,#35445c);background:var(--panel,#1a2332)
+}
+.power-shot-row-title,.power-shot-review{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.power-shot-row-title strong{min-width:0;overflow-wrap:anywhere}
+.power-shot-row-title span{flex-shrink:0;font-size:.76rem}
+.power-shot-muted{color:var(--muted,#aab6cb)}
+.power-shot-error{color:#ffb1a5}
+.power-shot-warnings{margin:0;padding-inline-start:20px;color:#edd496;overflow-wrap:anywhere}
+.power-shot-crop{min-width:0}
+.power-shot-crop summary{min-height:34px;padding:7px 0;font-size:.84rem;color:var(--muted,#aab6cb);cursor:pointer}
+.power-shot-crop div{overflow:auto;background:#0b111e;border-radius:7px}
+.power-shot-crop img{display:block;max-width:100%;max-height:180px;margin:auto}
+.power-shot-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.power-shot-field{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;overflow:hidden;font-size:.82rem;color:var(--muted,#aab6cb)}
+.power-shot-dialog .power-shot-field select,.power-shot-dialog .power-shot-field input{
+  box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:44px;padding:7px 10px;border:1px solid var(--line,#35445c);
+  border-radius:7px;color:var(--text,#e4eaf4);background:#121a29;color-scheme:dark;font-size:16px
+}
+.power-shot-dialog .power-shot-field select option,.power-shot-dialog .power-shot-field select optgroup{background:#121a29}
+.power-shot-dialog .power-shot-field select{text-overflow:ellipsis}
+.power-shot-values{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:baseline;font-size:.87rem;font-variant-numeric:tabular-nums}
+.power-shot-values b{overflow-wrap:anywhere}
+.power-shot-check{display:flex;flex-shrink:0;min-height:44px;align-items:center;gap:7px;font-size:.88rem;cursor:pointer}
+.power-shot-check input{width:18px;height:18px;accent-color:var(--gold,#e7b951)}
+.power-shot-dialog :focus-visible{outline:2px solid var(--gold,#e7b951);outline-offset:2px}
+.power-shot-dialog .power-shot-field :focus-visible{outline-offset:-2px}
+@media(max-width:480px){
+  .power-shot-dialog{width:calc(100% - 12px)}
+  .power-shot-header,.power-shot-main,.power-shot-footer{padding-inline:10px}
+  .power-shot-fields{grid-template-columns:minmax(0,1fr)}
+  .power-shot-review{align-items:flex-start;flex-wrap:wrap;gap:2px 8px}
+  .power-shot-review p{flex:1;min-width:130px}
+  .power-shot-footer .btn{max-width:62%}
+}
