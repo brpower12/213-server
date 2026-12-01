@@ -41,7 +41,7 @@ body.power-shot-open{overflow:hidden}
 .power-shot-error{color:#ffb1a5}
 .power-shot-warnings{margin:0;padding-inline-start:20px;color:#edd496;overflow-wrap:anywhere}
 .power-shot-crop{min-width:0}
-.power-shot-crop summary{min-height:34px;padding:7px 0;font-size:.84rem;color:var(--muted,#aab6cb);cursor:pointer}
+.power-shot-crop summary{min-height:44px;padding:12px 0;font-size:.84rem;color:var(--muted,#aab6cb);cursor:pointer}
 .power-shot-crop div{overflow:auto;background:#0b111e;border-radius:7px}
 .power-shot-crop img{display:block;max-width:100%;max-height:180px;margin:auto}
 .power-shot-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
@@ -52,6 +52,7 @@ body.power-shot-open{overflow:hidden}
 }
 .power-shot-dialog .power-shot-field select option,.power-shot-dialog .power-shot-field select optgroup{background:#121a29}
 .power-shot-dialog .power-shot-field select{text-overflow:ellipsis}
+.power-shot-selected-name{font-size:inherit;line-height:1.45;overflow-wrap:anywhere}
 .power-shot-values{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:baseline;font-size:.87rem;font-variant-numeric:tabular-nums}
 .power-shot-values b{overflow-wrap:anywhere}
 .power-shot-check{display:flex;flex-shrink:0;min-height:44px;align-items:center;gap:7px;font-size:.88rem;cursor:pointer}

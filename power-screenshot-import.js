@@ -56,6 +56,7 @@
     if(!state)return;
     active=null;
     state.scan?.abort();
+    if(state.nameLabelFrame)cancelAnimationFrame(state.nameLabelFrame);
     releaseCrops(state);
     if(state.dialog.open&&typeof state.dialog.close==='function')state.dialog.close();
     state.dialog.remove();
@@ -110,6 +111,28 @@
     return '공식 닉네임과 일치합니다.';
   }
 
+  function scheduleMemberLabels(state){
+    if(state.nameLabelFrame||!state.rows.length)return;
+    state.nameLabelFrame=requestAnimationFrame(()=>{
+      state.nameLabelFrame=0;
+      if(active!==state)return;
+      const measure=document.createElement('canvas').getContext('2d');
+      if(!measure)return;
+      const rows=state.rows.filter(row=>!row.card.hidden);
+      if(!rows.length)return;
+      const style=getComputedStyle(rows[0].select);
+      measure.font=`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const padding=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+16;
+      const labels=rows.map(row=>{
+        const label=row.member?row.select.selectedOptions[0]?.textContent||'':'';
+        return measure.measureText(label).width>row.select.clientWidth-padding?label:'';
+      });
+      rows.forEach((row,index)=>{
+        row.fullMemberText.textContent=labels[index];row.fullMemberText.hidden=!labels[index];
+      });
+    });
+  }
+
   function refreshRows(state){
     const byMember=new Map();
     for(const row of state.rows){
@@ -159,6 +182,7 @@
     state.bulk.disabled=availableMatches===0;
     state.bulk.hidden=state.rows.length===0||state.staged;
     state.count.textContent=state.staged?'입력칸 반영 완료':selected?selected+'개 선택됨':'선택된 항목 없음';
+    scheduleMemberLabels(state);
   }
 
   function editRow(state,row,nextId){
@@ -228,6 +252,9 @@
     row.select.dataset.role='member';
     row.select.setAttribute('aria-label',(nickname||'닉네임을 읽지 못한 행')+' 반영 대상');
     memberOptions(row,row.select,state);
+    row.fullMemberText=add(memberLabel,'small',null,'power-shot-selected-name');
+    row.fullMemberText.hidden=true;
+    row.fullMemberText.setAttribute('aria-hidden','true');
     const powerLabel=add(fields,'label',null,'power-shot-field');
     add(powerLabel,'span','인식한 1편대');
     row.input=add(powerLabel,'input');
@@ -459,5 +486,6 @@
     return true;
   }
 
+  window.addEventListener('resize',()=>{if(active)scheduleMemberLabels(active);});
   window.PowerScreenshotImport={open,close};
 })();

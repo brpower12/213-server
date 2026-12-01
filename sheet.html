@@ -3266,12 +3266,23 @@ body.mem-modal-open{overflow:hidden}
 }
 </style>
 <link rel="stylesheet" href="./sheet-ui.css?v=20261127-growth3">
-<link rel="stylesheet" href="./power-screenshot-import.css?v=2">
+<link rel="stylesheet" href="./power-screenshot-import.css?v=3">
 <style>
 #view-entry .entry-screenshot-btn{color:#d4e6ff;border-color:#456c9e}
-@media(min-width:641px){#view-entry .entry-excel-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#view-entry .combo-wrap:focus-within{z-index:1101}
+#view-entry .combo-dd{width:100%;overflow-x:hidden}
+#view-entry .combo-it{min-height:44px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+#entryExportHistory .head>b,#entryExportHistory .hint,#exportReqPanel .head>b,#exportReqPanel .cnt{min-width:0;overflow-wrap:anywhere}
+#expFullScope{margin-bottom:10px;white-space:pre-line;overflow-wrap:anywhere}
+@media(min-width:641px){
+  #view-entry .entry-select-group{display:grid;grid-template-columns:repeat(2,minmax(130px,150px)) auto auto}
+  #view-entry .entry-field-mini{min-width:0}
+  #view-entry .entry-excel-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(max-width:640px){
-  #view-entry .entry-excel-actions .entry-screenshot-btn{grid-column:1 / -1;min-height:44px!important;height:44px!important}
+  #view-entry .entry-action-group>.entry-add-btn,#view-entry .entry-excel-actions .btn{min-height:44px!important;height:44px!important}
+  #view-entry .entry-excel-actions .entry-screenshot-btn{grid-column:1 / -1}
+  #view-entry .entry-control-panel>.hint{word-break:keep-all;overflow-wrap:anywhere}
   #expOverlay .btn,#expOverlay select{min-height:44px}
   #expOverlay select{font-size:16px}
 }
@@ -3945,8 +3956,9 @@ body.mem-modal-open{overflow:hidden}
   <div class="modal">
     <h3>📊 엑셀 내보내기</h3>
     <p class="hint" style="margin-bottom:12px">서버/연맹을 선택하면 <b>배치용 명단</b>과 요약/서버별 데이터가 생성됩니다. 배치용 명단에는 역할(공격/수비)/배치조/메모 빈 열도 함께 들어갑니다.</p>
-    <div class="mfield"><label>서버</label><select id="expServer" onchange="fillExpAlliance()"></select></div>
-    <div class="mfield"><label>연맹</label><select id="expAlliance"><option value="0">전체 연맹</option></select></div>
+    <div class="mfield"><label for="expServer">서버</label><select id="expServer" onchange="fillExpAlliance();syncExportScopeLabel()"></select></div>
+    <div class="mfield"><label for="expAlliance">연맹</label><select id="expAlliance" onchange="syncExportScopeLabel()"><option value="0">전체 연맹</option></select></div>
+    <p class="hint" id="expFullScope" aria-live="polite" hidden></p>
     <button class="btn primary" style="width:100%" onclick="runExport()">내보내기</button>
     <button class="btn" style="width:100%;margin-top:8px" onclick="document.getElementById('expOverlay').classList.remove('show')">취소</button>
   </div>
@@ -8038,12 +8050,26 @@ function exportExcel(source='manage'){
   if(presetAid&&[...$('expAlliance').options].some(o=>+o.value===+presetAid))$('expAlliance').value=String(presetAid);
   $('expOverlay').dataset.source=source;
   $('expOverlay').classList.add('show');
+  syncExportScopeLabel();
 }
 function fillExpAlliance(){
   const sid=+$('expServer').value;
   const als=sid?alliances.filter(a=>a.server_id===sid):[];
   $('expAlliance').innerHTML='<option value="0">전체 연맹</option>'+als.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
 }
+function syncExportScopeLabel(){
+  if(!$('expOverlay').classList.contains('show'))return;
+  const measure=document.createElement('canvas').getContext('2d'),summary=$('expFullScope');
+  if(!measure)return;
+  const clipped=[['서버','expServer'],['연맹','expAlliance']].flatMap(([label,id])=>{
+    const select=$(id),selected=select.selectedOptions[0]?.textContent||'',style=getComputedStyle(select);
+    measure.font=`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const available=select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-18;
+    return measure.measureText(selected).width>available+1?[`${label} / ${selected}`]:[];
+  });
+  summary.textContent=clipped.join('\n');summary.hidden=clipped.length===0;
+}
+window.addEventListener('resize',syncExportScopeLabel);
 function exportPowerBand(m){
   const g=(+m||0)/1000;
   if(!(g>0))return '';
@@ -9222,7 +9248,7 @@ function exportPollResultsCsv(){
 init();
 </script>
 <script src="./power-screenshot-ocr.js?v=2"></script>
-<script src="./power-screenshot-import.js?v=2"></script>
+<script src="./power-screenshot-import.js?v=3"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./capital-host.js?v=20261104-map2"></script>
 </body>
