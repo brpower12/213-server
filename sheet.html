@@ -3628,7 +3628,8 @@ body.mem-modal-open{overflow:hidden}
     <div><h2>연맹원 성장 비교</h2><p>선택한 서버와 연맹의 1편대 전투력 변화를 확인합니다.</p></div>
   </div>
   <div class="panel growth-comparison" id="growthComparison">
-    <form id="growthForm" onsubmit="event.preventDefault();loadGrowthComparison()" onchange="resetGrowthComparison()">
+    <form id="growthForm" onsubmit="event.preventDefault();loadGrowthComparison()" onchange="resetGrowthComparison()"
+      oninput="if(event.target.matches('#growthMemberSearch,#growthStartDate,#growthEndDate'))resetGrowthComparison()">
       <div class="growth-controls">
         <label class="growth-field growth-select-field">서버<select id="growthServer" onchange="fillGrowthAlliances()"></select></label>
         <label class="growth-field growth-select-field">연맹<select id="growthAlliance" onchange="resetGrowthMemberPicker()"><option value="all">전체 연맹</option></select></label>
@@ -3653,6 +3654,7 @@ body.mem-modal-open{overflow:hidden}
     </form>
     <p class="sheet-info" id="growthInfo">한국시간 기준 각 기간의 마지막 반영 기록을 비교합니다.</p>
     <p class="sheet-info" id="growthStatus" role="status"></p>
+    <button class="btn" type="button" id="growthCopySummary" onclick="copyGrowthSummary()" style="min-height:44px;max-width:100%;white-space:normal;margin-top:8px" disabled>성장 요약 복사</button>
   </div>
   <div id="growthResults"></div>
 </section>
@@ -4436,6 +4438,7 @@ function applyPerms(){
   document.querySelector('main').style.display=none?'none':'block';
   $('noPerm').style.display=none?'block':'none';
   if(deviceStatus!=='approved'||!canView('entry'))window.PowerScreenshotImport?.close();
+  if(deviceStatus!=='approved'||!canView('growth'))resetGrowthComparison();
   try{$('migrationFrame')?.contentWindow?.syncRoundControls?.();}catch(_error){}
   if(none) return;
   document.querySelectorAll('nav button').forEach(b=>{ b.style.display=canView(b.dataset.view)?'':'none'; });
@@ -8371,7 +8374,7 @@ function fillGrowthAlliances(){
   if([...select.options].some(option=>option.value===previous))select.value=previous;
   resetGrowthMemberPicker();
 }
-let growthRequestSeq=0,growthRosterSeq=0,growthRoster=null;
+let growthRequestSeq=0,growthRosterSeq=0,growthRoster=null,growthSummary=null;
 function resetGrowthMemberPicker(){
   growthRosterSeq++;
   growthRoster=null;
@@ -8441,6 +8444,7 @@ function selectGrowthMember(){
 }
 function resetGrowthComparison(){
   growthRequestSeq++;
+  setGrowthSummary(null);
   $('growthStatus').textContent='';
   $('growthResults').replaceChildren();
 }
@@ -8492,7 +8496,55 @@ function formatGrowthChange(delta){
   const power=magnitude>0&&magnitude<0.1?`${magnitude.toLocaleString('ko-KR',{maximumFractionDigits:6})}M`:fmtG(magnitude);
   return `${delta>0?'+':delta<0?'−':''}${power}`;
 }
-function renderGrowthComparison(server,targets,members,before,after,individual,custom){
+function growthSummarySelectionKey(){
+  const mode=$('growthMode').value;
+  const dates=mode==='custom'?[$('growthStartDate').value,$('growthEndDate').value]:growthMonthlyDates();
+  return JSON.stringify([$('growthServer').value,$('growthAlliance').value,$('growthMember').value,$('growthMemberSearch').value,mode,dates]);
+}
+function setGrowthSummary(summary){
+  growthSummary=summary;
+  $('growthCopySummary').disabled=!summary;
+}
+async function copyGrowthSummary(){
+  const summary=growthSummary;
+  if(!summary||!$('view-growth').classList.contains('active'))return;
+  if(deviceStatus!=='approved'||!canView('growth')||summary.selectionKey!==growthSummarySelectionKey()){
+    setGrowthSummary(null);
+    toast('범위가 바뀌었습니다. 성장 비교를 다시 실행해 주세요.');
+    return;
+  }
+  let copied=false;
+  try{copied=await writeClipboardText(summary.text);}catch(_error){}
+  if(growthSummary===summary)toast(copied?'성장 요약 복사 완료':'성장 요약 복사 실패');
+}
+function buildGrowthSummary(server,selection,rows,comparable,individual,custom){
+  const singleLine=value=>String(value??'').replace(/\s+/g,' ').trim();
+  const row=individual?rows[0]:null;
+  const scope=row?[server.name+' 서버',row.alliance.name,row.member.nickname]:[server.name+' 서버',selection.alliance];
+  const lines=['[1편대 성장 비교]','범위 '+scope.map(singleLine).join(' / '),
+    ...selection.periods.map(({label,dates})=>label+' (한국시간) '+dates.join(' ~ ')),
+    ...(custom?['첫 기록 → 마지막 기록']:[]),
+    '비교 가능 '+comparable.length+'명 / 전체 '+rows.length+'명 / 기록 부족 '+(rows.length-comparable.length)+'명'];
+  if(row){
+    const snapshot=record=>record?fmtG(Number(record.squad1))+' ('+growthTime.format(new Date(record.recorded_at))+')':'기록 없음';
+    lines.push((custom?'첫 기록 ':'이전 ')+snapshot(row.previous),(custom?'마지막 기록 ':'이번 ')+snapshot(row.recent),
+      row.delta!==null?'변화 '+formatGrowthChange(row.delta):'변화 비교 불가 / '+(row.single?'기간 내 기록 1건':'비교할 공통 기록 없음'));
+  }else if(!comparable.length){
+    lines.push('비교할 공통 기록 없음');
+  }else{
+    let before=0,after=0;
+    for(const row of comparable){before+=Number(row.previous.squad1);after+=Number(row.recent.squad1);}
+    const delta=formatGrowthChange(Number((after-before).toFixed(6)));
+    lines.push('같은 인원 합계 '+fmtG(before)+' → '+fmtG(after)+' ('+delta+')');
+    const leaders=comparable.filter(row=>row.delta>0).slice(0,5);
+    if(leaders.length){
+      lines.push('','성장 상위 '+leaders.length+'명');
+      leaders.forEach((row,index)=>lines.push((index+1)+'. '+singleLine(row.member.nickname)+' / '+singleLine(row.alliance.name)+' / '+formatGrowthChange(row.delta)));
+    }else lines.push('전력이 증가한 인원 없음');
+  }
+  return {selectionKey:selection.key,text:lines.join('\n')};
+}
+function renderGrowthComparison(server,targets,members,before,after,individual,custom,selection){
   const groups=new Map(targets.map(alliance=>[String(alliance.id),{alliance,members:0,paired:0,before:0,after:0}]));
   const rows=members.map(member=>{
     const group=groups.get(String(member.alliance_id));
@@ -8513,6 +8565,7 @@ function renderGrowthComparison(server,targets,members,before,after,individual,c
   if(individual){
     $('growthStatus').textContent=`${server.name} 서버 / 지정 인원 1명`;
     $('growthResults').innerHTML=`<ul class="growth-people" aria-label="지정 인원 성장 비교">${person(rows[0])}</ul>`;
+    setGrowthSummary(buildGrowthSummary(server,selection,rows,comparable,individual,custom));
     return;
   }
   const allianceCards=[...groups.values()].map(group=>`<li class="growth-alliance-card"><b>${esc(group.alliance.name)}</b>
@@ -8522,25 +8575,30 @@ function renderGrowthComparison(server,targets,members,before,after,individual,c
   $('growthResults').innerHTML=`<ul class="growth-alliances" aria-label="연맹별 성장 비교">${allianceCards.join('')}</ul>
     ${comparable.length?`<ul class="growth-people" aria-label="인원별 성장 비교">${comparable.map(person).join('')}</ul>`:''}
     ${missing.length?`<details class="sheet-disclosure growth-missing"><summary>비교할 기록 부족 ${missing.length}명</summary><ul class="growth-people">${missing.map(person).join('')}</ul></details>`:''}`;
+  setGrowthSummary(buildGrowthSummary(server,selection,rows,comparable,individual,custom));
 }
 async function loadGrowthComparison(){
   if(!canView('growth'))return;
   resetGrowthComparison();
   const request=growthRequestSeq,status=$('growthStatus');
   const custom=$('growthMode').value==='custom';
-  let ranges;
+  let ranges,periods;
   if(custom){
-    ranges=[growthDateRange($('growthStartDate').value,$('growthEndDate').value)];
+    const dates=[$('growthStartDate').value,$('growthEndDate').value];
+    periods=[{label:'기간',dates}];
+    ranges=[growthDateRange(...dates)];
     if(!ranges[0]){status.textContent='시작일과 종료일을 순서대로 선택해 주세요.';return;}
   }else{
     const dates=growthMonthlyDates();
     showGrowthMonthlyDates(dates);
+    periods=[{label:'지난달',dates:dates.before},{label:'이번 달',dates:dates.after}];
     ranges=[growthDateRange(...dates.before),growthDateRange(...dates.after)];
   }
   const picked=$('growthMember').value,memberId=picked==='all'?'':picked;
   if(!picked){status.textContent='검색 결과에서 비교할 인원을 선택해 주세요.';return;}
   const server=growthServer(),targets=growthTargets();
   if(!targets.length){status.textContent='선택한 서버에 조회할 연맹이 없습니다.';return;}
+  const selection={key:growthSummarySelectionKey(),alliance:$('growthAlliance').value==='all'?'전체 연맹':targets[0].name,periods};
   const current=()=>request===growthRequestSeq&&canView('growth');
   status.textContent='전투력 기록을 불러오는 중...';
   try{
@@ -8553,7 +8611,7 @@ async function loadGrowthComparison(){
     const ids=members.map(member=>member.id);
     const snapshots=await Promise.all(ranges.map(range=>readGrowthSnapshots(ids,range,custom)));
     const before=custom?snapshots[0].first:snapshots[0].latest,after=snapshots[snapshots.length-1].latest;
-    if(current())renderGrowthComparison(server,targets,members,before,after,Boolean(memberId),custom);
+    if(current())renderGrowthComparison(server,targets,members,before,after,Boolean(memberId),custom,selection);
   }catch(error){
     if(current())status.textContent='성장 비교 기록을 불러오지 못했습니다. 다시 시도해 주세요.';
     console.warn('성장 비교 조회 오류',error);
