@@ -362,6 +362,7 @@ footer b{color:var(--muted)}
 .vs-label{margin-bottom:8px}
 .vs-card{padding:0!important;min-height:58px;display:flex;align-items:stretch;background:linear-gradient(135deg,rgba(255,255,255,.035),transparent),var(--panel)!important}
 .vs-card .combo-wrap{display:block!important;width:100%!important;position:relative;z-index:220}
+#view-compare .vs-card .combo-wrap:focus-within{z-index:221}
 .vs-card .combo-wrap input,
 .vs-card>input{display:block;width:100%!important;height:58px;border:0!important;background:transparent!important;border-radius:13px!important;padding:0 16px!important;font-size:1rem!important;font-weight:800!important;text-align:left!important;box-shadow:none!important}
 .vs-side.a .vs-card input:focus{box-shadow:inset 0 0 0 1px rgba(84,163,255,.7),0 0 0 3px rgba(84,163,255,.13)!important}
@@ -803,6 +804,22 @@ footer b{color:var(--muted)}
 }
 .powerbar>div{font-size:.91rem}
 .bar-names{font-size:.77rem}
+.compare-records{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;text-align:left}
+.compare-record-side{min-width:0;display:grid;align-content:start;gap:5px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#151c29;font-size:.85rem;line-height:1.4;overflow-wrap:anywhere}
+.compare-record-name{color:var(--ours)}
+.compare-record-side[data-side="b"] .compare-record-name{color:var(--enemy)}
+.compare-record-count,.compare-record-date{margin:0;color:var(--muted)}
+.compare-record-count{display:flex;flex-wrap:wrap;gap:3px 10px}
+.compare-record-count strong,.compare-record-scope{white-space:nowrap}
+.compare-record-count strong,.compare-record-range{color:var(--text)}
+.compare-record-date{display:grid;gap:2px}
+.compare-record-range{font-variant-numeric:tabular-nums}
+.compare-record-range time{white-space:nowrap}
+@media(max-width:420px){
+  .compare-record-side{padding:8px}
+  .compare-record-count,.compare-record-date{font-size:13px}
+  .compare-record-count{flex-direction:column;align-items:flex-start}
+}
 
 /* KPI 카드 */
 .kpis{
@@ -4597,7 +4614,7 @@ document.addEventListener('visibilitychange',async()=>{
 
 function resetCompare(){
   $('pickA').value=''; $('pickB').value='';
-  lastRaw=null; cmpShowAll=false;
+  compareRequestSeq++; lastRaw=null; cmpShowAll=false;
   $('compareResult').innerHTML='<div class="compare-empty compare-empty-state"><div class="ce-icon">◇</div><div class="ce-title">두 비교 대상을 선택하세요</div><div class="ce-sub">비교할 대상을 직접 입력하거나 목록에서 선택할 수 있습니다.</div></div>';
   try{ localStorage.removeItem('cmp_state'); }catch(e){}
   updateCompareCardMeta();
@@ -5199,6 +5216,7 @@ function updateCompareCardMeta(){
 }
 
 function setMode(m){
+  compareRequestSeq++; lastRaw=null;
   mode=m;
   document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('active',b.dataset.m===m));
   updateCompareLabels();
@@ -5462,20 +5480,28 @@ function sideName(id){
   const f=factions.find(x=>x.id==id); return f?factionLabel(f):'?';
 }
 function calcStats(side){
-  let rows=side.members.map(m=>{
+  const rows=side.members.map(m=>{
     const rec=side.recs.get(m.id);
     const p=basisPow(rec,basis);
-    const recAt=rec&&rec.recorded_at?new Date(rec.recorded_at).getTime():Infinity;
-    return {m,p,recAt,kills:rec?(+rec.kills||0):0,troop:m.troop_type};
+    const recordedAt=rec?.recorded_at?Date.parse(rec.recorded_at):NaN;
+    return {m,p,recAt:Number.isFinite(recordedAt)?recordedAt:Infinity,kills:rec?(+rec.kills||0):0,troop:m.troop_type};
   });
-  let withPow=rows.filter(r=>r.p>0)
+  let withPow=rows.filter(r=>Number.isFinite(r.p)&&r.p>0)
     .sort((a,b)=>(b.p-a.p)||(a.recAt-b.recAt)||a.m.nickname.localeCompare(b.m.nickname,'ko'));
-  let scoped=rows;
-  if(topN>0){ withPow=withPow.slice(0,topN); scoped=withPow; }
+  if(topN>0)withPow=withPow.slice(0,topN);
+  const scoped=topN>0?withPow:rows;
+  let oldestRecAt=Infinity,newestRecAt=-Infinity,undatedCount=0;
+  for(const {recAt} of withPow){
+    if(!Number.isFinite(recAt)){undatedCount++;continue;}
+    oldestRecAt=Math.min(oldestRecAt,recAt);
+    newestRecAt=Math.max(newestRecAt,recAt);
+  }
+  const sum=withPow.reduce((total,row)=>total+row.p,0);
   return {
-    count:topN>0?withPow.length:rows.length,
-    sum:withPow.reduce((a,r)=>a+r.p,0),
-    avg:withPow.length?withPow.reduce((a,r)=>a+r.p,0)/withPow.length:0,
+    count:scoped.length,rosterCount:rows.length,usedCount:withPow.length,
+    oldestRecAt,newestRecAt,undatedCount,
+    sum,
+    avg:withPow.length?sum/withPow.length:0,
     max:withPow.length?withPow[0].p:0,
     killSum:scoped.reduce((a,r)=>a+r.kills,0),
     bands:BANDS.map(([lb,lo,hi])=>[lb,withPow.filter(r=>r.p>=lo&&r.p<hi).length]),
@@ -5483,20 +5509,25 @@ function calcStats(side){
     ranked:withPow
   };
 }
-let lastRaw=null;
+let lastRaw=null,compareRequestSeq=0;
 async function runCompare(){
   updateCompareCardMeta();
   const a=resolvePick('pickA'), b=resolvePick('pickB');
   if(!a||!b) return;
+  const request=++compareRequestSeq;
+  lastRaw=null;
   if(a===b){ $('compareResult').innerHTML='<div class="empty">서로 다른 대상을 선택하세요</div>'; return; }
+  const selectedMode=mode,nameA=sideName(a),nameB=sideName(b);
+  const isCurrent=()=>request===compareRequestSeq&&mode===selectedMode;
   $('compareResult').innerHTML='<div class="empty">계산 중...</div>';
   cmpShowAll=false;
   try{
     const [sa,sc]=await Promise.all([fetchSide(a),fetchSide(b)]);
-    lastRaw={sa,sc,nameA:sideName(a),nameB:sideName(b)};
+    if(!isCurrent())return;
+    lastRaw={sa,sc,nameA,nameB};
     try{ localStorage.setItem('cmp_state', JSON.stringify({mode,basis,topN,a:$('pickA').value,b:$('pickB').value})); }catch(e){}
     rerenderCompare();
-  }catch(e){ toast('오류: '+e.message); }
+  }catch(e){ if(isCurrent())toast('오류: '+e.message); }
 }
 function rerenderCompare(){
   if(!lastRaw) return;
@@ -5565,22 +5596,43 @@ function updateCustomTopHint(){
 }
 function toggleCmpAll(){ cmpShowAll=!cmpShowAll; rerenderCompare(); }
 
+const compareRecordDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+function compareRecordSide(name,stats,side){
+  const countScope=topN>0?`요청 ${topN}명`:`활성 명단 ${stats.rosterCount}명`;
+  let dates=stats.usedCount?'날짜 없음':'사용한 전력 기록 없음';
+  if(Number.isFinite(stats.oldestRecAt)){
+    const first=compareRecordDate.format(stats.oldestRecAt),last=compareRecordDate.format(stats.newestRecAt);
+    const time=date=>`<time datetime="${date}">${date}</time>`;
+    dates=first===last?time(first):`${time(first)} ~ ${time(last)}`;
+  }
+  return `<div class="compare-record-side" data-side="${side}">
+    <b class="compare-record-name">${side.toUpperCase()} / ${esc(name)}</b>
+    <p class="compare-record-count"><strong>실제 ${stats.usedCount}명</strong><span class="compare-record-scope">${countScope}</span></p>
+    <p class="compare-record-date"><span>기록일 (한국시간)</span><b class="compare-record-range">${dates}</b>
+    ${Number.isFinite(stats.oldestRecAt)&&stats.undatedCount?`<span>날짜 없음 ${stats.undatedCount}명</span>`:''}</p>
+  </div>`;
+}
 function renderCompare(nameA,A,nameB,B){
   const bl=BASIS_LABEL[basis-1];
   const scope=topN>0?`상위 ${topN}명`:'전체';
-  const pa=A.sum, pb=B.sum, tot=pa+pb||1;
-  const wa=Math.max(8,Math.min(92,pa/tot*100));
-  const aLead=pa>=pb;
-  const gap=Math.abs(pa-pb);
-  const ratio=pb>0?(pa/pb*100).toFixed(1):'∞';
+  const pa=A.sum,pb=B.sum,comparable=A.usedCount>0&&B.usedCount>0;
+  // Power is stored in M. Six decimal places are one point of combat power.
+  const powerDiff=(a,b)=>Number((a-b).toFixed(6));
+  const difference=powerDiff(pa,pb),tied=difference===0,aLead=difference>0;
+  const heading=!comparable?'전력 기록 부족':tied?'전력 동률':`🏆 ${esc(aLead?nameA:nameB)} 집계 전력 우세`;
+  const headingColor=!comparable||tied?'var(--text)':aLead?'var(--ours)':'var(--enemy)';
+  const wa=comparable&&!tied?Math.max(8,Math.min(92,pa/(pa+pb)*100)):50;
+  const ratio=comparable?pa/pb*100:null;
+  const powerValue=(stats,value,format)=>stats.usedCount?format(value):'기록 없음';
 
-  const kpi=(icon,label,a,b,f)=>{
-    const eq=a===b;
-    const d=eq?'<span class="delta eq">동률</span>'
-      :a>b?'<span class="delta up">▲ 우세</span>'
+  const kpi=(icon,label,a,b,f,power=false)=>{
+    const gap=power?powerDiff(a,b):a-b;
+    const d=power&&!comparable?'':gap===0?'<span class="delta eq">동률</span>'
+      :gap>0?'<span class="delta up">▲ 우세</span>'
       :'<span class="delta down">▼ 열세</span>';
+    const valueA=power?powerValue(A,a,f):f(a),valueB=power?powerValue(B,b,f):f(b);
     return `<div class="kpi"><div class="kpi-icon">${icon}</div><div class="kt">${label}</div>
-      <div class="kv"><span class="kva">${f(a)}</span><span class="kvs">vs</span><span class="kvb">${f(b)}</span></div>${d}</div>`;
+      <div class="kv"><span class="kva">${valueA}</span><span class="kvs">vs</span><span class="kvb">${valueB}</span></div>${d}</div>`;
   };
 
   const bfly=(pairs)=>{
@@ -5599,11 +5651,15 @@ function renderCompare(nameA,A,nameB,B){
   const top10=(s)=>{const t=s.ranked.slice(0,10);return t.reduce((a,r)=>a+r.p,0);};
   const share=(s)=>s.sum>0?top10(s)/s.sum*100:0;
   const t10avg=(s)=>{const t=s.ranked.slice(0,10);return t.length?top10(s)/t.length:0;};
-  const mk=(a,b)=>a===b?'<span class="win-eq">=</span>':a>b?'<span class="win-a">🔵 우위</span>':'<span class="win-b">🔴 우위</span>';
+  const mk=(a,b)=>{
+    const gap=powerDiff(a,b);
+    return !comparable?'':gap===0?'<span class="win-eq">=</span>':gap>0?'<span class="win-a">🔵 우위</span>':'<span class="win-b">🔴 우위</span>';
+  };
+  const percent=value=>value.toFixed(1)+'%';
   const deepRows=[
-    ['📐 중앙값',fmtG(med(A)),fmtG(med(B)),mk(med(A),med(B))],
-    ['🎯 상위 10명 비중',share(A).toFixed(1)+'%',share(B).toFixed(1)+'%','<span class="win-eq" title="높을수록 소수 정예 의존">집중도</span>'],
-    ['🚀 상위 10명 평균',fmtG(t10avg(A)),fmtG(t10avg(B)),mk(t10avg(A),t10avg(B))]
+    ['📐 중앙값',powerValue(A,med(A),fmtG),powerValue(B,med(B),fmtG),mk(med(A),med(B))],
+    ['🎯 상위 10명 비중',powerValue(A,share(A),percent),powerValue(B,share(B),percent),'<span class="win-eq" title="높을수록 소수 정예 의존">집중도</span>'],
+    ['🚀 상위 10명 평균',powerValue(A,t10avg(A),fmtG),powerValue(B,t10avg(B),fmtG),mk(t10avg(A),t10avg(B))]
   ].map(r=>`<tr><td style="text-align:left">${r[0]}</td><td class="va">${r[1]}</td><td class="vb">${r[2]}</td><td>${r[3]}</td></tr>`).join('');
   const trendHTML=lastRaw.sa.historyUnavailable||lastRaw.sc.historyUnavailable?'<div class="empty">전력 비교는 최신 전투력으로 계산했습니다. 추이 기록 일부를 불러오지 못해 그래프는 표시하지 않습니다. 다시 조회해 주세요.</div>':trendSVG(computeTrend(lastRaw.sa),computeTrend(lastRaw.sc),nameA,nameB);
 
@@ -5624,20 +5680,20 @@ function renderCompare(nameA,A,nameB,B){
 
   $('compareResult').innerHTML=`
   <div class="verdict">
-    <div class="who" style="color:${aLead?'var(--ours)':'var(--enemy)'}">🏆 ${esc(aLead?nameA:nameB)} 우세</div>
+    <div class="who" style="color:${headingColor}">${heading}</div>
     <div class="chips">
-      <span class="chip2 ${aLead?'good':'warn'}">전력 차이 +${fmtG(gap)}</span>
-      <span class="chip2">전력 비율 ${ratio}%</span>
+      ${comparable?`<span class="chip2 ${tied?'dim':aLead?'good':'warn'}">전력 차이 ${formatGrowthChange(Math.abs(difference))}</span>`:''}
+      ${Number.isFinite(ratio)?`<span class="chip2">전력 비율 ${percent(ratio)}</span>`:''}
       <span class="chip2 dim">${bl} / ${scope}</span>
     </div>
-    <div class="powerbar"><div class="pa" style="width:${wa}%"><span>${fmtG(pa)}</span></div><div class="pb" style="width:${100-wa}%"><span>${fmtG(pb)}</span></div></div>
-    <div class="bar-names"><span>🔵 ${esc(nameA)}</span><span>🔴 ${esc(nameB)}</span></div>
+    ${comparable?`<div class="powerbar"><div class="pa" style="width:${wa}%"><span>${fmtG(pa)}</span></div><div class="pb" style="width:${100-wa}%"><span>${fmtG(pb)}</span></div></div>`:''}
+    <div class="compare-records" role="group" aria-label="실제 비교에 사용한 전력 기록">${compareRecordSide(nameA,A,'a')}${compareRecordSide(nameB,B,'b')}</div>
   </div>
   <div class="kpis">
-    ${topN>0?kpi('📐','중앙값',med(A),med(B),fmtG):kpi('⚔️','인원',A.count,B.count,v=>v+'명')}
-    ${kpi('💥','전력 총합',A.sum,B.sum,fmtG)}
-    ${kpi('📊','전력 평균',A.avg,B.avg,fmtG)}
-    ${kpi('🏆','최고 전력',A.max,B.max,fmtG)}
+    ${topN>0?kpi('📐','중앙값',med(A),med(B),fmtG,true):kpi('⚔️','인원',A.count,B.count,v=>v+'명')}
+    ${kpi('💥','전력 총합',A.sum,B.sum,fmtG,true)}
+    ${kpi('📊','전력 평균',A.avg,B.avg,fmtG,true)}
+    ${kpi('🏆','최고 전력',A.max,B.max,fmtG,true)}
     ${kpi('⚡','킬수 총합',A.killSum,B.killSum,fmtKills)}
   </div>
   <div class="panel" style="margin-bottom:16px"><h2>📈 전력 추이 <span class="hint" style="font-weight:400">(1편대 총합 / 기록 시점 기준)</span></h2>${trendHTML}</div>
