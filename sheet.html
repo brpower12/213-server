@@ -2676,6 +2676,8 @@ body.migration-tab-open footer{display:none!important}
     #0b0f15;
 }
 #tacticalFrame,
+#season7Frame,
+#season7EditorFrame,
 #migrationFrame{
   display:block;
   width:100%;
@@ -2683,6 +2685,27 @@ body.migration-tab-open footer{display:none!important}
   border:0;
   background:#0b0f15;
 }
+#season7Panel{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#season7Panel [hidden]{display:none!important}
+.season7-mode-tabs{display:flex;gap:6px;padding:4px 8px;background:#101621;border-bottom:1px solid #35445c}
+.season7-mode-tabs button{min-height:44px;padding:6px 14px;border:1px solid #35445c;border-radius:8px;background:#1b2231;color:#d9e4f4;font:inherit;font-weight:700}
+.season7-mode-tabs button[aria-selected="true"]{border-color:#f2c14e;background:#30291b;color:#ffde8a}
+.season7-mode-tabs button:focus-visible{outline:2px solid #98c8ff;outline-offset:2px}
+.season7-pane{min-width:0;min-height:0}
+#season7EditorPane{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.season7-editor-note{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:4px 9px;color:#d0dcee;background:#121d2b;font-size:.75rem;line-height:1.45}
+.season7-editor-note span{overflow-wrap:anywhere}
+.season7-shared-menu{margin-left:auto;position:relative;z-index:4}
+.season7-shared-menu summary{display:flex;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#1b293c;cursor:pointer;font-weight:700}
+.season7-shared-menu summary::marker{content:''}
+.season7-shared-menu[open] summary{border-color:var(--gold)}
+.season7-shared-panel{position:absolute;right:0;top:calc(100% + 4px);width:min(310px,calc(100vw - 18px));max-height:55vh;overflow:auto;display:grid;gap:7px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#121d2b;box-shadow:0 6px 20px #0008}
+.season7-shared-panel label{display:block;margin-bottom:3px;font-weight:700}
+.season7-shared-panel :is(select,input){width:100%;min-height:44px}
+.season7-shared-buttons{display:flex;flex-wrap:wrap;gap:5px}
+.season7-shared-buttons .btn{min-height:44px}
+#season7SharedStatus{margin:0;color:#cbd6e8;line-height:1.45}
+#season7EditorStatus{color:#ffdf97}
 #migrationFrame{
   overflow:auto;
   overscroll-behavior:contain;
@@ -2724,6 +2747,7 @@ body.migration-tab-open footer{display:none!important}
 @keyframes tactical-spin{to{transform:rotate(360deg)}}
 @media(max-width:640px){
   #view-tactical,#view-migration{min-height:280px}
+  #view-tactical .strategy-tool-tabs{grid-template-columns:minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1.4fr)}
   .tactical-frame-loading,.tactical-frame-error{font-size:.82rem}
 
 
@@ -2733,6 +2757,8 @@ body.migration-tab-open footer{display:none!important}
 /* ===== 전략맵 작업공간 권한 관리 ===== */
 .tactical-access-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tactical-access-toolbar select{min-width:180px;max-width:260px}
+.tactical-admin-season{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;font-weight:700}
+.tactical-admin-season select{min-height:44px;max-width:100%}
 .tactical-access-grid{display:grid;gap:9px;margin-top:12px}
 .tactical-access-card{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.018)}
 .tactical-access-card .ta-title{font-weight:800}.tactical-access-card .ta-sub{margin-top:3px;color:var(--muted);font-size:.76rem}
@@ -3490,7 +3516,47 @@ body.mem-modal-open{overflow:hidden}
 
 <!-- ============ 전략맵 ============ -->
 <section class="view" id="view-tactical" aria-label="전략맵과 수도전 배치 도구">
-  <div class="tactical-frame-wrap">
+  <div class="tactical-frame-wrap" id="season7Panel" role="tabpanel" aria-labelledby="season7MapTab">
+    <div class="season7-mode-tabs" role="tablist" aria-label="시즌 7 지도 보기">
+      <button id="season7OverviewTab" type="button" role="tab" aria-controls="season7OverviewPane" aria-selected="true">전체 지도</button>
+      <button id="season7EditorTab" type="button" role="tab" aria-controls="season7EditorPane" aria-selected="false" tabindex="-1">작전 편집</button>
+    </div>
+    <div class="season7-pane" id="season7OverviewPane" role="tabpanel" aria-labelledby="season7OverviewTab">
+      <iframe id="season7Frame" title="213 NXT 시즌 7 전체 지도"
+        sandbox="allow-scripts allow-same-origin allow-downloads allow-forms" allow="clipboard-write"
+        referrerpolicy="no-referrer"></iframe>
+    </div>
+    <div class="season7-pane" id="season7EditorPane" role="tabpanel" aria-labelledby="season7EditorTab" hidden>
+      <div class="season7-editor-note">
+        <span>20×20 참고 편집 / 좌표와 경계는 대략 위치입니다.</span>
+        <span id="season7EditorStatus" role="status">이 브라우저에 저장</span>
+        <details id="season7SharedMenu" class="season7-shared-menu">
+          <summary>공유 작업본</summary>
+          <div class="season7-shared-panel">
+            <p id="season7SharedStatus" role="status">시즌 7 / 213 NXT 공유 작업본</p>
+            <div>
+              <label for="season7SharedProjects">저장된 작업본</label>
+              <select id="season7SharedProjects" disabled><option value="">작업본 선택</option></select>
+            </div>
+            <div class="season7-shared-buttons">
+              <button id="season7SharedOpen" class="btn sm" type="button" disabled>열기</button>
+              <button id="season7SharedReload" class="btn sm" type="button">새로고침</button>
+              <button id="season7SharedPersonal" class="btn sm" type="button" disabled>내 작업본</button>
+              <button id="season7SharedSave" class="btn sm" type="button" disabled>공유본 저장</button>
+            </div>
+            <div id="season7SharedCreateRow" hidden>
+              <label for="season7SharedName">새 공유 작업본 이름</label>
+              <input id="season7SharedName" type="text" maxlength="40" autocomplete="off">
+              <div class="season7-shared-buttons"><button id="season7SharedCreate" class="btn sm" type="button" disabled>내 작업본 공유</button></div>
+            </div>
+          </div>
+        </details>
+      </div>
+      <iframe id="season7EditorFrame" title="213 NXT 시즌 7 작전 편집"
+        sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-modals" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </div>
+  <div class="tactical-frame-wrap" id="season6Panel" role="tabpanel" aria-labelledby="season6MapTab" hidden>
     <div class="tactical-frame-loading" id="tacticalFrameLoading">
       <div class="tactical-frame-spinner" aria-hidden="true"></div>
       <b>전략맵을 불러오는 중입니다</b>
@@ -3909,14 +3975,20 @@ body.mem-modal-open{overflow:hidden}
     <div class="panel" style="margin-bottom:14px">
       <h2 class="acc-purple">🗺 전략맵 작업공간 <span class="hint" style="font-weight:400">(프로그램 관리자 전용)</span></h2>
       <p class="hint" style="margin:8px 0 12px">통합시트에 등록된 모든 서버를 자동으로 만들지 않습니다. 실제 사용할 서버/연맹만 작업공간으로 추가한 뒤 운영진 권한을 배정합니다.</p>
+      <label class="tactical-admin-season" for="tacticalAdminSeason">권한을 관리할 시즌
+        <select id="tacticalAdminSeason" onchange="openTacticalAccessManager()">
+          <option value="season6">시즌 6</option>
+          <option value="season7">시즌 7</option>
+        </select>
+      </label>
 
       <div class="tactical-workspace-admin">
         <h3>＋ 사용할 작업공간 추가</h3>
-        <div class="hint">예: 213 / NXT, 213 / AST, 246 / RVG처럼 필요한 곳만 추가합니다.</div>
+        <div id="tacticalWorkspaceScopeHint" class="hint">예: 213 / NXT, 213 / AST, 246 / RVG처럼 필요한 곳만 추가합니다.</div>
         <div class="tactical-workspace-create">
-          <select id="tacticalWorkspaceServer" onchange="syncTacticalWorkspaceAlliance()"><option value="">서버 선택</option></select>
-          <select id="tacticalWorkspaceAlliance"><option value="">연맹 선택</option></select>
-          <button class="btn primary" onclick="createTacticalWorkspace()">＋ 작업공간 추가</button>
+          <select id="tacticalWorkspaceServer" aria-label="작업공간 서버" onchange="syncTacticalWorkspaceAlliance()"><option value="">서버 선택</option></select>
+          <select id="tacticalWorkspaceAlliance" aria-label="작업공간 연맹"><option value="">연맹 선택</option></select>
+          <button class="btn primary" id="tacticalWorkspaceCreateButton" onclick="createTacticalWorkspace()" disabled>＋ 작업공간 추가</button>
         </div>
         <div id="tacticalWorkspaceList" class="tactical-workspace-list"><div class="hint">활성 작업공간을 불러오는 중...</div></div>
       </div>
@@ -3924,14 +3996,13 @@ body.mem-modal-open{overflow:hidden}
       <div class="tactical-access-divider"></div>
       <h3 style="margin:0 0 5px;font-size:.92rem">운영진별 작업공간 권한</h3>
       <div style="margin:0 0 10px;padding:9px 11px;border:1px solid rgba(169,139,255,.42);border-radius:10px;background:rgba(98,65,150,.12);color:#cfc3ff;font-size:.78rem;line-height:1.5;font-weight:700">
-        ⚠ 전략맵 <b>탭 보기 권한</b>과 아래 <b>서버/연맹 작업공간 권한</b>은 별도입니다.<br>
-        탭 권한만 허용하면 전략맵 화면에는 들어올 수 있지만, 여기서 허용한 작업공간이 없으면 지도 데이터는 열리지 않습니다.
+        전략맵 탭을 열려면 탭 보기 권한이 필요합니다. 공용 지도와 공유 작업본에는 서버 / 연맹 작업공간 권한도 필요합니다.
       </div>
       <p class="hint" style="margin:0 0 10px">운영진에게 허용한 작업공간만 전략맵 목록에 표시되며 Supabase RPC에서도 같은 권한을 검사합니다. 작업공간 권한도 닉네임 기준 서버 저장이라 승인된 PC/모바일에서 동일합니다. <b style="color:var(--green)">☁ 저장된 권한은 운영진 닉네임 기준이며 승인된 PC/모바일에서 동일하게 적용됩니다.</b></p>
       <div class="tactical-access-toolbar">
-        <select id="tacticalAccessEditor"><option value="">운영진 선택</option></select>
-        <button class="btn primary" onclick="loadTacticalAccessForEditor()">권한 불러오기</button>
-        <span class="hint">보기 / 편집 / 관리(공용 게시/복원)</span>
+        <select id="tacticalAccessEditor" aria-label="권한을 설정할 운영진" onchange="loadTacticalAccessForEditor()"><option value="">운영진 선택</option></select>
+        <button class="btn primary" id="tacticalAccessLoadButton" onclick="loadTacticalAccessForEditor()" disabled>권한 불러오기</button>
+        <span class="hint">보기 / 편집 / 관리</span>
       </div>
       <div id="tacticalAccessPanel" class="tactical-access-grid"><div class="hint">운영진을 선택해 주세요.</div></div>
     </div>
@@ -5100,10 +5171,13 @@ window.addEventListener('resize',()=>requestAnimationFrame(syncTacticalViewport)
 window.addEventListener('orientationchange',()=>setTimeout(syncTacticalViewport,120));
 let tacticalResumeRefreshTimer=null;
 function refreshTacticalOnResume(){
-  if(!$('view-tactical')?.classList.contains('active')||!tacticalMapReady||document.hidden)return;
+  if(window.activeStrategyTool!=='season6'||!$('view-tactical')?.classList.contains('active')||!tacticalMapReady||document.hidden)return;
   clearTimeout(tacticalResumeRefreshTimer);
   /* prompt/앱 전환/아이폰 Safari 복귀 때 현재 지도를 서버 상태로 덮어쓰지 않는다. */
-  tacticalResumeRefreshTimer=setTimeout(()=>{sendTacticalPolicy();sendTacticalWorkspaceContext();if(tacticalViewMode==='project'||tacticalViewMode==='project-edit')loadTacticalSharedProjects(false);},220);
+  tacticalResumeRefreshTimer=setTimeout(()=>{
+    if(window.activeStrategyTool!=='season6'||!$('view-tactical')?.classList.contains('active')||!canView('tactical'))return;
+    sendTacticalPolicy();sendTacticalWorkspaceContext();if(tacticalViewMode==='project'||tacticalViewMode==='project-edit')loadTacticalSharedProjects(false);
+  },220);
 }
 window.addEventListener('focus',refreshTacticalOnResume);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshTacticalOnResume();});
@@ -5126,10 +5200,12 @@ function switchView(v){
   const activeNav=document.querySelector('nav button[data-view="'+v+'"]');
   if(activeNav&&window.innerWidth<=900)requestAnimationFrame(()=>activeNav.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'}));
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active',s.id==='view-'+v));
-  if(tactical&&window.activeStrategyTool!=='capital'){
+  if(tactical){
     window.scrollTo(0,0);
-    ensureTacticalMapLoaded();
-    if(tacticalMapReady){if(tacticalWorkspaceId&&tacticalWorkspaceBundle){sendTacticalPolicy();sendTacticalWorkspaceContext();}else loadTacticalWorkspaces(true);}
+    if(window.activeStrategyTool==='season6'&&deviceStatus==='approved'&&getEditor()){
+      ensureTacticalMapLoaded();
+      if(tacticalMapReady){if(tacticalWorkspaceId&&tacticalWorkspaceBundle){sendTacticalPolicy();sendTacticalWorkspaceContext();}else loadTacticalWorkspaces(true);}
+    }
   }
   if(migration){window.scrollTo(0,0);ensureMigrationManagerLoaded();}
   if(v==='growth'){window.scrollTo(0,0);syncGrowthMode();}
@@ -7667,90 +7743,170 @@ function renderPerms(list){
 }
 
 /* ---------- 전략맵 작업공간 권한 (프로그램 관리자) ---------- */
+let tacticalAdminSession=null;
+const tacticalAdminRoles=['none','view','edit','manage'];
+function canManageTacticalAccess(){return deviceStatus==='approved'&&editorRole==='admin'&&canView('manage')&&!!getEditor();}
+function tacticalAdminCurrent(session){
+  return !!session&&session===tacticalAdminSession&&canManageTacticalAccess()&&manageSection==='tacticalAccess'&&
+    $('view-manage').classList.contains('active')&&session.season===$('tacticalAdminSeason').value&&
+    session.editor===getEditor()&&session.device===getDeviceId();
+}
+function tacticalAdminRpc(session,extra){return {p_pin:session.pin,p_actor:session.editor,p_device_id:session.device,...extra};}
+function tacticalAdminIs213(name){return /^#?213$/.test(String(name||'').trim());}
+function tacticalAdminIsNxt(name){return String(name||'').trim().toUpperCase()==='NXT';}
+function tacticalAdminWorkspaceRows(season){
+  const pickedServers=season==='season7'?servers.filter(server=>tacticalAdminIs213(server.name)):servers;
+  const ids=new Set(pickedServers.map(server=>String(server.id)));
+  const pickedAlliances=alliances.filter(alliance=>ids.has(String(alliance.server_id))&&(season!=='season7'||tacticalAdminIsNxt(alliance.name)));
+  return {pickedServers,pickedAlliances};
+}
 async function ensureTacticalAdminPin(){
   if(editorRole!=='admin'){toast('프로그램 관리자만 전략맵 작업공간 권한을 변경할 수 있습니다');return null;}
   if(adminPin)return adminPin;
   const pin=prompt('🔐 관리자 PIN을 입력하세요:');if(pin===null)return null;adminPin=pin.trim();return adminPin;
 }
-function initTacticalWorkspaceAdminSelectors(){
-  const s=$('tacticalWorkspaceServer'),a=$('tacticalWorkspaceAlliance');if(!s||!a)return;
-  const keep=s.value;
-  s.innerHTML='<option value="">서버 선택</option>'+servers.map(v=>`<option value="${v.id}">${esc(v.name)} 서버</option>`).join('');
-  if(keep&&servers.some(v=>String(v.id)===String(keep)))s.value=keep;
+function initTacticalWorkspaceAdminSelectors(season){
+  const s=$('tacticalWorkspaceServer'),keep=s.value,{pickedServers}=tacticalAdminWorkspaceRows(season);
+  s.innerHTML='<option value="">서버 선택</option>'+pickedServers.map(v=>`<option value="${v.id}">${esc(v.name)} 서버</option>`).join('');
+  if(keep&&pickedServers.some(v=>String(v.id)===keep))s.value=keep;
+  else if(season==='season7'&&pickedServers.length===1)s.value=String(pickedServers[0].id);
+  $('tacticalWorkspaceScopeHint').textContent=season==='season7'?'시즌 7에 등록된 213 서버 / NXT 작업공간을 설정합니다. 운영진 권한은 아래에서 따로 지정하세요.':'예: 213 / NXT, 213 / AST, 246 / RVG처럼 필요한 곳만 추가합니다.';
   syncTacticalWorkspaceAlliance();
 }
 function syncTacticalWorkspaceAlliance(){
-  const s=$('tacticalWorkspaceServer'),a=$('tacticalWorkspaceAlliance');if(!s||!a)return;
-  const sid=s.value,keep=a.value;
-  const rows=sid?alliances.filter(v=>String(v.server_id)===String(sid)):[];
+  const s=$('tacticalWorkspaceServer'),a=$('tacticalWorkspaceAlliance'),season=$('tacticalAdminSeason').value;
+  const sid=s.value,keep=a.value,{pickedAlliances}=tacticalAdminWorkspaceRows(season);
+  const rows=sid?pickedAlliances.filter(v=>String(v.server_id)===sid):[];
   a.innerHTML='<option value="">연맹 선택</option>'+rows.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
-  if(keep&&rows.some(v=>String(v.id)===String(keep)))a.value=keep;
+  if(keep&&rows.some(v=>String(v.id)===keep))a.value=keep;
+  else if(season==='season7'&&rows.length===1)a.value=String(rows[0].id);
 }
-async function refreshTacticalWorkspaceAdminList(){
-  const box=$('tacticalWorkspaceList');if(!box||editorRole!=='admin')return;
-  box.innerHTML='<div class="hint">활성 작업공간을 불러오는 중...</div>';
-  const {data,error}=await sb.rpc('get_tactical_workspaces_v2',{p_name:getEditor(),p_device_id:getDeviceId(),p_season_key:TACTICAL_SEASON_KEY});
-  if(error){box.innerHTML=`<div class="empty">${esc(error.message||'작업공간 목록 오류')}</div>`;return;}
-  const r=parseTacticalRpcData(data)||{},rows=Array.isArray(r.workspaces)?r.workspaces:[];
-  if(!rows.length){box.innerHTML='<div class="empty">활성 작업공간이 없습니다. 위에서 사용할 서버/연맹을 추가해 주세요.</div>';return;}
-  box.innerHTML=rows.map(w=>`<div class="tactical-workspace-row"><b>${esc(w.server_name)} 서버 / ${esc(w.alliance_name)}</b><span class="hint">전략맵 / #${w.id}</span><button class="btn sm danger" data-id="${w.id}" data-server="${esc(w.server_name)}" data-alliance="${esc(w.alliance_name)}" onclick="archiveTacticalWorkspace(this)">숨기기</button></div>`).join('');
+async function refreshTacticalWorkspaceAdminList(session){
+  const box=$('tacticalWorkspaceList'),create=$('tacticalWorkspaceCreateButton');
+  session.workspaces=null;session.accessRows.clear();create.disabled=true;
+  box.innerHTML='<div class="hint">활성 작업공간을 불러오는 중입니다.</div>';
+  const list=season=>sb.rpc('get_tactical_workspaces_v2',{p_name:session.editor,p_device_id:session.device,p_season_key:season});
+  const [currentResult,archiveResult]=await Promise.all([list(session.season),session.season==='season7'?list(TACTICAL_SEASON_KEY):null]);
+  if(!tacticalAdminCurrent(session))return false;
+  const rows=parseTacticalRpcData(currentResult.data)?.workspaces;
+  const archiveRows=archiveResult&&parseTacticalRpcData(archiveResult.data)?.workspaces;
+  if(currentResult.error||!Array.isArray(rows)||(archiveResult&&(archiveResult.error||!Array.isArray(archiveRows)))){
+    box.innerHTML='<div class="empty">시즌 작업공간 목록을 확인하지 못했습니다.</div>';return false;
+  }
+  const candidates=rows.filter(row=>session.season!=='season7'||(tacticalAdminIs213(row?.server_name)&&tacticalAdminIsNxt(row?.alliance_name)));
+  const archiveIds=new Set((archiveRows||[]).map(w=>Number(w?.id)));
+  if(candidates.some(w=>!Number.isSafeInteger(+w?.id)||+w.id<=0||(w.season_key&&w.season_key!==session.season)||archiveIds.has(+w.id))){
+    box.innerHTML='<div class="empty">시즌 작업공간을 구분할 수 없어 권한 설정을 잠갔습니다.</div>';return false;
+  }
+  session.workspaces=new Map(candidates.map(w=>[+w.id,w]));
+  create.disabled=session.busy||(session.season==='season7'&&session.workspaces.size>0);
+  const label=session.season==='season7'?'시즌 7':'시즌 6';
+  box.innerHTML=candidates.map(w=>`<div class="tactical-workspace-row"><b>${esc(w.server_name)} 서버 / ${esc(w.alliance_name)}</b><span class="hint">${label} / #${+w.id}</span><button class="btn sm danger" data-id="${+w.id}" onclick="archiveTacticalWorkspace(this)">숨기기</button></div>`).join('')||
+    '<div class="empty">활성 작업공간이 없습니다. 위에서 사용할 서버 / 연맹을 추가해 주세요.</div>';
+  return true;
 }
 async function createTacticalWorkspace(){
-  if(editorRole!=='admin')return;const pin=await ensureTacticalAdminPin();if(pin===null)return;
-  const sid=$('tacticalWorkspaceServer')?.value||'',aid=$('tacticalWorkspaceAlliance')?.value||'';
-  if(!sid||!aid){toast('서버와 연맹을 선택해 주세요');return;}
-  const {data,error}=await sb.rpc('admin_create_tactical_workspace_v21',{
-    p_pin:pin,p_actor:getEditor(),p_device_id:getDeviceId(),p_season_key:TACTICAL_SEASON_KEY,p_server_id:String(sid),p_alliance_id:String(aid)
-  });
-  if(error){if(/admin_create_tactical_workspace_v21|does not exist|schema cache/i.test(error.message||''))toast('전략맵 V2.1 SQL 패치를 먼저 적용해 주세요');else toast('작업공간 추가 실패: '+error.message);return;}
-  const r=parseTacticalRpcData(data)||{};toast(`✅ ${r.server_name||''} / ${r.alliance_name||''} 작업공간을 추가했습니다`);
-  await refreshTacticalWorkspaceAdminList();
-  await loadTacticalAccessForEditor();
-  if(tacticalMapReady)await loadTacticalWorkspaces(true);
+  const session=tacticalAdminSession;
+  const create=$('tacticalWorkspaceCreateButton');
+  if(!tacticalAdminCurrent(session)||!session.workspaces||session.busy||create.disabled)return;
+  const sid=$('tacticalWorkspaceServer').value,aid=$('tacticalWorkspaceAlliance').value;
+  const {pickedAlliances}=tacticalAdminWorkspaceRows(session.season);
+  if(!sid||!aid||!pickedAlliances.some(alliance=>String(alliance.id)===aid&&String(alliance.server_id)===sid)){
+    toast('서버와 연맹을 선택해 주세요');return;
+  }
+  session.busy=true;create.disabled=true;
+  const {data,error}=await sb.rpc('admin_create_tactical_workspace_v21',tacticalAdminRpc(session,{
+    p_season_key:session.season,p_server_id:sid,p_alliance_id:aid
+  }));
+  if(!tacticalAdminCurrent(session))return;
+  session.busy=false;create.disabled=false;
+  if(error){toast('작업공간을 추가하지 못했습니다');return;}
+  const r=parseTacticalRpcData(data)||{};
+  toast(`${r.server_name||''} / ${r.alliance_name||''} 작업공간을 추가했습니다`);
+  await reloadTacticalAdminAfterMutation(session);
 }
 async function archiveTacticalWorkspace(btn){
-  if(editorRole!=='admin')return;const id=+btn.dataset.id,serverName=btn.dataset.server||'',allianceName=btn.dataset.alliance||'';
-  if(!confirm(`${serverName} / ${allianceName} 작업공간을 목록에서 숨길까요?\n\n지도/개인 작업본/버전 데이터는 삭제되지 않으며, 같은 서버/연맹을 다시 추가하면 복원됩니다.`))return;
-  const pin=await ensureTacticalAdminPin();if(pin===null)return;
-  const {data,error}=await sb.rpc('admin_set_tactical_workspace_active_v21',{p_pin:pin,p_actor:getEditor(),p_device_id:getDeviceId(),p_workspace_id:+id,p_active:false});
-  if(error||data!==true){toast('작업공간 숨기기 실패'+(error?': '+error.message:''));return;}
-  const prefKey=`tacticalWorkspace_${TACTICAL_SEASON_KEY}_${getEditor()}`;
-  if(String(storageGet(prefKey)||'')===String(id))try{localStorage.removeItem(prefKey);}catch(_error){}
-  if(String(tacticalWorkspaceId||'')===String(id)){tacticalWorkspaceId=null;tacticalWorkspaceRole='';tacticalWorkspaceBundle=null;tacticalDraftState=null;tacticalSharedState=null;}
-  toast(`🗂 ${serverName} / ${allianceName} 작업공간을 숨겼습니다`);
-  await refreshTacticalWorkspaceAdminList();
-  await loadTacticalAccessForEditor();
-  if(tacticalMapReady)await loadTacticalWorkspaces(true);
+  const session=tacticalAdminSession,id=Number(btn.dataset.id);
+  const workspace=session?.workspaces?.get(id);
+  if(!tacticalAdminCurrent(session)||session.busy||!workspace||!$('tacticalWorkspaceList').contains(btn))return;
+  const {server_name,alliance_name}=workspace,label=session.season==='season7'?'시즌 7':'시즌 6';
+  if(!confirm(`${label} / ${server_name} / ${alliance_name} 작업공간을 목록에서 숨길까요?\n\n같은 서버 / 연맹을 다시 추가하면 복원됩니다.`)||!tacticalAdminCurrent(session))return;
+  session.busy=true;btn.disabled=true;$('tacticalWorkspaceCreateButton').disabled=true;
+  const {data,error}=await sb.rpc('admin_set_tactical_workspace_active_v21',tacticalAdminRpc(session,{p_workspace_id:id,p_active:false}));
+  if(!tacticalAdminCurrent(session))return;
+  session.busy=false;btn.disabled=false;$('tacticalWorkspaceCreateButton').disabled=session.season==='season7'&&session.workspaces.size>0;
+  if(error||data!==true){toast('작업공간을 숨기지 못했습니다');return;}
+  const prefKey=`tacticalWorkspace_${session.season}_${session.editor}`;
+  if(storageGet(prefKey)===String(id))try{localStorage.removeItem(prefKey);}catch(_error){}
+  if(session.season===TACTICAL_SEASON_KEY&&String(tacticalWorkspaceId||'')===String(id)){
+    tacticalWorkspaceId=null;tacticalWorkspaceRole='';tacticalWorkspaceBundle=null;tacticalDraftState=null;tacticalSharedState=null;
+  }
+  toast(`${server_name} / ${alliance_name} 작업공간을 숨겼습니다`);
+  await reloadTacticalAdminAfterMutation(session);
+}
+async function reloadTacticalAdminAfterMutation(session){
+  if(session.season==='season7')window.Season7DetailedEditor?.invalidateSharedAccess?.();
+  else if(tacticalMapReady)void loadTacticalWorkspaces(true);
+  $('tacticalAccessPanel').innerHTML='<div class="hint">작업공간 권한을 갱신하는 중입니다.</div>';
+  $('tacticalAccessLoadButton').disabled=true;
+  if(await refreshTacticalWorkspaceAdminList(session))await loadTacticalAccessForEditor();
 }
 
 async function openTacticalAccessManager(){
-  if(editorRole!=='admin')return;
-  const pin=await ensureTacticalAdminPin();if(pin===null)return;
-  initTacticalWorkspaceAdminSelectors();
-  await refreshTacticalWorkspaceAdminList();
-  const sel=$('tacticalAccessEditor'),panel=$('tacticalAccessPanel');if(!sel||!panel)return;
-  panel.innerHTML='<div class="hint">운영진 목록을 불러오는 중...</div>';
-  const {data,error}=await sb.rpc('admin_list_editors_v2',{p_pin:pin,p_actor:getEditor(),p_device_id:getDeviceId()});
-  if(error){adminPin=null;panel.innerHTML='<div class="hint">운영진 목록을 불러오지 못했습니다.</div>';toast(/wrong_pin|not_admin/i.test(error.message||'')?'관리자 PIN을 확인하세요':'오류: '+error.message);return;}
-  const rows=data||[];sel.innerHTML='<option value="">운영진 선택</option>'+rows.map(e=>`<option value="${esc(e.name)}">${esc(e.name)}${e.role==='admin'?' / 프로그램 관리자':''}</option>`).join('');
-  const first=rows.find(e=>e.role!=='admin')||rows[0];if(first){sel.value=first.name;await loadTacticalAccessForEditor();}else panel.innerHTML='<div class="hint">등록된 운영진이 없습니다.</div>';
+  const season=$('tacticalAdminSeason').value;
+  const sel=$('tacticalAccessEditor'),panel=$('tacticalAccessPanel'),box=$('tacticalWorkspaceList'),previousEditor=sel.value;
+  const session={season,editor:getEditor(),device:getDeviceId(),workspaces:null,accessRows:new Map(),accessRequest:0,busy:false,pin:null};
+  tacticalAdminSession=session;
+  if(![TACTICAL_SEASON_KEY,'season7'].includes(season)||!tacticalAdminCurrent(session))return;
+  sel.disabled=true;$('tacticalAccessLoadButton').disabled=true;$('tacticalWorkspaceCreateButton').disabled=true;
+  panel.innerHTML='<div class="hint">운영진 목록을 불러오는 중입니다.</div>';
+  box.innerHTML='';
+  initTacticalWorkspaceAdminSelectors(season);
+  session.pin=await ensureTacticalAdminPin();
+  if(!tacticalAdminCurrent(session))return;
+  if(session.pin===null){panel.textContent='관리자 PIN 확인이 필요합니다.';return;}
+  const {data,error}=await sb.rpc('admin_list_editors_v2',tacticalAdminRpc(session));
+  if(!tacticalAdminCurrent(session))return;
+  if(error){adminPin=null;panel.textContent='운영진 목록을 불러오지 못했습니다.';toast('관리자 PIN과 접속 상태를 확인해 주세요');return;}
+  const rows=Array.isArray(data)?data:[];
+  session.editors=new Set(rows.map(editor=>editor.name));
+  sel.innerHTML='<option value="">운영진 선택</option>'+rows.map(e=>`<option value="${esc(e.name)}">${esc(e.name)}${e.role==='admin'?' / 프로그램 관리자':''}</option>`).join('');
+  sel.value=session.editors.has(previousEditor)?previousEditor:(rows.find(e=>e.role!=='admin')?.name||rows[0]?.name||'');
+  sel.disabled=false;
+  if(await refreshTacticalWorkspaceAdminList(session))await loadTacticalAccessForEditor();
+  else if(tacticalAdminCurrent(session))panel.textContent='시즌 작업공간을 확인한 뒤 권한을 열 수 있습니다.';
 }
 async function loadTacticalAccessForEditor(){
-  if(editorRole!=='admin')return;const pin=await ensureTacticalAdminPin();if(pin===null)return;
-  const target=$('tacticalAccessEditor')?.value||'';const panel=$('tacticalAccessPanel');if(!panel)return;if(!target){panel.innerHTML='<div class="hint">운영진을 선택해 주세요.</div>';return;}
-  panel.innerHTML='<div class="hint">작업공간 권한을 불러오는 중...</div>';
-  const {data,error}=await sb.rpc('admin_get_tactical_access_v2',{p_pin:pin,p_actor:getEditor(),p_device_id:getDeviceId(),p_target:target,p_season_key:TACTICAL_SEASON_KEY});
-  if(error){if(/does not exist|schema cache|admin_get_tactical_access_v2/i.test(error.message||''))panel.innerHTML='<div class="empty">전략맵 작업공간 V2 SQL을 먼저 적용해야 합니다.</div>';else panel.innerHTML=`<div class="empty">${esc(error.message)}</div>`;return;}
-  const rows=parseTacticalRpcData(data)||[];if(!rows.length){panel.innerHTML='<div class="empty">등록된 서버/연맹 작업공간이 없습니다.</div>';return;}
-  panel.innerHTML=rows.map(w=>`<div class="tactical-access-card"><div><div class="ta-title">${esc(w.server_name)} 서버 / ${esc(w.alliance_name)}</div><div class="ta-sub">전략맵 / 작업공간 #${w.id}</div></div><select data-tactical-ws="${w.id}" data-target="${esc(target)}" onchange="saveTacticalAccessRole(this)"><option value="none" ${!w.role?'selected':''}>권한 없음</option><option value="view" ${w.role==='view'?'selected':''}>보기</option><option value="edit" ${w.role==='edit'?'selected':''}>편집 + 개인 저장</option><option value="manage" ${w.role==='manage'?'selected':''}>관리 + 공용 게시/복원</option></select></div>`).join('');
+  const session=tacticalAdminSession;
+  if(!tacticalAdminCurrent(session)||!session.workspaces)return;
+  const target=$('tacticalAccessEditor').value,panel=$('tacticalAccessPanel'),load=$('tacticalAccessLoadButton');
+  const request=++session.accessRequest;session.accessRows.clear();load.disabled=!target;
+  if(!session.editors.has(target)){panel.textContent='운영진을 선택해 주세요.';return;}
+  panel.textContent='작업공간 권한을 불러오는 중입니다.';
+  const {data,error}=await sb.rpc('admin_get_tactical_access_v2',tacticalAdminRpc(session,{p_target:target,p_season_key:session.season}));
+  if(!tacticalAdminCurrent(session)||session.accessRequest!==request||$('tacticalAccessEditor').value!==target)return;
+  const rows=parseTacticalRpcData(data);
+  if(error||!Array.isArray(rows)){panel.textContent='운영진 권한을 불러오지 못했습니다.';return;}
+  const allowed=rows.filter(w=>session.workspaces?.has(+w?.id)&&(!w.season_key||w.season_key===session.season));
+  const label=session.season==='season7'?'시즌 7':'시즌 6';
+  panel.innerHTML=allowed.map(w=>{
+    const id=+w.id,workspace=session.workspaces.get(id),role=tacticalAdminRoles.includes(w.role)?w.role:'none';
+    session.accessRows.set(id,{target,role});
+    return `<div class="tactical-access-card"><div><div class="ta-title">${esc(workspace.server_name)} 서버 / ${esc(workspace.alliance_name)}</div><div class="ta-sub">${label} / 작업공간 #${id}</div></div><select aria-label="작업공간 #${id} 권한" data-tactical-ws="${id}" onchange="saveTacticalAccessRole(this)"><option value="none" ${role==='none'?'selected':''}>권한 없음</option><option value="view" ${role==='view'?'selected':''}>보기</option><option value="edit" ${role==='edit'?'selected':''}>편집 + 개인 저장</option><option value="manage" ${role==='manage'?'selected':''}>${session.season==='season7'?'관리':'관리 + 공용 게시/복원'}</option></select></div>`;
+  }).join('')||'<div class="empty">등록된 서버 / 연맹 작업공간이 없습니다.</div>';
 }
 async function saveTacticalAccessRole(sel){
-  if(editorRole!=='admin')return;const pin=await ensureTacticalAdminPin();if(pin===null)return;sel.disabled=true;
-  const {data,error}=await sb.rpc('admin_set_tactical_access_v2',{p_pin:pin,p_actor:getEditor(),p_device_id:getDeviceId(),p_target:sel.dataset.target,p_workspace_id:+sel.dataset.tacticalWs,p_role:sel.value});sel.disabled=false;
-  if(error||data!==true){toast('전략맵 권한 저장 실패'+(error?': '+error.message:''));return;}
-  const target=sel.dataset.target;
-  await loadTacticalAccessForEditor();
-  toast(`✅ ${target} 전략맵 권한 서버 저장 확인 / PC/모바일 공통`);
+  const session=tacticalAdminSession,id=Number(sel.dataset.tacticalWs),role=sel.value,target=$('tacticalAccessEditor').value;
+  const access=session?.accessRows.get(id);
+  if(!tacticalAdminCurrent(session)||session.busy||sel.disabled||!$('tacticalAccessPanel').contains(sel)||
+    !session.workspaces?.has(id)||access?.target!==target||!tacticalAdminRoles.includes(role)||role===access.role)return;
+  sel.disabled=true;
+  const {data,error}=await sb.rpc('admin_set_tactical_access_v2',tacticalAdminRpc(session,{p_target:target,p_workspace_id:id,p_role:role}));
+  if(!tacticalAdminCurrent(session))return;
+  if(error||data!==true){sel.disabled=false;sel.value=access.role;toast('전략맵 권한을 저장하지 못했습니다');return;}
+  if(session.season==='season7')window.Season7DetailedEditor?.invalidateSharedAccess?.();
+  if($('tacticalAccessEditor').value===target)await loadTacticalAccessForEditor();
+  if(tacticalAdminCurrent(session))toast(`${target} 전략맵 권한을 저장했습니다`);
 }
 
 async function deleteEditor(btn){
@@ -7909,6 +8065,7 @@ function setManageSection(name){
     toast(`현재 관리자(${programAdminName})만 사용할 수 있는 메뉴입니다`);
     name='servers';
   }
+  if(name!=='tacticalAccess')tacticalAdminSession=null;
   manageSection=name;
   document.querySelectorAll('.manage-nav button').forEach(b=>b.classList.toggle('active',b.dataset.manage===name));
   document.querySelectorAll('.manage-section').forEach(s=>s.classList.toggle('active',s.dataset.manageSection===name));
@@ -9364,6 +9521,8 @@ init();
 <script src="./power-screenshot-ocr.js?v=2"></script>
 <script src="./power-screenshot-import.js?v=3"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
-<script src="./capital-host.js?v=20261104-map2"></script>
+<script src="./season7-shared.js?v=20261209-1"></script>
+<script src="./season7-editor.js?v=20261209-1"></script>
+<script src="./capital-host.js?v=20261208-season7-editor"></script>
 </body>
 </html>

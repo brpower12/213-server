@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141b26">
+  <title>NXT 시즌 7 작전 지도</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="workspace">
+    <header class="page-header">
+      <p class="server-scope">213 서버</p>
+      <h1>NXT 시즌 7 작전 지도</h1>
+    </header>
+
+    <div class="workspace-layout">
+      <section class="map-panel" aria-label="작전 지도">
+        <div class="map-toolbar">
+          <div class="view-switch" role="group" aria-label="지도 시점">
+            <button id="top-view" type="button" aria-pressed="true">2D</button>
+            <button id="game-view" type="button" aria-pressed="false">게임 시점</button>
+          </div>
+          <div class="map-tools" role="group" aria-label="지도 크기">
+            <button id="zoom-out" class="zoom-button" type="button" aria-label="축소">−</button>
+            <button id="zoom-in" class="zoom-button" type="button" aria-label="확대">+</button>
+            <button id="fit-map" type="button" aria-label="지도 전체 보기">전체</button>
+          </div>
+        </div>
+        <div id="map-frame" class="map-frame">
+          <canvas id="map" tabindex="0" aria-label="213 서버 작전 지도" aria-describedby="map-notice">지도를 표시하려면 캔버스를 지원하는 브라우저를 사용해 주세요.</canvas>
+        </div>
+        <div class="map-readout">
+          <p id="map-status" role="status">지도를 불러오는 중입니다.</p>
+          <div class="map-readout-data">
+            <span id="cursor-position" class="coordinates" aria-label="지도 좌표">X – / Y –</span>
+            <span id="extent-label"></span>
+          </div>
+          <div class="map-display-controls">
+            <div class="view-switch" role="group" aria-label="지도 조작">
+              <button id="pan-tool" type="button" aria-pressed="true">이동</button>
+              <button id="paint-tool" type="button" aria-pressed="false">구역 칠하기</button>
+            </div>
+            <button id="show-landmark-names" type="button" aria-pressed="true">시설 이름</button>
+            <button id="show-faction-colors" type="button" aria-pressed="true">진영 색상</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="workspace-tools" aria-label="지도 도구">
+        <section class="tool-panel" aria-labelledby="coordinate-heading">
+          <h2 id="coordinate-heading">좌표 찾기</h2>
+          <form id="coord-form" class="coordinate-form">
+            <label for="coord-x">X<input id="coord-x" name="x" type="number" step="1" inputmode="numeric" required></label>
+            <label for="coord-y">Y<input id="coord-y" name="y" type="number" step="1" inputmode="numeric" required></label>
+            <button class="action-primary" type="submit">이동</button>
+          </form>
+          <p id="map-notice" class="small-text">지도 범위를 확인하는 중입니다.</p>
+          <button id="share-coordinate" class="share-button" type="button">좌표 링크 복사</button>
+        </section>
+
+        <section class="tool-panel" aria-labelledby="landmark-heading">
+          <h2 id="landmark-heading">시즌 7 시설</h2>
+          <div class="landmark-controls">
+            <label for="landmark-search">시설 이름<input id="landmark-search" type="search" autocomplete="off" aria-controls="landmark-list"></label>
+            <label for="landmark-filter">유형
+              <select id="landmark-filter" aria-controls="landmark-list">
+                <option value="all">전체</option>
+                <option value="core">핵심</option>
+                <option value="gate">관문</option>
+                <option value="facility">일반 시설</option>
+                <option value="resource">자원</option>
+              </select>
+            </label>
+          </div>
+          <p id="landmark-legend" class="small-text"><span aria-hidden="true">◆</span> 확인된 좌표 / <span aria-hidden="true">◇</span> 관문 부근</p>
+          <ul id="landmark-list" class="landmark-list" tabindex="0" aria-label="시즌 7 시설 목록" aria-describedby="landmark-legend"></ul>
+          <p id="landmark-empty" class="small-text" role="status" hidden>지도에 표시된 시설 중 검색 결과가 없습니다.</p>
+          <div id="landmark-detail" class="landmark-detail" aria-live="polite" hidden></div>
+          <details id="catalog-section" class="facility-catalog" hidden>
+            <summary>이름이 확인된 시설</summary>
+            <ul id="catalog-list" class="catalog-list" tabindex="0" aria-label="이름이 확인된 시설 목록"></ul>
+          </details>
+        </section>
+
+        <section class="tool-panel" aria-labelledby="marker-heading">
+          <div class="tool-header">
+            <h2 id="marker-heading">작전 마커 / 구역</h2>
+            <button id="new-marker" type="button" aria-pressed="false">마커 추가</button>
+          </div>
+          <p class="small-text">마커와 구역은 현재 사용 중인 브라우저에 저장됩니다.</p>
+          <ul id="markers" class="marker-list" aria-label="저장된 마커와 구역"></ul>
+          <p id="marker-empty" class="marker-empty">마커나 구역을 추가하거나, 지도에 있는 표시를 선택하세요.</p>
+          <form id="marker-form" class="marker-form" hidden>
+            <output id="marker-coordinate" class="coordinates" aria-label="마커 좌표"></output>
+            <label for="marker-name">이름<input id="marker-name" name="name" type="text" autocomplete="off"></label>
+            <label for="marker-kind">유형
+              <select id="marker-kind" name="kind">
+                <option value="target">목표</option>
+                <option value="rally">집결</option>
+                <option value="guard">방어</option>
+                <option value="note">메모</option>
+              </select>
+            </label>
+            <label id="zone-faction-field" for="zone-faction" hidden>진영 색상
+              <select id="zone-faction" name="faction" aria-describedby="zone-faction-note">
+                <option value="">미지정</option>
+              </select>
+              <span id="zone-faction-note" class="small-text">진영을 선택하면 2D 구역 칸에 맞춰 표시합니다.</span>
+            </label>
+            <label for="marker-note">메모<textarea id="marker-note" name="note" rows="3"></textarea></label>
+            <div class="marker-actions">
+              <button id="save-marker" class="action-primary" type="submit">저장</button>
+              <button id="cancel-marker" type="button">취소</button>
+              <button id="delete-marker" class="action-danger" type="button">삭제</button>
+            </div>
+          </form>
+          <div class="plan-actions" role="group" aria-label="작전 파일">
+            <button id="export-plan" type="button">내보내기</button>
+            <button id="import-plan" type="button">가져오기</button>
+            <input id="import-file" type="file" accept=".json,application/json" hidden>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,11 +1,15 @@
-/* Local capital battle board. No Supabase or Apps Script operations. */
+/* Strategy tool selection and local planner hosting. */
 (()=>{
   'use strict';
   const view=document.getElementById('view-tactical');if(!view)return;
-  const season=view.querySelector('.tactical-frame-wrap');
+  const season7=document.getElementById('season7Panel');
+  const season7Frame=document.getElementById('season7Frame');
+  const season6=document.getElementById('season6Panel');
   const controls=document.createElement('div');controls.className='strategy-tool-switch';controls.setAttribute('role','group');controls.setAttribute('aria-label','전략 지도 도구');
   const tabs=document.createElement('div');tabs.className='strategy-tool-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','전략 도구 선택');
-  tabs.innerHTML='<button type="button" role="tab" data-strategy-tool="season" aria-selected="true">전략맵</button><button type="button" role="tab" data-strategy-tool="capital" aria-selected="false">수도전 / 최고의 전장</button>';
+  tabs.innerHTML='<button type="button" role="tab" id="season7MapTab" data-strategy-tool="season" aria-controls="season7Panel" aria-selected="true">시즌 7 전략맵</button>'+
+    '<button type="button" role="tab" id="season6MapTab" data-strategy-tool="season6" aria-controls="season6Panel" aria-selected="false">지난 시즌 / 시즌 6</button>'+
+    '<button type="button" role="tab" id="capitalMapTab" data-strategy-tool="capital" aria-controls="capitalPanel" aria-selected="false">수도전 / 최고의 전장</button>';
   const actions=document.createElement('div');actions.className='strategy-viewport-actions';actions.setAttribute('role','group');actions.setAttribute('aria-label','화면 보기');
   const expand=document.createElement('button');expand.type='button';expand.className='strategy-fullscreen-toggle';expand.setAttribute('aria-pressed','false');
   expand.innerHTML='<svg class="strategy-fullscreen-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>화면 확대</span>';
@@ -14,15 +18,27 @@
   expand.title='지도를 넓은 화면으로 보기';
   expand.onclick=()=>{if(authorized())setStrategyFullscreen(!document.body.classList.contains('strategy-fullscreen'));};
   addEventListener('keydown',event=>{if(event.key==='Escape')setStrategyFullscreen(false);});
-  const panel=document.createElement('div');panel.className='capital-tool-panel';panel.hidden=true;
+  const panel=document.createElement('div');panel.id='capitalPanel';panel.className='capital-tool-panel';panel.hidden=true;
+  panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','capitalMapTab');
   const notice=document.createElement('p');notice.className='capital-host-note';notice.textContent=window.PREVIEW_ONLY?'가상 데이터 / 임시 작업':'개인 작업 / 이 브라우저에 저장';notice.title='운영진별 개인 배치입니다. 다른 기기나 운영진에게는 배치 백업 파일로 전달하세요.';notice.hidden=true;actions.prepend(notice);
   const frame=document.createElement('iframe');frame.id='capitalFrame';frame.title='213 수도전과 최고의 전장 배치 도구';frame.name='capitalFrame';frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals');frame.referrerPolicy='no-referrer';
   const status=document.createElement('div');status.className='capital-tool-status';status.hidden=true;status.setAttribute('role','status');
   panel.append(frame,status);view.prepend(controls);view.append(panel);
   window.activeStrategyTool='season';
   const draftKey='battle_layout_editor_v28_repaired_regions';
-  let owner='',channel='',source='',epoch=0,loaded=false;
+  let owner='',channel='',source='',epoch=0,loaded=false,season7Owner='';
   const authorized=()=>deviceStatus==='approved'&&!!getEditor()&&canView('tactical');
+  function resetSeason7(){
+    if(season7Owner)season7Frame.removeAttribute('src');
+    season7Owner='';
+    window.Season7DetailedEditor?.reset();
+  }
+  function loadSeason7(){
+    const currentOwner=getEditor();
+    if(season7Owner===currentOwner)return;
+    season7Owner=currentOwner;
+    season7Frame.src='./season7-map/?embedded=1';
+  }
   const scopedKey=()=>`213_capital_v1_${encodeURIComponent(owner)}`;
   const encode=value=>JSON.stringify(value).replace(/</g,String.fromCharCode(92)+'u003c');
   function childStorage(config){
@@ -85,17 +101,29 @@
     frame.contentWindow.postMessage({type:'213-capital:saved',channel,revision:data.revision,ok},'*');
   });
   function render(){
-    const capital=window.activeStrategyTool==='capital';season.hidden=capital;panel.hidden=!capital;notice.hidden=!capital;
-    controls.querySelectorAll('[data-strategy-tool]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.strategyTool===window.activeStrategyTool)));
-    if(capital)loadCapital();requestAnimationFrame(syncTacticalViewport);
+    const active=window.activeStrategyTool;
+    season7.hidden=active!=='season';season6.hidden=active!=='season6';panel.hidden=active!=='capital';notice.hidden=panel.hidden;
+    controls.querySelectorAll('[data-strategy-tool]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.strategyTool===active)));
+    if(active==='season'){
+      loadSeason7();
+      window.Season7DetailedEditor?.refresh();
+    }
+    if(active==='capital')loadCapital();
+    requestAnimationFrame(syncTacticalViewport);
   }
   window.selectStrategyTool=tool=>{
     if(!authorized()){toast('승인된 전략맵 권한이 필요합니다.');return;}
-    window.activeStrategyTool=tool==='capital'?'capital':'season';switchView('tactical');
+    window.activeStrategyTool=tool==='capital'||tool==='season6'?tool:'season';switchView('tactical');
   };
   controls.querySelectorAll('[data-strategy-tool]').forEach(button=>button.onclick=()=>selectStrategyTool(button.dataset.strategyTool));
   const originalSwitch=switchView;window.switchView=function(key){if(key!=='tactical')setStrategyFullscreen(false);originalSwitch(key);if(key==='tactical'&&authorized())render();};
-  const originalPerms=applyPerms;window.applyPerms=function(){originalPerms();if(!authorized()||(owner&&owner!==getEditor())){resetSession();setStrategyFullscreen(false);}};
+  const originalPerms=applyPerms;window.applyPerms=function(){
+    originalPerms();
+    if(!authorized()||(owner&&owner!==getEditor())){resetSession();setStrategyFullscreen(false);}
+    if(!authorized()||(season7Owner&&season7Owner!==getEditor())){resetSeason7();window.activeStrategyTool='season';}
+    if(authorized()&&view.classList.contains('active'))render();
+  };
   let switchResizeFrame=0;
   new ResizeObserver(()=>{cancelAnimationFrame(switchResizeFrame);switchResizeFrame=requestAnimationFrame(()=>{const height=controls.getBoundingClientRect().height+'px';if(view.style.getPropertyValue('--strategy-switch-height')!==height)view.style.setProperty('--strategy-switch-height',height);});}).observe(controls);
+  if(authorized()&&view.classList.contains('active'))render();
 })();
