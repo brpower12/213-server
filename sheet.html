@@ -2676,7 +2676,6 @@ body.migration-tab-open footer{display:none!important}
     #0b0f15;
 }
 #tacticalFrame,
-#season7Frame,
 #season7EditorFrame,
 #migrationFrame{
   display:block;
@@ -2687,17 +2686,21 @@ body.migration-tab-open footer{display:none!important}
 }
 #season7Panel{display:grid;grid-template-rows:auto minmax(0,1fr)}
 #season7Panel [hidden]{display:none!important}
-.season7-mode-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:4px 8px;background:#101621;border-bottom:1px solid #35445c}
+.season7-mode-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:4px 8px;background:#192520;border-bottom:1px solid #455648}
 .season7-view-tabs{display:flex;gap:6px}
 .season7-workspace-picker{display:flex;align-items:center;gap:6px;margin-left:auto;color:#cbd6e8;font-size:.8rem;font-weight:700}
 .season7-workspace-picker select{min-width:64px;min-height:44px;padding:4px;border:1px solid #455671;border-radius:8px;background:#1b2231;color:#edf4ff;font:inherit}
-.season7-mode-tabs button{min-height:44px;padding:6px 14px;border:1px solid #35445c;border-radius:8px;background:#1b2231;color:#d9e4f4;font:inherit;font-weight:700}
-.season7-mode-tabs button[aria-selected="true"]{border-color:#f2c14e;background:#30291b;color:#ffde8a}
+.season7-mode-tabs button{min-height:44px;padding:6px 14px;border:1px solid #4c5c50;border-radius:8px;background:#25342a;color:#e6eddc;font:inherit;font-weight:700}
+.season7-mode-tabs button[aria-selected="true"]{border-color:#d7b87f;background:#3b3224;color:#f4dca8}
 .season7-mode-tabs button:focus-visible{outline:2px solid #98c8ff;outline-offset:2px}
 .season7-pane{min-width:0;min-height:0}
-#season7EditorPane{display:grid;grid-template-rows:auto minmax(0,1fr)}
-.season7-editor-note{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:4px 9px;color:#d0dcee;background:#121d2b;font-size:.75rem;line-height:1.45}
+#season7EditorPane{display:grid;grid-template-rows:minmax(0,1fr)}
+.season7-editor-note{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:4px 8px;color:#d9dfd0;font-size:.75rem;line-height:1.45}
 .season7-editor-note span{overflow-wrap:anywhere}
+.season7-territory-legend{display:flex;gap:5px;max-width:min(26vw,320px);margin:0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:thin}
+.season7-territory-legend li{display:flex;align-items:center;gap:4px;white-space:nowrap;padding:3px 5px;border:1px solid #54634f;border-radius:5px;background:#25322b;color:#f2edda}
+.season7-territory-legend i{width:9px;height:9px;border-radius:2px}
+@media(max-width:640px){.season7-editor-note{flex:1 1 100%;justify-content:space-between}}
 .season7-shared-menu{margin-left:auto;position:relative;z-index:4}
 .season7-shared-menu summary{display:flex;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#1b293c;cursor:pointer;font-weight:700}
 .season7-shared-menu summary::marker{content:''}
@@ -2752,6 +2755,11 @@ body.migration-tab-open footer{display:none!important}
   #view-tactical,#view-migration{min-height:280px}
   #view-tactical .strategy-tool-tabs{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr)}
   #view-tactical .strategy-tool-tabs button{word-break:keep-all;overflow-wrap:normal}
+  #view-tactical.season7-current .strategy-tool-switch{grid-template-columns:minmax(0,1fr) 44px;gap:5px}
+  #view-tactical.season7-current .strategy-tool-tabs{grid-template-columns:minmax(0,.9fr) minmax(0,.9fr) minmax(0,1.55fr)}
+  #view-tactical.season7-current .strategy-viewport-actions{padding:0;border:0}
+  #view-tactical.season7-current .strategy-fullscreen-toggle{width:44px;min-width:44px;padding:0;justify-content:center}
+  #view-tactical.season7-current .strategy-fullscreen-toggle span{display:none}
   .tactical-frame-loading,.tactical-frame-error{font-size:.82rem}
 
 
@@ -3522,23 +3530,16 @@ body.mem-modal-open{overflow:hidden}
 <section class="view" id="view-tactical" aria-label="전략맵과 수도전 배치 도구">
   <div class="tactical-frame-wrap" id="season7Panel" role="tabpanel" aria-labelledby="season7MapTab">
     <div class="season7-mode-tabs">
-      <div class="season7-view-tabs" role="tablist" aria-label="시즌 7 전략지도 보기">
-        <button id="season7OverviewTab" type="button" role="tab" aria-controls="season7OverviewPane" aria-selected="true">전체 지도</button>
-        <button id="season7EditorTab" type="button" role="tab" aria-controls="season7EditorPane" aria-selected="false" tabindex="-1">지도 편집</button>
+      <div class="season7-view-tabs" role="tablist" aria-label="시즌 7 맵 보기">
+        <button id="season7OverviewTab" type="button" role="tab" aria-controls="season7EditorPane" aria-selected="true">전체 맵</button>
+        <button id="season7EditorTab" type="button" role="tab" aria-controls="season7EditorPane" aria-selected="false" tabindex="-1">전략 편집</button>
       </div>
       <label class="season7-workspace-picker" for="season7WorkspaceAlliance">작업공간
         <select id="season7WorkspaceAlliance"><option value="NXT">NXT</option><option value="AST">AST</option></select>
       </label>
-    </div>
-    <div class="season7-pane" id="season7OverviewPane" role="tabpanel" aria-labelledby="season7OverviewTab">
-      <iframe id="season7Frame" title="213 시즌 7 전략지도"
-        sandbox="allow-scripts allow-same-origin allow-downloads allow-forms" allow="clipboard-write"
-        referrerpolicy="no-referrer"></iframe>
-    </div>
-    <div class="season7-pane" id="season7EditorPane" role="tabpanel" aria-labelledby="season7EditorTab" hidden>
       <div class="season7-editor-note">
-        <span>20×20 참고 편집 / 좌표와 경계는 대략 위치입니다.</span>
         <span id="season7EditorStatus" role="status">이 브라우저에 저장</span>
+        <ul class="season7-territory-legend" id="season7TerritoryLegend" aria-label="연맹별 진출 구역" hidden></ul>
         <details id="season7SharedMenu" class="season7-shared-menu">
           <summary>공유 작업본</summary>
           <div class="season7-shared-panel">
@@ -3552,6 +3553,7 @@ body.mem-modal-open{overflow:hidden}
               <button id="season7SharedReload" class="btn sm" type="button">새로고침</button>
               <button id="season7SharedPersonal" class="btn sm" type="button" disabled>내 작업본</button>
               <button id="season7SharedSave" class="btn sm" type="button" disabled>공유본 저장</button>
+              <button id="season7PreviousPlanExport" class="btn sm" type="button" hidden>이전 표시 JSON</button>
             </div>
             <div id="season7SharedCreateRow" hidden>
               <label for="season7SharedName">새 공유 작업본 이름</label>
@@ -3561,7 +3563,9 @@ body.mem-modal-open{overflow:hidden}
           </div>
         </details>
       </div>
-      <iframe id="season7EditorFrame" title="213 시즌 7 전략지도 편집"
+    </div>
+    <div class="season7-pane" id="season7EditorPane" role="tabpanel" aria-labelledby="season7OverviewTab">
+      <iframe id="season7EditorFrame" title="213 시즌 7 전략지도"
         sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-modals" referrerpolicy="no-referrer"></iframe>
     </div>
   </div>
@@ -9562,7 +9566,9 @@ init();
 <script src="./power-screenshot-import.js?v=3"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./season7-shared.js?v=20261209-2"></script>
-<script src="./season7-editor.js?v=20261209-2"></script>
-<script src="./capital-host.js?v=20261209-2"></script>
+<script src="./season7-tile-detail.js?v=20261209-3"></script>
+<script src="./season7-world.js?v=20261209-3"></script>
+<script src="./season7-editor.js?v=20261209-3"></script>
+<script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

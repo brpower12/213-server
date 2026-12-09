@@ -6,15 +6,16 @@
   const season6=document.getElementById('season6Panel');
   const controls=document.createElement('div');controls.className='strategy-tool-switch';controls.setAttribute('role','group');controls.setAttribute('aria-label','전략 지도 도구');
   const tabs=document.createElement('div');tabs.className='strategy-tool-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','전략 도구 선택');
-  tabs.innerHTML='<button type="button" role="tab" id="season7MapTab" data-strategy-tool="season" aria-controls="season7Panel" aria-selected="true">시즌 7 전략지도</button>'+
-    '<button type="button" role="tab" id="season6MapTab" data-strategy-tool="season6" aria-controls="season6Panel" aria-selected="false">지난 시즌 / 시즌 6</button>'+
+  tabs.innerHTML='<button type="button" role="tab" id="season7MapTab" data-strategy-tool="season" aria-controls="season7Panel" aria-selected="true">시즌 7</button>'+
+    '<button type="button" role="tab" id="season6MapTab" data-strategy-tool="season6" aria-controls="season6Panel" aria-selected="false">시즌 6</button>'+
     '<button type="button" role="tab" id="capitalMapTab" data-strategy-tool="capital" aria-controls="capitalPanel" aria-selected="false">수도전 / 최고의 전장</button>';
   const actions=document.createElement('div');actions.className='strategy-viewport-actions';actions.setAttribute('role','group');actions.setAttribute('aria-label','화면 보기');
   const expand=document.createElement('button');expand.type='button';expand.className='strategy-fullscreen-toggle';expand.setAttribute('aria-pressed','false');
   expand.innerHTML='<svg class="strategy-fullscreen-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>화면 확대</span>';
   const expandLabel=expand.querySelector('span'),expandIcon=expand.querySelector('path');actions.append(expand);controls.append(tabs,actions);
-  function setStrategyFullscreen(on){document.body.classList.toggle('strategy-fullscreen',on);expandLabel.textContent=on?'화면 복귀':'화면 확대';expandIcon.setAttribute('d',on?'M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5':'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5');expand.setAttribute('aria-pressed',String(on));expand.title=on?'원래 화면으로 돌아가기 (Esc)':'지도를 넓은 화면으로 보기';requestAnimationFrame(syncTacticalViewport);}
+  function setStrategyFullscreen(on){document.body.classList.toggle('strategy-fullscreen',on);expandLabel.textContent=on?'화면 복귀':'화면 확대';expand.setAttribute('aria-label',expandLabel.textContent);expandIcon.setAttribute('d',on?'M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5':'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5');expand.setAttribute('aria-pressed',String(on));expand.title=on?'원래 화면으로 돌아가기 (Esc)':'지도를 넓은 화면으로 보기';requestAnimationFrame(syncTacticalViewport);}
   expand.title='지도를 넓은 화면으로 보기';
+  expand.setAttribute('aria-label','화면 확대');
   expand.onclick=()=>{if(authorized())setStrategyFullscreen(!document.body.classList.contains('strategy-fullscreen'));};
   addEventListener('keydown',event=>{if(event.key==='Escape')setStrategyFullscreen(false);});
   const panel=document.createElement('div');panel.id='capitalPanel';panel.className='capital-tool-panel';panel.hidden=true;
@@ -28,17 +29,12 @@
   let owner='',channel='',source='',epoch=0,loaded=false,season7Owner='';
   const authorized=()=>deviceStatus==='approved'&&!!getEditor()&&canView('tactical');
   function resetSeason7(){
-    if(window.Season7DetailedEditor)window.Season7DetailedEditor.reset();
-    else document.getElementById('season7Frame').removeAttribute('src');
+    window.Season7DetailedEditor?.reset();
     season7Owner='';
   }
   function loadSeason7(){
     season7Owner=getEditor();
-    if(window.Season7DetailedEditor)window.Season7DetailedEditor.refresh();
-    else{
-      const frame=document.getElementById('season7Frame');
-      if(!frame.hasAttribute('src'))frame.src='./season7-map/?embedded=1&v=20261209-2';
-    }
+    window.Season7DetailedEditor?.refresh();
   }
   const scopedKey=()=>`213_capital_v1_${encodeURIComponent(owner)}`;
   const encode=value=>JSON.stringify(value).replace(/</g,String.fromCharCode(92)+'u003c');
@@ -103,6 +99,7 @@
   });
   function render(){
     const active=window.activeStrategyTool;
+    view.classList.toggle('season7-current',active==='season');
     season7.hidden=active!=='season';season6.hidden=active!=='season6';panel.hidden=active!=='capital';notice.hidden=panel.hidden;
     controls.querySelectorAll('[data-strategy-tool]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.strategyTool===active)));
     if(active==='season')loadSeason7();

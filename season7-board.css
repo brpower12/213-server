@@ -1,0 +1,144 @@
+/* Season 7 styling for the reused tactical engine. */
+body.season7-local {
+  --s7-base: #151d1b;
+  --s7-panel: #222d28;
+  --s7-tool: #2b382f;
+  --s7-hover: #35453a;
+  --s7-line: #536254;
+  --s7-sage: #87977c;
+  --s7-sand: #f2eddc;
+  --s7-muted: #bdc8b9;
+  --s7-bronze: #d8bb82;
+  background: var(--s7-base);
+}
+
+body.season7-local :is(.app, .mapwrap) { background: var(--s7-base) !important; }
+
+body.season7-local :is(.topbar, .statusline, .panel, .right-tabs, .tactical-tool-groups) {
+  border-color: var(--s7-line) !important;
+  background: var(--s7-panel) !important;
+}
+
+body.season7-local :is(.panel .sub, .tactical-context-head span) { color: var(--s7-muted) !important; }
+
+body.season7-local #stage {
+  border-color: var(--s7-sage) !important;
+  border-radius: 11px !important;
+  background: #252f27 !important;
+}
+
+body.season7-local #tools {
+  border-color: var(--s7-line) !important;
+  background: var(--s7-panel) !important;
+  scrollbar-color: var(--s7-sage) var(--s7-panel) !important;
+}
+
+body.season7-local #tools > .tool-button:not(.on),
+body.season7-local .tactical-tool-groups button:not([aria-pressed="true"]),
+body.season7-local :is(.zoomctl button, #stage .coordread) {
+  border-color: var(--s7-line) !important;
+  color: var(--s7-sand) !important;
+  background: var(--s7-tool) !important;
+}
+
+body.season7-local #tools > .tool-button:not(.on):hover,
+body.season7-local .zoomctl button:hover {
+  border-color: var(--s7-sage) !important;
+  background: var(--s7-hover) !important;
+}
+
+body.season7-local #tools > .tool-button.on {
+  border-color: var(--tool-accent, var(--s7-bronze)) !important;
+  color: var(--s7-sand) !important;
+  background: #38453a !important;
+}
+
+body.season7-local #tools :is(#btnSeason7LinkedBattle, #btnBackWorld) {
+  --tool-accent: var(--s7-bronze);
+}
+
+body.season7-local :is(.zoomctl button, #btnSeason7LinkedBattle, #btnBackWorld):focus-visible {
+  outline: 2px solid var(--s7-bronze);
+  outline-offset: 2px;
+}
+
+body.season7-local #btnBigMap { display: none !important; }
+
+body.season7-local #stage .zoomctl {
+  display: flex !important;
+  flex-direction: row;
+  gap: 5px;
+  left: 8px;
+  bottom: 8px;
+}
+
+body.season7-local .zoomctl button {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+/* Overview uses the same board with only navigation controls. */
+body.season7-local.season7-overview :is(
+  .topbar, .statusline, .tactical-mode-banner, .tactical-tool-groups,
+  #panelLeft, #panelRight, #tacticalContextDock, .tactical-inspector-backdrop
+) { display: none !important; }
+
+body.season7-local.season7-overview .workspace { grid-template-columns: minmax(0, 1fr) !important; }
+
+body.season7-local.season7-overview .mapwrap {
+  flex-direction: column !important;
+  gap: 5px !important;
+  padding: 5px !important;
+}
+
+body.season7-local.season7-overview #tools {
+  flex: 0 0 auto !important;
+  flex-direction: row !important;
+  justify-content: flex-start !important;
+  gap: 5px !important;
+  padding: 4px 5px !important;
+  border-radius: 8px !important;
+  mask-image: none;
+}
+
+body.season7-local.season7-overview #tools > .tool-button:not(:is(
+  #btnSeason7LinkedBattle, #btnBackWorld, [data-ttool="pan"]
+)) { display: none !important; }
+
+body.season7-local.season7-overview[data-mapmode="world"] #tools > #btnSeason7LinkedBattle:not([hidden]),
+body.season7-local.season7-overview[data-mapmode="tactical"] #tools > :is(#btnBackWorld, [data-ttool="pan"]):not([hidden]) {
+  display: inline-flex !important;
+  width: auto !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  flex-direction: row !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  padding: 6px 10px !important;
+  font-size: 13px !important;
+  white-space: nowrap !important;
+}
+
+body.season7-local.season7-overview #tools > #btnSeason7LinkedBattle[hidden] { display: none !important; }
+
+body.season7-local.season7-overview #tools .zoomctl {
+  position: static !important;
+  display: flex !important;
+  flex: 0 0 auto;
+  flex-direction: row;
+  gap: 4px;
+  margin-left: auto;
+}
+
+@media (min-width: 960px) {
+  body.season7-local.season7-overview .mapwrap { position: relative; }
+  body.season7-local.season7-overview #tools {
+    position: absolute !important;
+    top: 11px;
+    left: 11px;
+    z-index: 7;
+    width: auto !important;
+    max-width: 34%;
+  }
+}
