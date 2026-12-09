@@ -5,7 +5,8 @@
   const editorTab=document.getElementById('season7EditorTab');
   const overviewPane=document.getElementById('season7OverviewPane');
   const editorPane=document.getElementById('season7EditorPane');
-  const overviewFrame=document.getElementById('season7Frame');
+  let overviewFrame=document.getElementById('season7Frame');
+  const alliancePicker=document.getElementById('season7WorkspaceAlliance');
   const status=document.getElementById('season7EditorStatus');
   const sharedUI=Object.fromEntries(['Menu','Status','Projects','Open','Reload','Personal','Save','Name','Create','CreateRow'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Shared'+key)
@@ -17,10 +18,12 @@
   const grid=20;
   const cell=44;
   const maxDraftLength=2*1024*1024;
-  const storageKey=owner=>`nxt-213-season7-editor-v1:${encodeURIComponent(owner)}`;
+  const alliances=['NXT','AST'];
+  const storageKey=(owner,alliance)=>`${alliance.toLowerCase()}-213-season7-editor-v1:${encodeURIComponent(owner)}`;
+  const preferenceKey=owner=>`213-season7-alliance:${encodeURIComponent(owner)}`;
   const authorized=()=>deviceStatus==='approved'&&!!getEditor()&&canView('tactical');
   const active=()=>window.activeStrategyTool==='season'&&document.getElementById('view-tactical').classList.contains('active');
-  const sessionCurrent=()=>session&&authorized()&&session.owner===getEditor();
+  const sessionCurrent=()=>session&&authorized()&&session.owner===getEditor()&&session.alliance===selectedAlliance;
   const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
   const validState=state=>record(state)&&record(state.cells);
   const color=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value);
@@ -30,6 +33,7 @@
   });
   const sharedReason='season7-shared-snapshot';
   let session=null, geography=null, overviewRequest=0, snapshotSeq=0;
+  let selectedAlliance='NXT', selectionOwner='';
 
   async function loadGeography(){
     if(geography)return geography;
@@ -83,7 +87,7 @@
     return geography;
   }
 
-  function instanceHtml(source,seed,nonce){
+  function instanceHtml(source,seed,nonce,alliance){
     // All substitutions are made on the Season 7 copy, before any scripts run.
     const replace=(pattern,replacement)=>{
       if(!source.match(pattern))throw new Error('Season 7 editor source changed');
@@ -116,7 +120,7 @@
     replace(/<head>/,`<head><meta http-equiv="Content-Security-Policy" content="${policy}">`);
     replace(/<\/head>/,`<style>${css}</style></head>`);
     replace(/<body>/,'<body class="season7-local">');
-    replace(/<title>[^<]+<\/title>/,'<title>213 NXT 시즌 7 작전 편집</title>');
+    replace(/<title>[^<]+<\/title>/,`<title>213 ${alliance} 시즌 7 전략지도 편집</title>`);
     replace(/COORD_MAX=1000/,'COORD_MAX=1599');
     replace(/const FACTION_COLORS=\[[\s\S]*?\n\];/,`const FACTION_COLORS=${JSON.stringify(seed.palette)};`);
     replace(/const DEFAULT_ALLIES=\[\];/,`const DEFAULT_ALLIES=${JSON.stringify(seed.allies)};`);
@@ -134,7 +138,7 @@
     replace(/const SPRITE_POS=\{/,`const SPRITE_POS={\n  season7_crystal:[0,1],`);
     replace(/function referenceWalls\(\)\{[\s\S]*?\n\}/,`function referenceWalls(){return ${JSON.stringify(seed.walls)};}`);
     replace(/function drawFactionBands\(bx,by,bw\)\{[\s\S]*?\n\}/,'function drawFactionBands(){}');
-    replace(/라그나로크 전체 전략맵/,'시즌 7 전체 작전도');
+    replace(/라그나로크 전체 전략맵/,'시즌 7 전략지도');
     replace(/<b>8진영 공용 색상표<\/b> \/ 시즌 지도 기준 색상입니다\. 연맹을 선택한 뒤 진영 번호를 눌러 적용하세요\./,
       '<b>시즌 7 진영 색상</b> / 연맹을 선택한 뒤 색상을 적용하세요.');
     replace(/(<div class="sub world-building-copy">)[^<]+/, '$1계획용으로 건물과 거점을 배치합니다.');
@@ -157,10 +161,10 @@
       buttons=>`<details class="season7-files"><summary>파일</summary><div class="season7-files-menu">${buttons}</div></details>`);
     replace(/참고 산맥 불러오기/,'시즌 7 참고 경계 불러오기');
     replace(/참고 지형 틀로 교체할까요/, '시즌 7 참고 경계로 교체할까요');
-    replace(/213s6_/g,'213s7_');
-    replace(/dws213(?:s6m|_basemap_v1|slot_|_sections_v1)/g,match=>`nxt-season7-${match}`);
-    replace(/    localStorage.setItem\("nxt-season7-dws213s6m",normalized\);/,
+    replace(/213s6_/g,`213s7_${alliance}_`);
+    replace(/    localStorage.setItem\("dws213s6m",normalized\);/,
       '    sendSeason7Draft(normalized);');
+    replace(/dws213(?:s6m|_basemap_v1|slot_|_sections_v1)/g,match=>`${alliance.toLowerCase()}-season7-${match}`);
     replace(/if\(EMBEDDED&&!HOST_CHANGE_SUPPRESS\)window.parent.postMessage\(\{type:"nxt-tactical-map:changed",summary:integrationSummary\(\)\},PARENT_ORIGIN\);/,
       'if(EMBEDDED&&!HOST_CHANGE_SUPPRESS)sendSeason7Draft(serialized);');
     const bootstrap=`
@@ -182,8 +186,8 @@
   function send(type,details={}){
     frame.contentWindow.postMessage({type:`nxt-tactical-map:${type}`,...details},origin);
   }
-  function readDraft(owner){
-    const raw=localStorage.getItem(storageKey(owner));
+  function readDraft(owner,alliance){
+    const raw=localStorage.getItem(storageKey(owner,alliance));
     if(!raw)return null;
     if(raw.length>maxDraftLength)throw new Error('Draft is too large');
     const snapshot=JSON.parse(raw);
@@ -212,7 +216,7 @@
     const viewMode=target.project?(editing?'project-edit':'project'):'personal';
     send('configure',{canEdit:editing,workspaceCanEdit:editing,watermarkLevel:2,workspaceId:id,workspaceRole:role,viewMode});
     send('workspace-context',{
-      workspaces:[{id,server_name:'213',alliance_name:'NXT',role}],workspaceId:id,role,viewMode,canEdit:editing,canManage:false,
+      workspaces:[{id,server_name:'213',alliance_name:target.alliance,role}],workspaceId:id,role,viewMode,canEdit:editing,canManage:false,
       currentProjectId:target.project?.id||null,currentProjectTitle:target.project?.title||'',
     });
   }
@@ -263,9 +267,9 @@
     return sessionCurrent()&&session===target&&target.busy===operation;
   }
 
-  async function withShared(task){
+  async function withShared(task,writing=false){
     if(!sessionCurrent()||!session.loaded||session.loading||session.busy||!sharedApi)return;
-    const target=session,operation={};
+    const target=session,operation={writing};
     target.busy=operation;
     updateSharedControls();
     const stillCurrent=()=>currentOperation(target,operation);
@@ -276,17 +280,17 @@
 
   async function reloadShared(){
     await withShared(async(target,stillCurrent)=>{
-      sharedMessage('시즌 7 작업공간을 확인하는 중입니다.');
+      sharedMessage(`213 ${target.alliance} 작업공간을 확인하는 중입니다.`);
       target.workspace=null;
       if(target.project)configureMode(target);
-      const workspace=await sharedApi.discover();
+      const workspace=await sharedApi.discover(target.alliance);
       if(!stillCurrent())return;
       if(!workspace){
         target.projects=[];
         showSharedProjects(target);
         if(target.project)switchDraft(target,null);
         else status.textContent=sharedStatus(target);
-        sharedMessage('시즌 7 / 213 NXT 작업공간이 비어 있거나 이 계정에 배정되지 않았습니다.');
+        sharedMessage(`시즌 7 / 213 ${target.alliance} 작업공간이 비어 있거나 이 계정에 배정되지 않았습니다.`);
         return;
       }
       const projects=await sharedApi.list(workspace);
@@ -297,13 +301,14 @@
       if(target.project)configureMode(target);
       status.textContent=sharedStatus(target);
       showSharedProjects(target);
-      sharedMessage(projects.length?`213 NXT · 공유 작업본 ${projects.length}개`:'213 NXT · 공유 작업본이 없습니다.');
+      const count=projects.length?`공유 작업본 ${projects.length}개`:'공유 작업본이 없습니다.';
+      sharedMessage(`213 ${target.alliance} · ${count}`);
     });
   }
 
   function switchDraft(target,project){
     let personal=null;
-    if(!project)try{personal=readDraft(target.owner);}catch(_){target.protectDraft=true;}
+    if(!project)try{personal=readDraft(target.owner,target.alliance);}catch(_){target.protectDraft=true;}
     const baseline=project?snapshotContent(project.state):null;
     target.project=project;
     target.projectWorkspace=project?target.workspace.id:null;
@@ -358,7 +363,7 @@
       const snapshot=await requestSnapshot(target);
       if(!stillCurrent())return;
       if(!validState(snapshot)){sharedMessage('먼저 편집 화면을 다시 열어 주세요.');return;}
-      sharedMessage('내 작업본을 213 NXT에 공유하는 중입니다.');
+      sharedMessage(`내 작업본을 213 ${target.alliance}에 공유하는 중입니다.`);
       let created;
       try{created=await sharedApi.createProject(target.workspace,title,snapshot);}
       catch(error){if(stillCurrent()&&error?.outcomeUnknown)target.createUnknown=true;throw error;}
@@ -367,7 +372,7 @@
       sharedUI.name.value='';
       showSharedProjects(target,created.id);
       sharedMessage(`${created.title} 작업본을 공유했습니다. 목록에서 열 수 있습니다.`);
-    });
+    },true);
   }
 
   async function saveShared(snapshot){
@@ -396,7 +401,7 @@
       status.textContent=sharedStatus(target);
       sharedMessage(`${target.project.title} 작업본을 저장했습니다.`);
       frame.contentWindow.postMessage({type:'season7-editor:saved',ok:true,message:'공유 작업본에 저장됨'},origin);
-    });
+    },true);
   }
 
   function prepareOverview(state,seed){
@@ -426,13 +431,13 @@
   }
   async function publishOverview(){
     if(!authorized()||!active()||!overviewFrame.hasAttribute('src'))return;
-    const owner=getEditor(),request=++overviewRequest;
+    const owner=getEditor(),alliance=selectedAlliance,request=++overviewRequest,frame=overviewFrame;
     try{
       const seed=await loadGeography();
-      if(request!==overviewRequest||!authorized()||owner!==getEditor())return;
+      if(request!==overviewRequest||!authorized()||owner!==getEditor()||alliance!==selectedAlliance||frame!==overviewFrame)return;
       let snapshot=sessionCurrent()?session.snapshot:null;
-      if(!snapshot)try{snapshot=readDraft(owner);}catch(_){}
-      overviewFrame.contentWindow.postMessage({type:'season7-editor:overview',detail:prepareOverview(snapshot,seed)},origin);
+      if(!snapshot)try{snapshot=readDraft(owner,alliance);}catch(_){}
+      frame.contentWindow.postMessage({type:'season7-editor:overview',alliance,detail:prepareOverview(snapshot,seed)},origin);
     }catch(_){}
   }
   function persist(raw){
@@ -455,7 +460,7 @@
       }
       session.snapshot=snapshot;
       if(session.protectDraft)throw new Error('Stored draft could not be read');
-      if(raw!==session.saved) localStorage.setItem(storageKey(session.owner),raw);
+      if(raw!==session.saved) localStorage.setItem(storageKey(session.owner,session.alliance),raw);
       session.saved=raw;saved=true;
     }catch(_){}
     status.textContent=saved?'이 브라우저에 저장됨':'브라우저 저장 실패 / JSON 백업을 사용하세요.';
@@ -480,7 +485,7 @@
       if(firstLoad&&sharedUI.menu.open)void reloadShared();
     }
     if(data?.type==='nxt-tactical-map:error'){
-      status.textContent='작전 편집을 불러오지 못했습니다.';
+      status.textContent='지도 편집을 불러오지 못했습니다.';
       if(session.loading){session.loading=false;session.loaded=false;updateSharedControls();}
     }
     if(!session.loaded||session.loading)return;
@@ -499,27 +504,27 @@
     if(!authorized()||!active()||session)return;
     const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
     const request={
-      owner:getEditor(),nonce,ready:false,loaded:false,loading:false,snapshot:null,saved:null,protectDraft:false,
+      owner:getEditor(),alliance:selectedAlliance,nonce,ready:false,loaded:false,loading:false,snapshot:null,saved:null,protectDraft:false,
       workspace:null,projects:[],project:null,projectWorkspace:null,baseline:null,dirty:false,
       busy:null,waiter:null,createUnknown:false,
     };
     session=request;
     updateSharedControls();
-    status.textContent='작전 편집을 불러오는 중입니다.';
+    status.textContent='지도 편집을 불러오는 중입니다.';
     try{
       const seed=await loadGeography();
       if(session!==request||!sessionCurrent())return;
-      try{request.snapshot=readDraft(request.owner);}catch(_){request.protectDraft=true;}
-      frame.srcdoc=instanceHtml(getEmbeddedTacticalMapHtml(),seed,nonce);
+      try{request.snapshot=readDraft(request.owner,request.alliance);}catch(_){request.protectDraft=true;}
+      frame.srcdoc=instanceHtml(getEmbeddedTacticalMapHtml(),seed,nonce,request.alliance);
       request.timeout=setTimeout(()=>{
         if(session!==request||request.loaded)return;
-        status.textContent='작전 편집을 불러오지 못했습니다 / 다시 시도하세요.';
+        status.textContent='지도 편집을 불러오지 못했습니다. 다시 시도하세요.';
         discardEditor();
       },12000);
     }catch(error){
       if(session!==request)return;
-      console.error('시즌 7 작전 편집 초기화 실패',error);
-      status.textContent='작전 편집을 불러오지 못했습니다 / 다시 시도하세요.';
+      console.error('시즌 7 지도 편집 초기화 실패',error);
+      status.textContent='지도 편집을 불러오지 못했습니다. 다시 시도하세요.';
       discardEditor();
     }
   }
@@ -533,6 +538,27 @@
     if(editor)void loadEditor();
     else void publishOverview();
   }
+  function replaceOverview(){
+    overviewRequest++;
+    if(!overviewFrame.hasAttribute('src'))return;
+    const replacement=overviewFrame.cloneNode(false);
+    replacement.removeAttribute('src');
+    overviewFrame.replaceWith(replacement);
+    overviewFrame=replacement;
+    overviewFrame.addEventListener('load',()=>void publishOverview());
+  }
+
+  function loadOverview(){
+    if(!authorized()||!active())return;
+    const params=new URLSearchParams({embedded:'1',v:'20261209-2'});
+    if(selectedAlliance==='AST')params.set('alliance',selectedAlliance);
+    const source='./season7-map/?'+params;
+    if(overviewFrame.getAttribute('src')===source)return;
+    replaceOverview();
+    overviewFrame.title=`213 ${selectedAlliance} 시즌 7 전략지도`;
+    overviewFrame.src=source;
+  }
+
   function discardEditor(){
     if(session){clearTimeout(session.timeout);session.waiter?.settle(null);}
     session=null;
@@ -542,16 +568,59 @@
       frame.replaceWith(replacement);frame=replacement;
     }
   }
-  function reset(){
-    overviewRequest++;
-    discardEditor();
+  function resetSharedPanel(){
     status.textContent='이 브라우저에 저장';
     sharedUI.menu.open=false;
     sharedUI.name.value='';
     showSharedProjects({projects:[]});
-    sharedMessage('시즌 7 / 213 NXT 공유 작업본');
+    sharedMessage(`시즌 7 / 213 ${selectedAlliance} 공유 작업본`);
+  }
+
+  function reset(){
+    replaceOverview();
+    discardEditor();
+    selectionOwner='';
+    selectedAlliance='NXT';
+    alliancePicker.value=selectedAlliance;
+    resetSharedPanel();
     select(false);
   }
+
+  function refresh(){
+    if(!authorized()||!active())return;
+    const owner=getEditor();
+    if(selectionOwner!==owner){
+      reset();
+      selectionOwner=owner;
+      let saved='';
+      try{saved=localStorage.getItem(preferenceKey(owner));}catch(_){}
+      if(alliances.includes(saved))selectedAlliance=saved;
+      alliancePicker.value=selectedAlliance;
+      resetSharedPanel();
+    }
+    loadOverview();
+    select(!editorPane.hidden);
+  }
+
+  alliancePicker.addEventListener('change',()=>{
+    const next=alliancePicker.value;
+    if(next===selectedAlliance)return;
+    if(!authorized()||!active()||!alliances.includes(next)||session?.busy?.writing||
+        (sessionCurrent()&&!allowDraftSwitch(session))){
+      alliancePicker.value=selectedAlliance;
+      if(session?.busy?.writing)status.textContent='공유 저장이 끝나면 작업공간을 바꿀 수 있습니다.';
+      return;
+    }
+    const wasEditing=!editorPane.hidden;
+    discardEditor();
+    replaceOverview();
+    selectedAlliance=next;
+    try{localStorage.setItem(preferenceKey(getEditor()),next);}catch(_){}
+    resetSharedPanel();
+    loadOverview();
+    select(wasEditing);
+  });
+
   function invalidateSharedAccess(){
     if(!sessionCurrent())return;
     session.waiter?.settle(null);
@@ -588,5 +657,5 @@
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
     event.preventDefault();select(event.key==='End'||(event.key!=='Home'&&tab===overviewTab),true);
   });
-  window.Season7DetailedEditor={reset,refresh:()=>select(!editorPane.hidden),invalidateSharedAccess};
+  window.Season7DetailedEditor={reset,refresh,invalidateSharedAccess};
 })();

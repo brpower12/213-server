@@ -3,11 +3,10 @@
   'use strict';
   const view=document.getElementById('view-tactical');if(!view)return;
   const season7=document.getElementById('season7Panel');
-  const season7Frame=document.getElementById('season7Frame');
   const season6=document.getElementById('season6Panel');
   const controls=document.createElement('div');controls.className='strategy-tool-switch';controls.setAttribute('role','group');controls.setAttribute('aria-label','전략 지도 도구');
   const tabs=document.createElement('div');tabs.className='strategy-tool-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','전략 도구 선택');
-  tabs.innerHTML='<button type="button" role="tab" id="season7MapTab" data-strategy-tool="season" aria-controls="season7Panel" aria-selected="true">시즌 7 전략맵</button>'+
+  tabs.innerHTML='<button type="button" role="tab" id="season7MapTab" data-strategy-tool="season" aria-controls="season7Panel" aria-selected="true">시즌 7 전략지도</button>'+
     '<button type="button" role="tab" id="season6MapTab" data-strategy-tool="season6" aria-controls="season6Panel" aria-selected="false">지난 시즌 / 시즌 6</button>'+
     '<button type="button" role="tab" id="capitalMapTab" data-strategy-tool="capital" aria-controls="capitalPanel" aria-selected="false">수도전 / 최고의 전장</button>';
   const actions=document.createElement('div');actions.className='strategy-viewport-actions';actions.setAttribute('role','group');actions.setAttribute('aria-label','화면 보기');
@@ -29,15 +28,17 @@
   let owner='',channel='',source='',epoch=0,loaded=false,season7Owner='';
   const authorized=()=>deviceStatus==='approved'&&!!getEditor()&&canView('tactical');
   function resetSeason7(){
-    if(season7Owner)season7Frame.removeAttribute('src');
+    if(window.Season7DetailedEditor)window.Season7DetailedEditor.reset();
+    else document.getElementById('season7Frame').removeAttribute('src');
     season7Owner='';
-    window.Season7DetailedEditor?.reset();
   }
   function loadSeason7(){
-    const currentOwner=getEditor();
-    if(season7Owner===currentOwner)return;
-    season7Owner=currentOwner;
-    season7Frame.src='./season7-map/?embedded=1';
+    season7Owner=getEditor();
+    if(window.Season7DetailedEditor)window.Season7DetailedEditor.refresh();
+    else{
+      const frame=document.getElementById('season7Frame');
+      if(!frame.hasAttribute('src'))frame.src='./season7-map/?embedded=1&v=20261209-2';
+    }
   }
   const scopedKey=()=>`213_capital_v1_${encodeURIComponent(owner)}`;
   const encode=value=>JSON.stringify(value).replace(/</g,String.fromCharCode(92)+'u003c');
@@ -104,10 +105,7 @@
     const active=window.activeStrategyTool;
     season7.hidden=active!=='season';season6.hidden=active!=='season6';panel.hidden=active!=='capital';notice.hidden=panel.hidden;
     controls.querySelectorAll('[data-strategy-tool]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.strategyTool===active)));
-    if(active==='season'){
-      loadSeason7();
-      window.Season7DetailedEditor?.refresh();
-    }
+    if(active==='season')loadSeason7();
     if(active==='capital')loadCapital();
     requestAnimationFrame(syncTacticalViewport);
   }

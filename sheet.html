@@ -2687,7 +2687,10 @@ body.migration-tab-open footer{display:none!important}
 }
 #season7Panel{display:grid;grid-template-rows:auto minmax(0,1fr)}
 #season7Panel [hidden]{display:none!important}
-.season7-mode-tabs{display:flex;gap:6px;padding:4px 8px;background:#101621;border-bottom:1px solid #35445c}
+.season7-mode-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:4px 8px;background:#101621;border-bottom:1px solid #35445c}
+.season7-view-tabs{display:flex;gap:6px}
+.season7-workspace-picker{display:flex;align-items:center;gap:6px;margin-left:auto;color:#cbd6e8;font-size:.8rem;font-weight:700}
+.season7-workspace-picker select{min-width:64px;min-height:44px;padding:4px;border:1px solid #455671;border-radius:8px;background:#1b2231;color:#edf4ff;font:inherit}
 .season7-mode-tabs button{min-height:44px;padding:6px 14px;border:1px solid #35445c;border-radius:8px;background:#1b2231;color:#d9e4f4;font:inherit;font-weight:700}
 .season7-mode-tabs button[aria-selected="true"]{border-color:#f2c14e;background:#30291b;color:#ffde8a}
 .season7-mode-tabs button:focus-visible{outline:2px solid #98c8ff;outline-offset:2px}
@@ -2747,7 +2750,8 @@ body.migration-tab-open footer{display:none!important}
 @keyframes tactical-spin{to{transform:rotate(360deg)}}
 @media(max-width:640px){
   #view-tactical,#view-migration{min-height:280px}
-  #view-tactical .strategy-tool-tabs{grid-template-columns:minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1.4fr)}
+  #view-tactical .strategy-tool-tabs{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr)}
+  #view-tactical .strategy-tool-tabs button{word-break:keep-all;overflow-wrap:normal}
   .tactical-frame-loading,.tactical-frame-error{font-size:.82rem}
 
 
@@ -3517,12 +3521,17 @@ body.mem-modal-open{overflow:hidden}
 <!-- ============ 전략맵 ============ -->
 <section class="view" id="view-tactical" aria-label="전략맵과 수도전 배치 도구">
   <div class="tactical-frame-wrap" id="season7Panel" role="tabpanel" aria-labelledby="season7MapTab">
-    <div class="season7-mode-tabs" role="tablist" aria-label="시즌 7 지도 보기">
-      <button id="season7OverviewTab" type="button" role="tab" aria-controls="season7OverviewPane" aria-selected="true">전체 지도</button>
-      <button id="season7EditorTab" type="button" role="tab" aria-controls="season7EditorPane" aria-selected="false" tabindex="-1">작전 편집</button>
+    <div class="season7-mode-tabs">
+      <div class="season7-view-tabs" role="tablist" aria-label="시즌 7 전략지도 보기">
+        <button id="season7OverviewTab" type="button" role="tab" aria-controls="season7OverviewPane" aria-selected="true">전체 지도</button>
+        <button id="season7EditorTab" type="button" role="tab" aria-controls="season7EditorPane" aria-selected="false" tabindex="-1">지도 편집</button>
+      </div>
+      <label class="season7-workspace-picker" for="season7WorkspaceAlliance">작업공간
+        <select id="season7WorkspaceAlliance"><option value="NXT">NXT</option><option value="AST">AST</option></select>
+      </label>
     </div>
     <div class="season7-pane" id="season7OverviewPane" role="tabpanel" aria-labelledby="season7OverviewTab">
-      <iframe id="season7Frame" title="213 NXT 시즌 7 전체 지도"
+      <iframe id="season7Frame" title="213 시즌 7 전략지도"
         sandbox="allow-scripts allow-same-origin allow-downloads allow-forms" allow="clipboard-write"
         referrerpolicy="no-referrer"></iframe>
     </div>
@@ -3533,7 +3542,7 @@ body.mem-modal-open{overflow:hidden}
         <details id="season7SharedMenu" class="season7-shared-menu">
           <summary>공유 작업본</summary>
           <div class="season7-shared-panel">
-            <p id="season7SharedStatus" role="status">시즌 7 / 213 NXT 공유 작업본</p>
+            <p id="season7SharedStatus" role="status">213 시즌 7 공유 작업본</p>
             <div>
               <label for="season7SharedProjects">저장된 작업본</label>
               <select id="season7SharedProjects" disabled><option value="">작업본 선택</option></select>
@@ -3552,7 +3561,7 @@ body.mem-modal-open{overflow:hidden}
           </div>
         </details>
       </div>
-      <iframe id="season7EditorFrame" title="213 NXT 시즌 7 작전 편집"
+      <iframe id="season7EditorFrame" title="213 시즌 7 전략지도 편집"
         sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-modals" referrerpolicy="no-referrer"></iframe>
     </div>
   </div>
@@ -3987,7 +3996,7 @@ body.mem-modal-open{overflow:hidden}
         <div id="tacticalWorkspaceScopeHint" class="hint">예: 213 / NXT, 213 / AST, 246 / RVG처럼 필요한 곳만 추가합니다.</div>
         <div class="tactical-workspace-create">
           <select id="tacticalWorkspaceServer" aria-label="작업공간 서버" onchange="syncTacticalWorkspaceAlliance()"><option value="">서버 선택</option></select>
-          <select id="tacticalWorkspaceAlliance" aria-label="작업공간 연맹"><option value="">연맹 선택</option></select>
+          <select id="tacticalWorkspaceAlliance" aria-label="작업공간 연맹" onchange="syncTacticalWorkspaceCreateButton()"><option value="">연맹 선택</option></select>
           <button class="btn primary" id="tacticalWorkspaceCreateButton" onclick="createTacticalWorkspace()" disabled>＋ 작업공간 추가</button>
         </div>
         <div id="tacticalWorkspaceList" class="tactical-workspace-list"><div class="hint">활성 작업공간을 불러오는 중...</div></div>
@@ -7753,12 +7762,32 @@ function tacticalAdminCurrent(session){
 }
 function tacticalAdminRpc(session,extra){return {p_pin:session.pin,p_actor:session.editor,p_device_id:session.device,...extra};}
 function tacticalAdminIs213(name){return /^#?213$/.test(String(name||'').trim());}
-function tacticalAdminIsNxt(name){return String(name||'').trim().toUpperCase()==='NXT';}
+function tacticalAdminSeason7Tag(name){
+  const tag=String(name||'').trim().toUpperCase();
+  return tag==='NXT'||tag==='AST'?tag:'';
+}
 function tacticalAdminWorkspaceRows(season){
   const pickedServers=season==='season7'?servers.filter(server=>tacticalAdminIs213(server.name)):servers;
   const ids=new Set(pickedServers.map(server=>String(server.id)));
-  const pickedAlliances=alliances.filter(alliance=>ids.has(String(alliance.server_id))&&(season!=='season7'||tacticalAdminIsNxt(alliance.name)));
+  const pickedAlliances=alliances.filter(alliance=>ids.has(String(alliance.server_id))&&(season!=='season7'||tacticalAdminSeason7Tag(alliance.name)));
   return {pickedServers,pickedAlliances};
+}
+function selectedTacticalAdminAlliance(season){
+  const sid=$('tacticalWorkspaceServer').value,aid=$('tacticalWorkspaceAlliance').value;
+  const {pickedServers,pickedAlliances}=tacticalAdminWorkspaceRows(season);
+  const alliance=pickedAlliances.find(row=>String(row.id)===aid&&String(row.server_id)===sid);
+  if(season!=='season7'||!alliance)return alliance;
+  const tag=tacticalAdminSeason7Tag(alliance.name);
+  const matches=pickedAlliances.filter(row=>tacticalAdminSeason7Tag(row.name)===tag);
+  return pickedServers.length===1&&matches.length===1?alliance:null;
+}
+function syncTacticalWorkspaceCreateButton(){
+  const session=tacticalAdminSession,button=$('tacticalWorkspaceCreateButton');
+  button.disabled=!tacticalAdminCurrent(session)||!session.workspaces||session.busy;
+  if(button.disabled||session.season!=='season7')return;
+  const alliance=selectedTacticalAdminAlliance(session.season);
+  const tag=tacticalAdminSeason7Tag(alliance?.name);
+  button.disabled=!tag||[...session.workspaces.values()].some(row=>tacticalAdminSeason7Tag(row.alliance_name)===tag);
 }
 async function ensureTacticalAdminPin(){
   if(editorRole!=='admin'){toast('프로그램 관리자만 전략맵 작업공간 권한을 변경할 수 있습니다');return null;}
@@ -7770,7 +7799,7 @@ function initTacticalWorkspaceAdminSelectors(season){
   s.innerHTML='<option value="">서버 선택</option>'+pickedServers.map(v=>`<option value="${v.id}">${esc(v.name)} 서버</option>`).join('');
   if(keep&&pickedServers.some(v=>String(v.id)===keep))s.value=keep;
   else if(season==='season7'&&pickedServers.length===1)s.value=String(pickedServers[0].id);
-  $('tacticalWorkspaceScopeHint').textContent=season==='season7'?'시즌 7에 등록된 213 서버 / NXT 작업공간을 설정합니다. 운영진 권한은 아래에서 따로 지정하세요.':'예: 213 / NXT, 213 / AST, 246 / RVG처럼 필요한 곳만 추가합니다.';
+  $('tacticalWorkspaceScopeHint').textContent=season==='season7'?'213 서버의 NXT / AST 작업공간을 설정합니다. 운영진 권한은 작업공간별로 지정하세요.':'예: 213 / NXT, 213 / AST, 246 / RVG처럼 필요한 곳만 추가합니다.';
   syncTacticalWorkspaceAlliance();
 }
 function syncTacticalWorkspaceAlliance(){
@@ -7780,6 +7809,7 @@ function syncTacticalWorkspaceAlliance(){
   a.innerHTML='<option value="">연맹 선택</option>'+rows.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
   if(keep&&rows.some(v=>String(v.id)===keep))a.value=keep;
   else if(season==='season7'&&rows.length===1)a.value=String(rows[0].id);
+  syncTacticalWorkspaceCreateButton();
 }
 async function refreshTacticalWorkspaceAdminList(session){
   const box=$('tacticalWorkspaceList'),create=$('tacticalWorkspaceCreateButton');
@@ -7793,14 +7823,18 @@ async function refreshTacticalWorkspaceAdminList(session){
   if(currentResult.error||!Array.isArray(rows)||(archiveResult&&(archiveResult.error||!Array.isArray(archiveRows)))){
     box.innerHTML='<div class="empty">시즌 작업공간 목록을 확인하지 못했습니다.</div>';return false;
   }
-  const candidates=rows.filter(row=>session.season!=='season7'||(tacticalAdminIs213(row?.server_name)&&tacticalAdminIsNxt(row?.alliance_name)));
+  const season7=session.season==='season7';
+  const candidates=rows.filter(row=>!season7||(tacticalAdminIs213(row?.server_name)&&tacticalAdminSeason7Tag(row?.alliance_name)));
   const archiveIds=new Set((archiveRows||[]).map(w=>Number(w?.id)));
-  if(candidates.some(w=>!Number.isSafeInteger(+w?.id)||+w.id<=0||(w.season_key&&w.season_key!==session.season)||archiveIds.has(+w.id))){
+  const tags=new Set(candidates.map(w=>tacticalAdminSeason7Tag(w?.alliance_name)));
+  const invalidIds=candidates.some(w=>!Number.isSafeInteger(+w?.id)||+w.id<=0||(w.season_key&&w.season_key!==session.season)||archiveIds.has(+w.id)||
+    (season7&&rows.filter(other=>Number(other?.id)===Number(w.id)).length!==1));
+  if(invalidIds||(season7&&tags.size!==candidates.length)){
     box.innerHTML='<div class="empty">시즌 작업공간을 구분할 수 없어 권한 설정을 잠갔습니다.</div>';return false;
   }
   session.workspaces=new Map(candidates.map(w=>[+w.id,w]));
-  create.disabled=session.busy||(session.season==='season7'&&session.workspaces.size>0);
-  const label=session.season==='season7'?'시즌 7':'시즌 6';
+  syncTacticalWorkspaceCreateButton();
+  const label=season7?'시즌 7':'시즌 6';
   box.innerHTML=candidates.map(w=>`<div class="tactical-workspace-row"><b>${esc(w.server_name)} 서버 / ${esc(w.alliance_name)}</b><span class="hint">${label} / #${+w.id}</span><button class="btn sm danger" data-id="${+w.id}" onclick="archiveTacticalWorkspace(this)">숨기기</button></div>`).join('')||
     '<div class="empty">활성 작업공간이 없습니다. 위에서 사용할 서버 / 연맹을 추가해 주세요.</div>';
   return true;
@@ -7809,17 +7843,16 @@ async function createTacticalWorkspace(){
   const session=tacticalAdminSession;
   const create=$('tacticalWorkspaceCreateButton');
   if(!tacticalAdminCurrent(session)||!session.workspaces||session.busy||create.disabled)return;
-  const sid=$('tacticalWorkspaceServer').value,aid=$('tacticalWorkspaceAlliance').value;
-  const {pickedAlliances}=tacticalAdminWorkspaceRows(session.season);
-  if(!sid||!aid||!pickedAlliances.some(alliance=>String(alliance.id)===aid&&String(alliance.server_id)===sid)){
+  const alliance=selectedTacticalAdminAlliance(session.season);
+  if(!alliance){
     toast('서버와 연맹을 선택해 주세요');return;
   }
   session.busy=true;create.disabled=true;
   const {data,error}=await sb.rpc('admin_create_tactical_workspace_v21',tacticalAdminRpc(session,{
-    p_season_key:session.season,p_server_id:sid,p_alliance_id:aid
+    p_season_key:session.season,p_server_id:String(alliance.server_id),p_alliance_id:String(alliance.id)
   }));
   if(!tacticalAdminCurrent(session))return;
-  session.busy=false;create.disabled=false;
+  session.busy=false;syncTacticalWorkspaceCreateButton();
   if(error){toast('작업공간을 추가하지 못했습니다');return;}
   const r=parseTacticalRpcData(data)||{};
   toast(`${r.server_name||''} / ${r.alliance_name||''} 작업공간을 추가했습니다`);
@@ -7834,7 +7867,7 @@ async function archiveTacticalWorkspace(btn){
   session.busy=true;btn.disabled=true;$('tacticalWorkspaceCreateButton').disabled=true;
   const {data,error}=await sb.rpc('admin_set_tactical_workspace_active_v21',tacticalAdminRpc(session,{p_workspace_id:id,p_active:false}));
   if(!tacticalAdminCurrent(session))return;
-  session.busy=false;btn.disabled=false;$('tacticalWorkspaceCreateButton').disabled=session.season==='season7'&&session.workspaces.size>0;
+  session.busy=false;btn.disabled=false;syncTacticalWorkspaceCreateButton();
   if(error||data!==true){toast('작업공간을 숨기지 못했습니다');return;}
   const prefKey=`tacticalWorkspace_${session.season}_${session.editor}`;
   if(storageGet(prefKey)===String(id))try{localStorage.removeItem(prefKey);}catch(_error){}
@@ -7887,7 +7920,14 @@ async function loadTacticalAccessForEditor(){
   if(!tacticalAdminCurrent(session)||session.accessRequest!==request||$('tacticalAccessEditor').value!==target)return;
   const rows=parseTacticalRpcData(data);
   if(error||!Array.isArray(rows)){panel.textContent='운영진 권한을 불러오지 못했습니다.';return;}
-  const allowed=rows.filter(w=>session.workspaces?.has(+w?.id)&&(!w.season_key||w.season_key===session.season));
+  const allowed=rows.filter(w=>{
+    const expected=session.workspaces?.get(+w?.id);
+    if(!expected||(w.season_key&&w.season_key!==session.season))return false;
+    if(session.season!=='season7')return true;
+    return (!w.server_name||tacticalAdminIs213(w.server_name))&&
+      (!w.alliance_name||tacticalAdminSeason7Tag(w.alliance_name)===tacticalAdminSeason7Tag(expected.alliance_name))&&
+      rows.filter(other=>Number(other?.id)===Number(w.id)).length===1;
+  });
   const label=session.season==='season7'?'시즌 7':'시즌 6';
   panel.innerHTML=allowed.map(w=>{
     const id=+w.id,workspace=session.workspaces.get(id),role=tacticalAdminRoles.includes(w.role)?w.role:'none';
@@ -9521,8 +9561,8 @@ init();
 <script src="./power-screenshot-ocr.js?v=2"></script>
 <script src="./power-screenshot-import.js?v=3"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
-<script src="./season7-shared.js?v=20261209-1"></script>
-<script src="./season7-editor.js?v=20261209-1"></script>
-<script src="./capital-host.js?v=20261208-season7-editor"></script>
+<script src="./season7-shared.js?v=20261209-2"></script>
+<script src="./season7-editor.js?v=20261209-2"></script>
+<script src="./capital-host.js?v=20261209-2"></script>
 </body>
 </html>

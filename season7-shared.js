@@ -2,7 +2,7 @@
   'use strict';
 
   const SERVER = '213';
-  const ALLIANCE = 'NXT';
+  const ALLIANCES = new Set(['NXT', 'AST']);
   const SEASON = 'season7';
   const ROLES = ['view', 'edit', 'manage'];
   const MAX_STATE_BYTES = 2 * 1024 * 1024;
@@ -75,9 +75,9 @@
   }
 
   const matchesServer = value => (typeof value === 'string' || typeof value === 'number') &&
-    String(value).trim() === SERVER;
-  const matchesAlliance = value => typeof value === 'string' &&
-    value.normalize('NFKC').trim().toUpperCase() === ALLIANCE;
+    String(value).trim().replace(/^#/, '') === SERVER;
+  const allianceKey = value => typeof value === 'string' ? value.normalize('NFKC').trim().toUpperCase() : '';
+  const sameActor = (a, b) => a?.name === b.name && a?.device === b.device;
 
   function matchOptional(record, key, match, code = 'malformed') {
     if (record[key] != null && !match(record[key])) throw failure(code);
@@ -90,7 +90,10 @@
     const revision = data.revision == null ? null : positive(data.revision);
     if (!id || (expectedId && id !== expectedId) || (data.revision != null && !revision) ||
         (revisionRequired && !revision) ||
-        (data.workspace_id != null && positive(data.workspace_id) !== workspace.id)) {
+        (data.workspace_id != null && positive(data.workspace_id) !== workspace.id) ||
+        (data.server_name != null && !matchesServer(data.server_name)) ||
+        (data.alliance_name != null && allianceKey(data.alliance_name) !== workspace.alliance_name) ||
+        (data.season_key != null && data.season_key !== SEASON)) {
       throw failure('malformed', writing);
     }
     const result = {id, title: titleFor(data.title), revision};
@@ -102,8 +105,9 @@
 
   function create({identity, rpc}) {
     const projects = new WeakMap();
-    let verified = null;
-    let discovery = 0;
+    const verified = new Map();
+    const discoveries = new Map();
+    const workspaceScopes = new Map();
 
     function credentials() {
       const actor = identity();
@@ -113,9 +117,8 @@
     }
 
     function assertCurrent(actor, writing = false, workspace = null) {
-      const current = identity();
-      if (current?.name !== actor.name || current?.device !== actor.device ||
-          (workspace && verified?.workspace !== workspace)) {
+      if (!sameActor(identity(), actor) ||
+          (workspace && verified.get(workspace.alliance_name)?.workspace !== workspace)) {
         throw failure('stale', writing);
       }
     }
@@ -150,8 +153,9 @@
     }
 
     function scopedActor(workspace, writing = false) {
-      if (!verified || verified.workspace !== workspace) throw failure('stale');
-      const {actor} = verified;
+      const proof = verified.get(workspace?.alliance_name);
+      if (!proof || proof.workspace !== workspace) throw failure('stale');
+      const {actor} = proof;
       assertCurrent(actor, false, workspace);
       if (writing && !workspace.canEdit) throw failure('auth');
       return actor;
@@ -159,17 +163,28 @@
 
     function remember(actor, workspace, project) {
       const result = Object.freeze(project);
-      projects.set(result, {actor, workspaceId: workspace.id});
+      projects.set(result, {actor, workspaceId: workspace.id, alliance: workspace.alliance_name});
       return result;
     }
 
-    async function discover() {
-      const sequence = ++discovery;
-      verified = null;
+    function rejectScopeConflict(workspaceId) {
+      workspaceScopes.set(workspaceId, null);
+      for (const [alliance, {workspace}] of verified) {
+        if (workspace.id === workspaceId) verified.delete(alliance);
+      }
+      throw failure('malformed');
+    }
+
+    async function discover(requestedAlliance = 'NXT') {
+      const alliance = allianceKey(requestedAlliance);
+      if (!ALLIANCES.has(alliance)) throw failure('invalid');
+      const discovery = Symbol(alliance);
+      discoveries.set(alliance, discovery);
+      verified.delete(alliance);
       const actor = credentials();
       const assertDiscovery = () => {
         assertCurrent(actor);
-        if (sequence !== discovery) throw failure('stale');
+        if (discoveries.get(alliance) !== discovery) throw failure('stale');
       };
       const getWorkspaces = async season => {
         assertDiscovery();
@@ -182,12 +197,16 @@
         matchOptional(data, 'season_key', key => key === season);
         return data.workspaces;
       };
-      const matches = (await getWorkspaces(SEASON)).filter(row =>
-        matchesServer(row.server_name) && matchesAlliance(row.alliance_name));
+      const rows = await getWorkspaces(SEASON);
+      const matches = rows.filter(row => matchesServer(row.server_name) && allianceKey(row.alliance_name) === alliance);
       if (!matches.length) return null;
       if (matches.length !== 1) throw failure('malformed');
       const candidate = matches[0];
       const id = positive(candidate.id);
+      if (rows.some(row => row !== candidate && positive(row.id) === id)) rejectScopeConflict(id);
+      const knownAlliance = workspaceScopes.get(id);
+      if (knownAlliance !== undefined && knownAlliance !== alliance) rejectScopeConflict(id);
+      workspaceScopes.set(id, alliance);
       if (candidate.is_active === false || candidate.active === false) throw failure('unavailable');
       const scopeKeys = ['server_id', 'alliance_id'];
       for (const key of scopeKeys) matchOptional(candidate, key, positive);
@@ -199,6 +218,7 @@
 
       const bundle = await request(actor, 'get_tactical_workspace_bundle_v2', {p_workspace_id: id});
       assertDiscovery();
+      if (workspaceScopes.get(id) !== alliance) throw failure('malformed');
       if (bundle == null) throw failure('auth');
       if (!plain(bundle) || (bundle.workspace != null && !plain(bundle.workspace))) throw failure('malformed');
       matchOptional(bundle, 'id', value => positive(value) === id);
@@ -208,7 +228,7 @@
       matchOptional(details, 'id', value => positive(value) === id);
       matchOptional(details, 'season_key', value => value === SEASON);
       matchOptional(details, 'server_name', matchesServer);
-      matchOptional(details, 'alliance_name', matchesAlliance);
+      matchOptional(details, 'alliance_name', value => allianceKey(value) === alliance);
       for (const key of scopeKeys) {
         matchOptional(details, key, value => positive(value) &&
           (candidate[key] == null || positive(candidate[key]) === positive(value)));
@@ -219,8 +239,8 @@
       const role = bundle.role ?? details.role ?? candidate.role;
       if (!ROLES.includes(role) || details.active === false || details.is_active === false) throw failure('auth');
       const workspace = Object.freeze({id, role, canEdit: role !== 'view',
-        server_name: SERVER, alliance_name: ALLIANCE, season_key: SEASON});
-      verified = {workspace, actor};
+        server_name: SERVER, alliance_name: alliance, season_key: SEASON});
+      verified.set(alliance, {workspace, actor});
       return workspace;
     }
 
@@ -264,8 +284,8 @@
     async function saveProject(workspace, project, state) {
       const actor = scopedActor(workspace, true);
       const opened = projects.get(project);
-      if (opened?.workspaceId !== workspace.id ||
-          opened.actor.name !== actor.name || opened.actor.device !== actor.device) throw failure('stale');
+      if (opened?.workspaceId !== workspace.id || opened.alliance !== workspace.alliance_name ||
+          !sameActor(opened.actor, actor)) throw failure('stale');
       const {id, title, revision} = project;
       const next = snapshot(state, 'invalid');
       const data = await request(actor, 'save_tactical_shared_project_v325', {

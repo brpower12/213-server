@@ -11,15 +11,21 @@ const toolButtons = { pan: $('pan-tool'), zone: $('paint-tool') };
 const markerForm = $('marker-form');
 const factionField = $('zone-faction-field');
 const factionSelect = $('zone-faction');
-const embedded = new URLSearchParams(location.search).get('embedded') === '1';
+const params = new URLSearchParams(location.search);
+const embedded = params.get('embedded') === '1';
+const requestedAlliance = params.get('alliance')?.toUpperCase();
+const alliance = requestedAlliance === 'AST' ? 'AST' : 'NXT';
 document.documentElement.classList.toggle('embedded', embedded);
+if (embedded || requestedAlliance === 'AST' || requestedAlliance === 'NXT') {
+  $('server-scope').textContent = `213 서버 / ${alliance}`;
+}
 let operator = '';
 try {
   if (embedded && parent !== window) operator = parent.getEditor?.() || '';
 } catch {
   // A standalone preview can also be embedded on a separate origin.
 }
-const storageKey = 'nxt-213-season7-plan-v1' + (operator ? ':' + encodeURIComponent(operator) : '');
+const storageKey = `${alliance.toLowerCase()}-213-season7-plan-v1` + (operator ? ':' + encodeURIComponent(operator) : '');
 const markerTypes = {
   target: { label: '목표', color: '#ffd687' },
   rally: { label: '집결', color: '#76e1bf' },
@@ -30,6 +36,7 @@ const facilityColors = { core: '#ffda82', gate: '#b9e2e7', facility: '#e0eab6', 
 const facilityFills = { core: '#60482a', gate: '#31585d', facility: '#394c30', resource: '#743d37' };
 const facilityKinds = { core: '코어', gate: '관문', facility: '진영·전투 시설', resource: '자원 시설' };
 const sectorColors = { outer: '#1d372425', middle: '#82914d26', inner: '#a3a36322' };
+const mapSpan = extent.max - extent.min + 1;
 const terrain = createTerrain();
 const factionPatterns = new Map();
 const planLimit = 500;
@@ -98,9 +105,8 @@ function unproject({ x, y }) {
 }
 
 function scale() {
-  const span = extent.max - extent.min + 1;
-  const projectedWidth = view === 'top' ? span : span * 1.52;
-  const projectedHeight = view === 'top' ? span : span * .86;
+  const projectedWidth = view === 'top' ? mapSpan : mapSpan * 1.52;
+  const projectedHeight = view === 'top' ? mapSpan : mapSpan * .86;
   const padding = width < 500 ? 26 : 42;
   return Math.max(.005, Math.min((width - padding) / projectedWidth, (height - padding) / projectedHeight)) * zoom;
 }
@@ -219,16 +225,62 @@ function strokeWaterway(points, closed) {
   ctx.setLineDash([]);
 }
 
-function renderGrid() {
-  const { min, max } = extent;
-  const minEdge = min - .5;
-  const maxEdge = max + .5;
+function territoryCellStart(cell) {
+  return extent.min + Math.ceil(cell * mapSpan / territoryCount);
+}
+
+function territoryEdge(cell) {
+  const whole = Math.floor(cell);
+  const start = territoryCellStart(whole);
+  return start - .5 + (cell - whole) * (territoryCellStart(whole + 1) - start);
+}
+
+function renderDivisions(minEdge, maxEdge) {
+  if (zoom <= 1) return null;
+  // In game view, the perpendicular spacing between diagonal lines is smaller.
+  const tileSpacing = scale() * (view === 'top' ? 1 : .75);
+  if (Math.floor(mapSpan / territoryCount) * tileSpacing < 32) return null;
+
   const screenCorners = corners({ x: 0, y: 0 }, { x: width, y: height }).map(toWorld);
   const visible = (axis) => [
     Math.max(minEdge, Math.min(...screenCorners.map((point) => point[axis]))),
     Math.min(maxEdge, Math.max(...screenCorners.map((point) => point[axis]))),
   ];
-  const step = [1, 5, 10, 25, 50, 100, 200, 400].find((value) => value * scale() >= 24) ?? 400;
+  const [west, east] = visible('x');
+  const [south, north] = visible('y');
+  const step = [1, 5, 10, 20].find((value) => value * tileSpacing >= 14);
+  if (step) {
+    ctx.beginPath();
+    for (let x = minEdge + Math.ceil((west - minEdge) / step) * step; x <= east; x += step) {
+      line({ x, y: minEdge }, { x, y: maxEdge });
+    }
+    for (let y = minEdge + Math.ceil((south - minEdge) / step) * step; y <= north; y += step) {
+      line({ x: minEdge, y }, { x: maxEdge, y });
+    }
+    ctx.strokeStyle = '#d1ddaa30';
+    ctx.lineWidth = .75;
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  for (let index = 1; index < territoryCount; index++) {
+    const axis = territoryEdge(index);
+    if (axis >= west && axis <= east) line({ x: axis, y: minEdge }, { x: axis, y: maxEdge });
+    if (axis >= south && axis <= north) line({ x: minEdge, y: axis }, { x: maxEdge, y: axis });
+  }
+  ctx.strokeStyle = '#bac8ae95';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  if (!step || view !== 'top') return null;
+  const tick = [1, 5, 10, 20, 40, 80, 160].find((value) => value * tileSpacing >= 72);
+  return { west, east, south, north, tick };
+}
+
+function renderGrid() {
+  const { min, max } = extent;
+  const minEdge = min - .5;
+  const maxEdge = max + .5;
   const bounds = corners({ x: minEdge, y: minEdge }, { x: maxEdge, y: maxEdge });
 
   paintTerrain(minEdge, maxEdge);
@@ -241,27 +293,7 @@ function renderGrid() {
   ctx.save();
   tracePath(bounds);
   ctx.clip();
-  const [west, east] = visible('x');
-  const [south, north] = visible('y');
-  ctx.lineWidth = 1;
-  if (zoom >= 2) {
-    ctx.beginPath();
-    for (let x = Math.ceil(west / step) * step; x <= east; x += step) line({ x, y: minEdge }, { x, y: maxEdge });
-    for (let y = Math.ceil(south / step) * step; y <= north; y += step) line({ x: minEdge, y }, { x: maxEdge, y });
-    ctx.strokeStyle = '#d0dab537';
-    ctx.stroke();
-  }
-
-  const territoryWidth = (maxEdge - minEdge) / territoryCount;
-  ctx.beginPath();
-  for (let index = 1; index < territoryCount; index++) {
-    const axis = minEdge + index * territoryWidth;
-    line({ x: axis, y: minEdge }, { x: axis, y: maxEdge });
-    line({ x: minEdge, y: axis }, { x: maxEdge, y: axis });
-  }
-  ctx.strokeStyle = zoom >= 2.4 ? '#bac8ae99' : '#243d2ac2';
-  ctx.lineWidth = zoom >= 2.4 ? 1.2 : 1;
-  ctx.stroke();
+  const labels = renderDivisions(minEdge, maxEdge);
 
   for (const area of compoundAreas) {
     tracePath(area);
@@ -281,10 +313,10 @@ function renderGrid() {
   ctx.lineWidth = 1.25;
   ctx.stroke();
 
-  if (view !== 'top') return;
+  if (!labels) return;
+  const { west, east, south, north, tick } = labels;
   const bottom = toScreen({ x: min, y: min }).y;
   const left = toScreen({ x: min, y: min }).x;
-  const tick = Math.max(step, zoom > 3 ? step * 2 : 400);
   ctx.font = '11px system-ui, sans-serif';
   ctx.fillStyle = '#bccaae';
   ctx.textAlign = 'center';
@@ -355,21 +387,18 @@ function factionPattern(key) {
 }
 
 function snapFactionZone(item) {
-  const span = extent.max - extent.min + 1;
-  const cellAt = (value) => Math.floor((value - extent.min) * territoryCount / span);
-  const cellStart = (cell) => extent.min + Math.ceil(cell * span / territoryCount);
+  const cellAt = (value) => Math.floor((value - extent.min) * territoryCount / mapSpan);
   return {
     ...item,
-    x: cellStart(cellAt(Math.min(item.x, item.endX))),
-    y: cellStart(cellAt(Math.min(item.y, item.endY))),
-    endX: cellStart(cellAt(Math.max(item.x, item.endX)) + 1) - 1,
-    endY: cellStart(cellAt(Math.max(item.y, item.endY)) + 1) - 1,
+    x: territoryCellStart(cellAt(Math.min(item.x, item.endX))),
+    y: territoryCellStart(cellAt(Math.min(item.y, item.endY))),
+    endX: territoryCellStart(cellAt(Math.max(item.x, item.endX)) + 1) - 1,
+    endY: territoryCellStart(cellAt(Math.max(item.y, item.endY)) + 1) - 1,
   };
 }
 
 function editorPoint(x, y) {
-  const unit = (extent.max - extent.min + 1) / territoryCount;
-  return { x: extent.min - .5 + x * unit, y: extent.max + .5 - y * unit };
+  return { x: territoryEdge(x), y: territoryEdge(territoryCount - y) };
 }
 
 function drawEditorOverview() {
@@ -415,6 +444,7 @@ function drawEditorOverview() {
 
 function acceptEditorOverview(event) {
   if (event.source !== parent || event.origin !== location.origin || event.data?.type !== 'season7-editor:overview') return;
+  if ((event.data.alliance ?? 'NXT') !== alliance) return;
   const { detail } = event.data;
   if (!detail || detail.grid !== territoryCount) return;
   const inGrid = (value, max = territoryCount) => Number.isFinite(value) && value >= 0 && value <= max;
@@ -843,7 +873,7 @@ function downloadPlan() {
   const url = URL.createObjectURL(blob);
   const download = document.createElement('a');
   download.href = url;
-  download.download = 'nxt-season7-plan.json';
+  download.download = `${alliance.toLowerCase()}-season7-plan.json`;
   document.body.append(download);
   download.click();
   download.remove();
