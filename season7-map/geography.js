@@ -5,6 +5,7 @@ export const factions = {
   coral: { label: '1번 · 산호색', fill: '#d46b49', stripe: '#efa98d', edge: '#f7b39c' },
   yellow: { label: '2번 · 노란색', fill: '#b7a816', stripe: '#e7d965', edge: '#f2e68a' },
   violet: { label: '3번 · 보라색', fill: '#b564ba', stripe: '#df9be5', edge: '#edb3ee' },
+  green: { label: '4번 · 녹색', fill: '#237f64', stripe: '#5bb297', edge: '#8bd4bc' },
   lime: { label: '연두색', fill: '#7caa2b', stripe: '#aad765', edge: '#c4e589' },
 };
 

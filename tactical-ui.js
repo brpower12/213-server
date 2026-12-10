@@ -110,6 +110,9 @@
   if(stage)new ResizeObserver(()=>{
     const {width,height}=stage.getBoundingClientRect(),refit=lastStageWidth===0||Math.abs(width-lastStageWidth)>1;
     lastStageWidth=width;if(width<=0||height<=0)return;
-    requestAnimationFrame(()=>{dispatchEvent(new Event('resize'));if(refit&&window.__app?.S?.mapMode==='world')window.__app.fit();});
+    requestAnimationFrame(()=>{
+      dispatchEvent(new Event('resize'));
+      if(refit&&!document.body.classList.contains('season7-local')&&window.__app?.S?.mapMode==='world')window.__app.fit();
+    });
   }).observe(stage);
 })();
