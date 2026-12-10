@@ -2686,7 +2686,7 @@ body.migration-tab-open footer{display:none!important}
 }
 #season7Panel{display:grid;grid-template-rows:auto minmax(0,1fr)}
 #season7Panel [hidden]{display:none!important}
-.season7-mode-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:4px 8px;background:#192520;border-bottom:1px solid #455648}
+.season7-mode-tabs{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:4px 8px;background:#192520;border-bottom:1px solid #455648}
 .season7-view-tabs{display:flex;gap:6px}
 .season7-workspace-picker{display:flex;align-items:center;gap:6px;margin-left:auto;color:#cbd6e8;font-size:.8rem;font-weight:700}
 .season7-workspace-picker select{min-width:64px;min-height:44px;padding:4px;border:1px solid #455671;border-radius:8px;background:#1b2231;color:#edf4ff;font:inherit}
@@ -2709,29 +2709,26 @@ body.migration-tab-open footer{display:none!important}
 .season7-territory-legend li{display:flex;align-items:center;gap:4px;white-space:nowrap;padding:3px 5px;border:1px solid #54634f;border-radius:5px;background:#25322b;color:#f2edda}
 .season7-territory-legend i{width:9px;height:9px;border-radius:2px}
 .season7-paint-controls{
-  --season7-paint-toggle-width:82px;--season7-paint-gap:4px;
-  display:flex;align-items:flex-start;gap:var(--season7-paint-gap);min-width:0;max-width:100%;
+  display:flex;flex-shrink:0;align-items:flex-start;gap:4px;min-width:0;max-width:100%;
 }
 .season7-paint-menu{min-width:0;max-width:100%}
-.season7-paint-controls:not(:has(.season7-paint-menu[open])){flex-shrink:0}
 .season7-paint-menu>summary,.season7-mode-tabs #season7PaintToggle{
   display:flex;align-items:center;justify-content:center;gap:4px;width:max-content;min-width:44px;min-height:44px;
   padding:0 6px;border:1px solid #728265;border-radius:8px;background:#2a382e;color:#eef1df;
   font:inherit;font-weight:750;white-space:nowrap;cursor:pointer;list-style:none;
 }
-.season7-mode-tabs #season7PaintToggle{flex:0 0 var(--season7-paint-toggle-width);box-sizing:border-box}
+.season7-mode-tabs #season7PaintToggle{flex:0 0 82px;box-sizing:border-box}
 #season7PaintToggleText{line-height:1.18;white-space:normal;word-break:keep-all}
 .season7-paint-menu>summary::-webkit-details-marker{display:none}
 .season7-paint-menu:not([open])>.season7-paint-panel{display:none}
 .season7-paint-menu[open]>summary,.season7-mode-tabs #season7PaintToggle[aria-pressed="true"]{border-color:#d7b87f;background:#3b3224;color:#ffdfa4}
 .season7-paint-menu>summary:focus-visible{outline:2px solid #98c8ff;outline-offset:2px}
 #season7PaintCurrent{flex:0 0 11px;height:11px;border:1px solid #9caa91;border-radius:3px;background:#435242}
-.season7-editor-note:has(.season7-paint-menu[open]),.season7-paint-controls:has(.season7-paint-menu[open]){flex:1 1 100%}
-.season7-paint-menu[open]{flex:1 1 0}
 .season7-paint-panel{
+  position:absolute;z-index:5;top:calc(100% + 4px);right:8px;width:min(960px,calc(100% - 16px));
   display:grid;grid-template-columns:minmax(19rem,1.8fr) minmax(14rem,1.1fr) minmax(10rem,1fr) auto;gap:6px 10px;
-  align-items:end;min-width:0;margin-top:5px;margin-inline-start:calc(-1 * (var(--season7-paint-toggle-width) + var(--season7-paint-gap)));
-  padding:7px 8px;border:1px solid #53654f;border-radius:8px;background:#202c24;
+  align-items:end;min-width:0;max-height:55vh;overflow-y:auto;overscroll-behavior:contain;
+  padding:7px 8px;border:1px solid #64785d;border-radius:8px;background:#202c24;box-shadow:0 6px 20px #0008;
 }
 .season7-paint-field,.season7-paint-colors{display:grid;min-width:0;gap:3px;color:#d9e2d1;font-weight:700}
 .season7-paint-panel :is(select,input[type="text"]){
@@ -2754,10 +2751,9 @@ body.migration-tab-open footer{display:none!important}
 .season7-mode-tabs .season7-paint-swatches button[aria-pressed="true"]{border-color:#d7b87f;background:#3b3224;color:#ffdfa4}
 .season7-paint-actions{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
 .season7-mode-tabs :is(.season7-paint-actions,.season7-paint-name) button{min-width:44px;padding-inline:8px;white-space:nowrap}
-.season7-paint-hint{grid-column:1/-1;margin:0;color:#c8d2be}
 .season7-paint-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(min-width:641px){
-  .season7-editor-note:has(#season7PaintControls:not([hidden])):not(:has(.season7-paint-menu[open])){
+  .season7-editor-note:has(#season7PaintControls:not([hidden])){
     flex:1 1 18rem;max-width:40rem;flex-wrap:nowrap;
   }
 }
@@ -2771,11 +2767,10 @@ body.migration-tab-open footer{display:none!important}
   .season7-note-summary>.season7-territory-legend li{padding-block:2px}
   .season7-paint-team{grid-column:1/-1}
   .season7-paint-panel{
-    max-height:max(9rem,calc(100vh - 29rem));max-height:max(9rem,calc(100dvh - 29rem));
-    overflow-y:auto;overscroll-behavior:contain;
+    max-height:max(9rem,calc(100vh - 24rem));max-height:max(9rem,calc(100dvh - 24rem));
   }
 }
-@media(max-width:880px){
+@media(max-width:1000px){
   .season7-paint-panel{grid-template-columns:repeat(2,minmax(0,1fr))}
   .season7-paint-colors{grid-column:1/-1}
 }
@@ -2790,7 +2785,6 @@ body.migration-tab-open footer{display:none!important}
 .season7-shared-buttons{display:flex;flex-wrap:wrap;gap:5px}
 .season7-shared-buttons .btn{min-height:44px}
 @media(max-width:760px){
-  .season7-mode-tabs{position:relative}
   .season7-shared-menu{position:static}
   .season7-shared-panel{right:8px;width:min(310px,calc(100% - 16px))}
 }
@@ -9686,7 +9680,7 @@ init();
 <script src="./season7-world.js?v=20261209-3"></script>
 <script src="./season7-facility-view.js?v=20261210-2"></script>
 <script src="./season7-waterways.js?v=20261210-2"></script>
-<script src="./season7-editor.js?v=20261210-2"></script>
+<script src="./season7-editor.js?v=20261210-3"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

@@ -888,8 +888,11 @@ function cellAt(sx,sy){`);
     status.textContent=sharedStatus();
   }
   sharedUI.menu.addEventListener('toggle',()=>{
-    if(sharedUI.menu.open&&(!session?.workspace||session.createUnknown))void reloadShared();
+    if(!sharedUI.menu.open)return;
+    paint.menu.open=false;
+    if(!session?.workspace||session.createUnknown)void reloadShared();
   });
+  paint.menu.addEventListener('toggle',()=>{if(paint.menu.open)sharedUI.menu.open=false;});
   paint.alliance.addEventListener('change',choosePaintAlliance);
   paint.swatches.addEventListener('click',event=>{
     const value=event.target.closest('[data-season7-color]')?.dataset.season7Color;
