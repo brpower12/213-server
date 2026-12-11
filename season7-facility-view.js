@@ -144,17 +144,17 @@ facilitySizeButton.onclick=()=>{
   draw();
 };`);
     replace(/function drawNode\(c,x,y,w,h=w,rotation=0\)\{[\s\S]*?\n\}(?=\nfunction markerLevelText)/, `${drawSeason7Symbol.toString()}
-function season7FacilitySize(cell,w,h,screen=true){
+function season7FacilitySize(cell,w,h){
   const base=Math.min(w,h);
-  if(cell.poi==='gate')return Math.min(base*(season7LargeFacilities?1.12:.98),screen?(season7LargeFacilities?19:14):Infinity);
-  if(cell.poi==='outpost'||cell.poi==='outpost_faction')return Math.min(base*(season7LargeFacilities?.69:.53),screen?(season7LargeFacilities?19:15):Infinity);
+  if(cell.poi==='gate')return Math.max(7,base*(season7LargeFacilities ? .99 : .80));
+  if(cell.poi==='outpost'||cell.poi==='outpost_faction')return Math.max(8,base*(season7LargeFacilities ? .46 : .37));
   const wide=cell.poi==='home'||cell.poi==='supreme';
   const ratio=wide?(season7LargeFacilities ? .89 : .69):(season7LargeFacilities ? .99 : .80);
   return Math.min(base,Math.max(8,base*ratio));
 }
 const season7GateAlong=1.18,season7GateAcross=.88;
 function season7MarkerStroke(size){return Math.max(.5,Math.min(3,size*.075));}
-function season7WorldMarkers(transform,cellSize,screen=true){
+function season7WorldMarkers(transform,cellSize){
   const markers=[];
   for(const [key,cell] of Object.entries(S.cells)){
     if(!cell.poi)continue;
@@ -162,7 +162,7 @@ function season7WorldMarkers(transform,cellSize,screen=true){
     const gate=cell.poi==='gate',angle=gate?rect.rotation||0:0;
     const along=gate?season7GateAlong:1,across=gate?season7GateAcross:1;
     const cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
-    markers.push({key,cell,rect,cx:rect.x+rect.w/2,cy:rect.y+rect.h/2,size:season7FacilitySize(cell,rect.w,rect.h,screen),angle,along,across,
+    markers.push({key,cell,rect,cx:rect.x+rect.w/2,cy:rect.y+rect.h/2,size:season7FacilitySize(cell,rect.w,rect.h),angle,along,across,
       widthRatio:along*cosine+across*sine,heightRatio:along*sine+across*cosine});
   }
   // Reduce visible markers that would intersect while keeping their map anchors fixed.
@@ -210,7 +210,7 @@ function drawSeason7Node(target,cell,cx,cy,size,rotation){
   }
 }
 function drawSeason7WorldMarkers(target,transform,cellSize){
-  const markers=season7WorldMarkers(transform,cellSize,target===ctx);
+  const markers=season7WorldMarkers(transform,cellSize);
   for(const {cell,rect} of markers)drawFootprintGuide(target,cell,rect.x,rect.y,rect.w,rect.h);
   for(const {cell,rect,cx,cy,size} of markers)drawSeason7Node(target,cell,cx,cy,size,rect.rotation);
   return markers;

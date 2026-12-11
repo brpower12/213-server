@@ -6,6 +6,23 @@
     const levels=Object.fromEntries(tools.map(({poi,levels})=>[poi,levels]));
     replace(/function applySeason7Tile\(e\)\{/,String.raw`const SEASON7_PLACEMENT_LEVELS=${JSON.stringify(levels)};
 const SEASON7_GATE_HEADINGS={horizontal:0,vertical:Math.PI/2,rising:-Math.PI/4,falling:Math.PI/4};
+function season7FacilityDeletionLocked(){
+  return typeof S.facilityDeletionLocked==='boolean'?S.facilityDeletionLocked:HOST_POLICY.facilityLockByDefault===true;
+}
+function season7ChangeFacilityLock(locked){
+  if(HOST_POLICY.canChangeFacilityLock&&typeof locked==='boolean'){
+    S.facilityDeletionLocked=locked;commit();renderInspector();
+    toast(locked?'시설 삭제를 잠갔습니다.':'시설 삭제 잠금을 해제했습니다.');
+  }
+}
+function season7CanRestoreHistory(raw){
+  if(!season7FacilityDeletionLocked())return true;
+  const cells=JSON.parse(raw).cells||{};
+  if(Object.entries(S.cells).some(([key,cell])=>cell?.poi&&cells[key]?.poi!==cell.poi)){
+    toast('시설 삭제가 잠겨 있습니다.');return false;
+  }
+  return true;
+}
 function season7GateHeading(heading){
   return Object.hasOwn(SEASON7_GATE_HEADINGS,heading)?heading:null;
 }
@@ -17,16 +34,18 @@ function season7PlacementCommand(data){
     setSeason7Brush('',null);return;
   }
   const levels=SEASON7_PLACEMENT_LEVELS[data.poi]||[],level=Number(data.level);
-  const placement={poi:data.poi,level:levels.includes(level)?level:null,sub:null,heading:season7GateHeading(data.heading)};
+  const placement={poi:data.poi,level:levels.includes(level)?level:null,sub:null,heading:season7GateHeading(data.heading),requestId:data.requestId};
   if(data.poi==='gate'){
     if(!POI_BY.gate.sub.includes(data.sub))return;
     placement.sub=data.sub;
   }
   setSeason7Brush('place',null,placement);
 }
-function season7PlacementFeedback(message){
+function season7PlacementFeedback(message,completed=false){
+  const active=season7Brush.mode==='place'?season7Brush.placement:null;
+  if(completed&&active)setSeason7Brush('',null);
   toast(message);
-  sendSeason7PlacementStatus(message);
+  sendSeason7PlacementStatus(message,active?.requestId,completed);
 }
 function season7WaterAt(sx,sy){
   const corner=season7WaterwayEdgeAt(sx,sy);
@@ -54,6 +73,7 @@ function season7GateOverviewGeometry(cell,cellSize,T){
 function removeSeason7Facility(key){
   const entry=S.cells[key];
   if(!entry?.poi)return;
+  if(season7FacilityDeletionLocked()){toast('시설 삭제가 잠겨 있습니다.');return;}
   if(entry.poi==='gate'&&!season7GateSegment(entry)&&/^[hv],\d+,\d+$/.test(entry.edge||'')&&!S.walls[entry.edge]){
     S.walls[entry.edge]=entry.waterBefore==='pass'?'pass':'mountain';
   }
@@ -64,6 +84,7 @@ function removeSeason7Facility(key){
   return entry;
 }
 function eraseSeason7Facility(sx,sy){
+  if(season7FacilityDeletionLocked())return season7PlacementFeedback('시설 삭제가 잠겨 있습니다.');
   const entry=removeSeason7Facility(siteAtScreen(sx,sy,true));
   if(!entry)return season7PlacementFeedback('지울 시설 표식을 눌러 주세요.');
   season7PlacementFeedback((entry.sub||POI_BY[entry.poi]?.name||'시설')+' 표식을 지웠습니다.');
@@ -74,7 +95,7 @@ function rotateSeason7Gate(heading,sx,sy){
   if(heading)gate.gateHeading=heading;
   else delete gate.gateHeading;
   selKey=key;selWorldLabelId=null;commit();renderInspector();
-  season7PlacementFeedback(heading?'관문 표식 방향을 적용했습니다.':'관문 방향을 수로에 맞췄습니다.');
+  season7PlacementFeedback(heading?'관문 표식 방향을 적용했습니다.':'관문 방향을 수로에 맞췄습니다.',true);
 }
 function season7IsPointFacility(entry){
   if(!entry?.poi||entry.poi==='gate')return false;
@@ -106,8 +127,21 @@ function season7OverviewPosition(poi,tile,sx,sy,entry){
   const [wx,wy]=toWorld(sx,sy);
   const {w,h}=worldFootprint(entry);
   if(w===1&&h===1){
-    const offset=[clamp(wx/CELL-tile.gx,.12,.88),clamp(wy/CELL-tile.gy,.12,.88)];
-    if(offset.some(value=>Math.abs(value-.5)>.1))entry.offset=offset;
+    const occupied=season7IsPointFacility(S.cells[tile.key])||Object.keys(S.cells).some(key=>key.startsWith(tile.key+',p'));
+    const mid=toScreen((tile.gx+.5)*CELL,(tile.gy+.5)*CELL);
+    const diagonal=season7WaterwayEdgeAt(...mid)?.diagonal;
+    if(occupied||diagonal){
+      const offset=[clamp(wx/CELL-tile.gx,.12,.88),clamp(wy/CELL-tile.gy,.12,.88)];
+      if(diagonal){
+        const slope=Math.sign((diagonal.end[0]-diagonal.start[0])*(diagonal.end[1]-diagonal.start[1]));
+        const across=offset[1]-.5-slope*(offset[0]-.5);
+        if(Math.abs(across)<.25){
+          const side=across<0?-1:1;
+          offset[0]=.5-slope*side*.24;offset[1]=.5+side*.24;
+        }
+      }
+      entry.offset=offset;
+    }
     if(!S.cells[tile.key]?.poi||S.cells[tile.key].poi==='gate')return tile.key;
     for(let index=1;index<=8;index++){
       const key=tile.key+',p'+index;
@@ -129,7 +163,7 @@ function placeSeason7Overview(placement,tile,sx,sy){
     if(poi==='pass'){
       if(S.walls[wall.key]==='pass')return season7PlacementFeedback('이미 샛길이 있는 위치입니다.');
       S.walls[wall.key]='pass';commit();
-      return season7PlacementFeedback('샛길을 표시했습니다.');
+      return season7PlacementFeedback('샛길을 표시했습니다.',true);
     }
     const key=season7GateSlot(wall);
     if(!key)return season7PlacementFeedback('관문 표식을 둘 빈 경계가 없습니다.');
@@ -143,7 +177,7 @@ function placeSeason7Overview(placement,tile,sx,sy){
     if(placement.heading)entry.gateHeading=placement.heading;
     S.cells[key]=entry;
     selWorldLabelId=null;selKey=key;commit();renderInspector();
-    return season7PlacementFeedback(sub+' 배치 완료');
+    return season7PlacementFeedback(sub+' 배치 완료',true);
   }
 
   const definition=POI_BY[poi];
@@ -177,7 +211,7 @@ function placeSeason7Overview(placement,tile,sx,sy){
   normalizeFacilityLevel(entry);
   S.cells[key]=entry;selWorldLabelId=null;selKey=key;
   season7WorldReadout(tile,sx,sy);commit();renderInspector();renderBattleList();
-  season7PlacementFeedback(definition.name+' 배치 완료');
+  season7PlacementFeedback(definition.name+' 배치 완료',true);
 }
 function applySeason7Tile(e){`);
     replace(/function setSeason7Brush\(mode,ally\)\{\s*season7Brush=\{mode,ally\}/,
@@ -185,7 +219,9 @@ function applySeason7Tile(e){`);
     replace(/  panStart=null;\n  if\(season7Brush\.mode==='erase'\)\{/,
       "  panStart=null;\n  if(season7Brush.mode==='place'){placeSeason7Overview(season7Brush.placement,tile,sx,sy);return;}\n  if(season7Brush.mode==='erase-facility'){eraseSeason7Facility(sx,sy);return;}\n  if(season7Brush.mode==='erase'){");
     replace(/  if\(data\.action==='brush'\)\{/,
-      "  if(data.action==='placement'){season7PlacementCommand(data);return;}\n  if(data.action==='brush'){");
+      "  if(data.action==='placement'){season7PlacementCommand(data);return;}\n  if(data.action==='facility-lock'){season7ChangeFacilityLock(data.locked);return;}\n  if(data.action==='brush'){");
+    replace(/HOST_POLICY\.configured=true;/,
+      'HOST_POLICY.facilityLockByDefault=event.data.facilityLockByDefault===true;\n      HOST_POLICY.canChangeFacilityLock=event.data.canChangeFacilityLock===true;\n      $&');
     replace(/function nodeRect\(c,gx,gy,cs,T=toScreen\)\{\n  if\(c\.poi==="gate"&&c\.edge\)\{/,
       '$&\n    const diagonal=season7GateOverviewGeometry(c,cs,T);if(diagonal)return diagonal;');
     replace(/rotation:\(c\.orientation\|\|o\)==="v"\?Math\.PI\/2:0,gate:true,edgeDir:o/,
@@ -204,8 +240,32 @@ function applySeason7Tile(e){`);
       'c.gateHeading?"수동 방향":season7GateSegment(c)?"대각선 / 수로 정렬":c.orientation==="v"?"세로 / 수로 정렬":"가로 / 수로 정렬"');
     replace(/if\(hitKey\)\{const c=S\.cells\[hitKey\];if\(c\?\.battleId[^\n]+return;\}/,
       'if(hitKey){removeSeason7Facility(hitKey);return;}');
+    replace(/const c=S\.cells\[cell\.key\];if\(c\?\.battleId[^\n]+delete S\.cells\[cell\.key\];/,
+      'if(S.cells[cell.key]?.poi){removeSeason7Facility(cell.key);return;}\n      delete S.cells[cell.key];');
     replace(/g\("iDel"\)\.onclick=\(\)=>\{if\(c\.battleId[^\n]+\};/,
-      'g("iDel").onclick=()=>removeSeason7Facility(selKey);');
+      'g("iDel").disabled=g("iPoi").disabled=season7FacilityDeletionLocked();\n  g("iDel").onclick=()=>removeSeason7Facility(selKey);');
+    replace(/const old=S\.cells\[key\]\|\|\{\},oldKind=old\.poi;/,
+      `$&
+  if(season7FacilityDeletionLocked()&&(oldKind||(wall&&season7WaterwayGates(S.cells).has(wall.key)))){
+    toast("시설 삭제가 잠겨 있습니다.");return;
+  }`);
+    replace(/if\(poi==="supreme"\)\{\n    key=/,
+      'if(poi==="supreme"){\n    if(season7FacilityDeletionLocked()&&Object.values(S.cells).some(cell=>cell?.poi==="supreme")){toast("시설 삭제가 잠겨 있습니다.");return;}\n    key=');
+    const lockedGuard='if(season7FacilityDeletionLocked()){toast("시설 삭제가 잠겨 있습니다.");return;}';
+    replace(/if\(!undoStack\.length\)return;\n  const current=/,
+      'if(!undoStack.length||!season7CanRestoreHistory(undoStack.at(-1)))return;\n  const current=');
+    replace(/if\(!redoStack\.length\)return;\n  const current=/,
+      'if(!redoStack.length||!season7CanRestoreHistory(redoStack.at(-1)))return;\n  const current=');
+    replace(/S=Object\.assign\(fresh\(\),JSON\.parse\(raw\)\);normalizeLoadedState\(\);/,
+      `const facilityLock=S.facilityDeletionLocked;
+    S=Object.assign(fresh(),JSON.parse(raw));
+    if(typeof facilityLock==='boolean')S.facilityDeletionLocked=facilityLock;
+    else delete S.facilityDeletionLocked;
+    normalizeLoadedState();`);
+    replace(/document\.getElementById\("btnClear"\)\.onclick=\(\)=>\{/,'$&'+lockedGuard);
+    replace(/document\.getElementById\("btnJsonImport"\)\.onclick=\(\)=>\{/,'$&'+lockedGuard);
+    replace(/const rd=new FileReader\(\);rd\.onload=\(\)=>\{try\{const d=JSON\.parse\(rd\.result\);/,
+      'const rd=new FileReader();rd.onload=()=>{'+lockedGuard+'try{const d=JSON.parse(rd.result);');
     replace(/if\(tool==="place"&&S\.curPoi==="gate"\)\{\n    const wall=gateWallAt\(sx,sy\);/,
       `if(tool==="place"&&S.curPoi==="gate"){
     if(season7WaterwayEdgeAt(sx,sy)?.diagonal){

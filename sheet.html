@@ -2715,7 +2715,7 @@ body.migration-tab-open footer{display:none!important}
   display:flex;flex-shrink:0;align-items:flex-start;gap:4px;min-width:0;max-width:100%;
 }
 .season7-paint-menu{min-width:0;max-width:100%}
-.season7-mode-tabs :is(.season7-paint-menu>summary,.season7-facility-menu>summary,.season7-erase-menu>summary,.season7-shared-menu>summary,#season7PaintToggle,#season7FacilityFinish){
+.season7-mode-tabs :is(.season7-paint-menu>summary,.season7-facility-menu>summary,.season7-erase-menu>summary,.season7-shared-menu>summary,#season7PaintToggle){
   display:flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:44px;min-height:44px;
   padding:0 8px;border:1px solid var(--s7-line);border-radius:7px;background:var(--s7-control);color:var(--s7-text);
   font:inherit;font-weight:650;white-space:nowrap;cursor:pointer;list-style:none;
@@ -2724,7 +2724,7 @@ body.migration-tab-open footer{display:none!important}
 #season7PaintToggleText{line-height:1.18;white-space:normal;word-break:keep-all}
 .season7-mode-tabs :is(.season7-paint-menu,.season7-facility-menu,.season7-erase-menu,.season7-shared-menu)>summary::-webkit-details-marker{display:none}
 .season7-paint-menu:not([open])>.season7-paint-panel{display:none}
-.season7-mode-tabs :is(.season7-paint-menu[open]>summary,.season7-facility-menu[open]>summary,.season7-erase-menu[open]>summary,.season7-shared-menu[open]>summary,#season7PaintToggle[aria-pressed="true"],#season7FacilityFinish){
+.season7-mode-tabs :is(.season7-paint-menu[open]>summary,.season7-facility-menu[open]>summary,.season7-facility-menu[data-armed="true"]>summary,.season7-erase-menu[open]>summary,.season7-shared-menu[open]>summary,#season7PaintToggle[aria-pressed="true"],#season7FacilityLock[aria-pressed="true"]){
   border-color:var(--s7-active);background:#393327;color:#f4dca8;
 }
 #season7PaintCurrent{flex:0 0 11px;height:11px;border:1px solid #9caa91;border-radius:3px;background:#435242}
@@ -2757,7 +2757,7 @@ body.migration-tab-open footer{display:none!important}
 .season7-mode-tabs :is(.season7-paint-actions,.season7-paint-name) button{min-width:44px;padding-inline:8px;white-space:nowrap}
 .season7-paint-status,.season7-facility-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .season7-facility-controls{display:flex;flex:0 0 auto;align-items:center;min-width:0}
-.season7-mode-tabs :is(.season7-facility-menu>summary,#season7FacilityFinish){width:72px}
+.season7-mode-tabs .season7-facility-menu>summary{width:72px}
 .season7-facility-menu:not([open])>.season7-facility-panel{display:none}
 .season7-facility-panel{
   position:absolute;z-index:6;top:calc(100% + 4px);right:8px;width:min(460px,calc(100% - 16px));
@@ -2830,7 +2830,7 @@ body.migration-tab-open footer{display:none!important}
   .season7-mode-tabs .season7-view-tabs button{padding-inline:7px}
   .season7-mode-tabs :is(.season7-paint-menu>summary,.season7-shared-menu>summary){padding-inline:5px}
   .season7-mode-tabs #season7PaintToggle{width:74px;padding-inline:5px}
-  .season7-mode-tabs :is(.season7-facility-menu>summary,#season7FacilityFinish){width:62px;padding-inline:3px}
+  .season7-mode-tabs .season7-facility-menu>summary{width:62px;padding-inline:3px}
   .season7-facility-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:350px){
@@ -2839,7 +2839,7 @@ body.migration-tab-open footer{display:none!important}
   .season7-mode-tabs #season7PaintToggle{position:relative;width:68px;padding:0 2px 0 11px}
   #season7PaintCurrent{position:absolute;left:4px;width:4px;height:17px;border:0;border-radius:2px}
   .season7-mode-tabs .season7-paint-menu>summary{padding-inline:3px}
-  .season7-mode-tabs :is(.season7-facility-menu>summary,#season7FacilityFinish){width:60px;padding-inline:2px}
+  .season7-mode-tabs .season7-facility-menu>summary{width:60px;padding-inline:2px}
   .season7-mode-tabs .season7-erase-menu>summary{width:44px;padding-inline:0}
 }
 #migrationFrame{
@@ -3736,13 +3736,14 @@ body.mem-modal-open{overflow:hidden}
                 </label>
                 <button id="season7GateRotate" type="button">기존 관문 방향 바꾸기</button>
                 <div id="season7FacilityChoices" class="season7-facility-choices" role="group" aria-label="배치할 시설"></div>
+                <button id="season7FacilityLock" type="button" aria-pressed="false">시설 삭제 잠금</button>
+                <button id="season7FacilityFinish" type="button" hidden>배치 취소</button>
                 <aside class="season7-facility-reference">
                   <details><summary>진영 안내</summary><ul id="season7FactionGuide"></ul></details>
                   <details><summary>시설 역할</summary><dl id="season7FacilityGuide"></dl></details>
                 </aside>
               </div>
             </details>
-            <button id="season7FacilityFinish" type="button" hidden>배치 완료</button>
             <span id="season7FacilityStatus" class="season7-facility-status" role="status"></span>
           </div>
           <details id="season7EraseMenu" class="season7-erase-menu" hidden>
@@ -9764,11 +9765,11 @@ init();
 <script src="./season7-shared.js?v=20261209-2"></script>
 <script src="./season7-tile-detail.js?v=20261211-3"></script>
 <script src="./season7-world.js?v=20261209-3"></script>
-<script src="./season7-facility-view.js?v=20261211-3"></script>
+<script src="./season7-facility-view.js?v=20261211-4"></script>
 <script src="./season7-waterways.js?v=20261211-3"></script>
-<script src="./season7-overview-placement.js?v=20261211-3"></script>
+<script src="./season7-overview-placement.js?v=20261211-4"></script>
 <script src="./season7-overview-arrows.js?v=20261211-3"></script>
-<script src="./season7-editor.js?v=20261211-3"></script>
+<script src="./season7-editor.js?v=20261211-4"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>
