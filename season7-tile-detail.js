@@ -14,10 +14,11 @@
     replace(/function createBattleMap\(sourceKey=null\)\{/,`let season7WorldViewport=null,season7ReturningToWorld=0;
 function season7BattleSource(key){
   if(typeof key!=="string")return null;
-  const match=/^(\\d+),(\\d+)(,v)?$/.exec(key);
+  const match=/^(\\d+),(\\d+)(,(?:v|p[1-8]))?$/.exec(key);
   if(!match)return null;
-  const [,x,y,vertex]=match;
-  if(vertex)return +x<=GRID&&+y<=GRID&&S.cells[key]?.poi?key:null;
+  const [,x,y,slot]=match;
+  if(slot===",v")return +x<=GRID&&+y<=GRID&&S.cells[key]?.poi?key:null;
+  if(slot&&!S.cells[key]?.poi)return null;
   return +x<GRID&&+y<GRID?key:null;
 }
 function season7LinkedMapId(key){

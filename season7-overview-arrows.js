@@ -22,9 +22,11 @@ function applySeason7Tile(e){`);
     replace(/function setSeason7Brush\(mode,ally,placement=null\)\{/, `$&
   if(season7ArrowInput){season7ArrowInput=null;draftArrow=null;draw();}`);
     replace(/const mode=data\.mode==='erase'\|\|\(data\.mode==='paint'&&ally\)\?data\.mode:'';/,
-      `const mode=['erase','erase-arrow'].includes(data.mode)||(['paint','arrow'].includes(data.mode)&&ally)?data.mode:'';
+      `const mode=['erase','erase-arrow','erase-facility'].includes(data.mode)||(['paint','arrow'].includes(data.mode)&&ally)?data.mode:'';
     if(mode==='arrow')toast('출발점에서 목표 방향으로 끌어 주세요.');
-    if(mode==='erase-arrow')toast('지울 화살표의 선을 누르세요.');`);
+    if(mode==='erase-arrow')toast('지울 화살표의 선을 누르세요.');
+    if(mode==='erase-facility')toast('지울 시설 표식을 누르세요.');
+    if(mode==='erase')toast('색을 지울 칸을 누르세요.');`);
     replace(/if\(ptrs\.size===2\)\{season7PaintTap=null;/, '$&season7ArrowInput=null;');
     replace(/(if\(season7CanMark\(\)&&season7Brush\.mode&&e\.button===0&&ptrs\.size===1\)\{\n    const tile=cellAt\(sx,sy\);)/,
       `$1

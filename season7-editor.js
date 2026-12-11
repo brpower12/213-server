@@ -10,6 +10,10 @@
   const previousPlanButton=document.getElementById('season7PreviousPlanExport');
   const arrowDraw=document.getElementById('season7ArrowDraw');
   const arrowErase=document.getElementById('season7ArrowErase');
+  const eraseMenu=document.getElementById('season7EraseMenu');
+  const facilityErase=document.getElementById('season7FacilityErase');
+  const gateDirection=document.getElementById('season7GateDirection');
+  const gateRotate=document.getElementById('season7GateRotate');
   const paint=Object.fromEntries(['Controls','Menu','Toggle','ToggleText','Current','Alliance','Swatches','Color','Name','Rename','Erase','Status'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Paint'+key)
   ]));
@@ -114,6 +118,8 @@
     }));
     geography={walls,waterwayPaths,palette,allies,cells,worldLabels,facilityNames,gates,placementTools,crystalName:names.get('crystal-extractor')};
     place.gate.replaceChildren(...gateOrder.map(id=>new Option(names.get(id),names.get(id))));
+    gateDirection.replaceChildren(...[['auto','수로에 자동 정렬'],['horizontal','가로 ↔'],['vertical','세로 ↕'],['rising','대각선 ↗'],['falling','대각선 ↘']]
+      .map(([value,label])=>new Option(label,value)));
     place.level.replaceChildren(new Option('시설 기본값',''),...[1,2,3,4,5,6].map(level=>new Option(`Lv.${level}`,String(level))));
     place.gatelabel.hidden=place.levellabel.hidden=false;
     renderPlacementChoices();
@@ -449,14 +455,15 @@ function cellAt(sx,sy){`);
 
   function setPlacement(poi){
     if(!canMarkTerritory())return;
-    const choice=geography.placementTools.find(item=>item.poi===poi);
+    const choice=poi==='rotate-gate'?{name:'관문 방향'}:geography.placementTools.find(item=>item.poi===poi);
     if(poi&&!choice)return;
     if(paintMode)setPaintMode('');
     placementKind=poi;
-    place.menu.open=false;
-    send('territory',{action:'placement',poi,sub:place.gate.value,level:place.level.value});
+    place.menu.open=eraseMenu.open=false;
+    send('territory',{action:'placement',poi,sub:place.gate.value,level:place.level.value,heading:gateDirection.value});
     const name=poi==='gate'?place.gate.value:choice?.name;
-    place.status.textContent=name?`${name} 선택. ${poi==='pass'||poi==='gate'?'수로':'지도에서 배치할 위치'}를 누르세요.`:'시설 배치를 마쳤습니다.';
+    place.status.textContent=poi==='rotate-gate'?'방향을 바꿀 관문 표식을 누르세요.':
+      name?`${name} 선택. ${poi==='pass'||poi==='gate'?'수로':'지도에서 배치할 위치'}를 누르세요.`:'시설 편집을 마쳤습니다.';
     place.finish.title=name?`${name} 배치 완료`:'배치 완료';
     renderPlacementControls();
   }
@@ -477,7 +484,7 @@ function cellAt(sx,sy){`);
 
   function renderPaintControls(){
     renderPlacementControls();
-    paint.controls.hidden=!canMarkTerritory();
+    paint.controls.hidden=eraseMenu.hidden=!canMarkTerritory();
     const current=paintRoster.find(ally=>ally.id===paintAlliance);
     const swatch=color(current?.color)?current.color.toLowerCase():'';
     paint.current.style.backgroundColor=swatch;
@@ -493,7 +500,7 @@ function cellAt(sx,sy){`);
     arrowDraw.disabled=!current;
     paint.rename.disabled=!current||!paint.name.value.trim()||paint.name.value.trim()===current.name;
     paint.toggle.setAttribute('aria-pressed',String(!!paintMode));
-    paint.toggletext.textContent=paintMode.includes('arrow')?'화살표 완료':paintMode==='erase'?'지우기 완료':paintMode?'색칠 완료':'영역 색칠';
+    paint.toggletext.textContent=paintMode.startsWith('erase')?'지우기 완료':paintMode==='arrow'?'화살표 완료':paintMode?'색칠 완료':'영역 색칠';
     paint.toggle.title=name?`${paint.toggletext.textContent} · ${name}`:paint.toggletext.textContent;
     for(const button of paint.swatches.children){
       const fixed=geography.palette.find(item=>item.color===button.dataset.season7Color);
@@ -511,7 +518,7 @@ function cellAt(sx,sy){`);
     if(needsPaintAlliance(mode)&&!paintAlliance){paint.menu.open=true;paint.alliance.focus();return;}
     if(mode){placementKind='';place.menu.open=false;}
     paintMode=mode;
-    paint.menu.open=false;
+    paint.menu.open=eraseMenu.open=false;
     send('territory',{action:'brush',mode,ally:paintAlliance});
     const team=paintRoster.find(ally=>ally.id===paintAlliance);
     const name=team?paintTeamName(team):'선택한 연맹';
@@ -520,6 +527,7 @@ function cellAt(sx,sy){`);
       erase:'색을 지울 칸을 하나씩 누르세요.',
       arrow:`${name} 진출 화살표. 출발점에서 목표 방향으로 끌어 주세요.`,
       'erase-arrow':'지울 화살표의 선을 누르세요.',
+      'erase-facility':'지울 시설 표식을 누르세요.',
     };
     paint.status.textContent=modeHelp[mode]||'전체 맵 편집을 마쳤습니다.';
     renderPaintControls();
@@ -584,7 +592,7 @@ function cellAt(sx,sy){`);
   }
 
   function configureMode(target,returnWorld=false){
-    paintMode='';placementKind='';paint.menu.open=place.menu.open=false;
+    paintMode='';placementKind='';paint.menu.open=place.menu.open=eraseMenu.open=false;
     const canWrite=!target.project||canEditProject(target),editing=strategyEditing&&canWrite;
     const role=canWrite?'edit':'view';
     const id=target.project?target.projectWorkspace:'season7-local';
@@ -605,7 +613,7 @@ function cellAt(sx,sy){`);
   }
 
   function sharedStatus(target=session){
-    if(!target?.project)return target?.protectDraft?'저장본을 읽지 못했습니다. JSON 백업을 사용하세요.':'이 브라우저에 저장';
+    if(!target?.project)return target?.protectDraft?'저장본을 읽지 못했습니다. JSON 백업을 사용하세요.':'이 기기에 저장';
     const label=target.project.title;
     if(!canEditProject(target))return `${label} · 보기 전용`;
     return `${label} · ${target.dirty?'저장할 변경사항 있음':'공유 작업본'}`;
@@ -796,7 +804,7 @@ function cellAt(sx,sy){`);
       const snapshot=JSON.parse(raw);
       if(!validState(snapshot))throw new Error('Invalid draft');
       session.inWorld=snapshot.mapMode!=='tactical';
-      if(!session.inWorld){paintMode='';placementKind='';paint.menu.open=place.menu.open=false;}
+      if(!session.inWorld){paintMode='';placementKind='';paint.menu.open=place.menu.open=eraseMenu.open=false;}
       if(session.project){
         if(!canEditProject())return;
         session.snapshot=snapshot;
@@ -817,7 +825,7 @@ function cellAt(sx,sy){`);
       if(raw!==session.saved) localStorage.setItem(storageKey(session.owner,session.alliance),raw);
       session.saved=raw;saved=true;
     }catch(_){}
-    status.textContent=saved?'이 브라우저에 저장됨':'브라우저 저장 실패 / JSON 백업을 사용하세요.';
+    status.textContent=saved?'기기에 저장됨':'브라우저 저장 실패 / JSON 백업을 사용하세요.';
     frame.contentWindow.postMessage({type:'season7-editor:saved',ok:saved},origin);
   }
 
@@ -843,7 +851,7 @@ function cellAt(sx,sy){`);
     }
     if(!session.loaded||session.loading)return;
     if(data?.type==='season7-editor:strategy-request'&&data.channel===session.nonce&&canMarkTerritory()&&
-        typeof data.key==='string'&&/^\d{1,2},\d{1,2}(,v)?$/.test(data.key)){
+        typeof data.key==='string'&&/^\d{1,2},\d{1,2}(,(?:v|p[1-8]))?$/.test(data.key)){
       select(true);
       send('open-selection',{key:data.key});
       return;
@@ -917,13 +925,13 @@ function cellAt(sx,sy){`);
     }
   }
   function resetSharedPanel(){
-    status.textContent='이 브라우저에 저장';
+    status.textContent='이 기기에 저장';
     sharedUI.menu.open=false;
     sharedUI.name.value='';
     showSharedProjects({projects:[]});
     sharedMessage(`시즌 7 / 213 ${selectedAlliance} 공유 작업본`);
     renderTerritory(null);
-    paintMode='';paintAlliance='';placementKind='';paint.menu.open=place.menu.open=false;
+    paintMode='';paintAlliance='';placementKind='';paint.menu.open=place.menu.open=eraseMenu.open=false;
     renderPaintOptions([]);
     previousPlanButton.hidden=!readPreviousPlan();
   }
@@ -980,19 +988,19 @@ function cellAt(sx,sy){`);
     sharedMessage('작업공간 권한이 변경되었습니다. 새로고침해 주세요.');
     status.textContent=sharedStatus();
   }
-  sharedUI.menu.addEventListener('toggle',()=>{
-    if(!sharedUI.menu.open)return;
-    paint.menu.open=place.menu.open=false;
-    if(!session?.workspace||session.createUnknown)void reloadShared();
+  const overviewMenus=[sharedUI.menu,paint.menu,place.menu,eraseMenu];
+  for(const menu of overviewMenus)menu.addEventListener('toggle',()=>{
+    if(!menu.open)return;
+    for(const other of overviewMenus)if(other!==menu)other.open=false;
+    if(menu===sharedUI.menu&&(!session?.workspace||session.createUnknown))void reloadShared();
   });
-  paint.menu.addEventListener('toggle',()=>{if(paint.menu.open)sharedUI.menu.open=place.menu.open=false;});
-  place.menu.addEventListener('toggle',()=>{if(place.menu.open)paint.menu.open=sharedUI.menu.open=false;});
   place.choices.addEventListener('click',event=>{
     const poi=event.target.closest('[data-season7-poi]')?.dataset.season7Poi;
     if(poi)setPlacement(poi);
   });
   place.gate.addEventListener('change',renderPlacementChoices);
   place.finish.addEventListener('click',()=>setPlacement(''));
+  gateRotate.addEventListener('click',()=>setPlacement('rotate-gate'));
   paint.alliance.addEventListener('change',choosePaintAlliance);
   paint.swatches.addEventListener('click',event=>{
     const value=event.target.closest('[data-season7-color]')?.dataset.season7Color;
@@ -1006,6 +1014,7 @@ function cellAt(sx,sy){`);
   });
   paint.toggle.addEventListener('click',()=>setPaintMode(paintMode?'':'paint'));
   paint.erase.addEventListener('click',()=>setPaintMode('erase'));
+  facilityErase.addEventListener('click',()=>setPaintMode('erase-facility'));
   arrowDraw.addEventListener('click',()=>setPaintMode('arrow'));
   arrowErase.addEventListener('click',()=>setPaintMode('erase-arrow'));
   sharedUI.projects.addEventListener('change',updateSharedControls);
