@@ -9,6 +9,13 @@ export const factions = {
   lime: { label: '연두색', fill: '#7caa2b', stripe: '#aad765', edge: '#c4e589' },
 };
 
+export const factionGuide = [
+  { id: 'coral', number: 1, direction: '좌상단', animal: '익룡' },
+  { id: 'yellow', number: 2, direction: '우상단', animal: '트리케라톱스' },
+  { id: 'violet', number: 3, direction: '우하단', animal: '티라노사우루스' },
+  { id: 'green', number: 4, direction: '좌하단', animal: '스테고사우루스' },
+];
+
 function atlasPoint([column, row]) {
   const width = extent.max - extent.min + 1;
   return { x: extent.min - .5 + width * column / territoryCount, y: extent.min - .5 + width * row / territoryCount };
@@ -36,20 +43,26 @@ export const compoundAreas = [[2, 2], [16, 2], [2, 16], [16, 16], [9, 9]].map(([
   [x, y], [x + 2, y], [x + 2, y + 2], [x, y + 2],
 ].map(atlasPoint));
 
+const gateRole = '구역 통행권과 크리스털 획득에 관련된 거점입니다.';
+const gateCatalog = [
+  { id: 'camp-pass-i', name: '진영 관문 I', kind: 'gate', description: gateRole },
+  { id: 'dispute-pass', name: '분쟁 관문', kind: 'gate', description: `분쟁 구역으로 이어집니다. ${gateRole}` },
+  { id: 'camp-pass-ii', name: '진영 관문 II', kind: 'gate', description: gateRole },
+  { id: 'battle-pass', name: '격전 관문', kind: 'gate', description: `격전 구역으로 이어집니다. ${gateRole}` },
+  { id: 'camp-pass-iii', name: '진영 관문 III', kind: 'gate', description: gateRole },
+  { id: 'expedition-pass', name: '원정 관문', kind: 'gate', description: `원정 구역으로 이어집니다. ${gateRole}` },
+  { id: 'forbidden-pass', name: '금지구역 관문', kind: 'gate', description: `통제 불능 지대 인근에 있습니다. ${gateRole}` },
+];
+export const gateOrder = gateCatalog.map(({ id }) => id);
+
 export const facilityCatalog = [
-  { id: 'ark-core', name: '방주 코어', kind: 'core', description: '시즌 후반 방주 쟁탈의 중심 목표입니다.' },
-  { id: 'camp-hq', name: '진영 본부', kind: 'facility', description: '진영 쟁탈전의 점령 목표입니다.' },
-  { id: 'camp-outpost', name: '진영 초소', kind: 'facility', description: '진영의 영역을 넓히는 점령 거점입니다.' },
-  { id: 'camp-pass-i', name: '진영 관문 I', kind: 'gate', description: '단계별로 열리는 진영 관문의 첫 단계입니다.' },
-  { id: 'camp-pass-ii', name: '진영 관문 II', kind: 'gate', description: '단계별로 열리는 진영 관문의 두 번째 단계입니다.' },
-  { id: 'camp-pass-iii', name: '진영 관문 III', kind: 'gate', description: '단계별로 열리는 진영 관문의 세 번째 단계입니다.' },
-  { id: 'dispute-pass', name: '분쟁 관문', kind: 'gate', description: '분쟁 구역으로 이어지는 관문입니다.' },
-  { id: 'battle-pass', name: '격전 관문', kind: 'gate', description: '격전 구역으로 이어지는 관문입니다.' },
-  { id: 'expedition-pass', name: '원정 관문', kind: 'gate', description: '원정 구역으로 이어지는 관문입니다.' },
-  { id: 'forbidden-pass', name: '금지구역 관문', kind: 'gate', description: '통제 불능 지대 인근에서 확인되는 관문입니다.' },
-  { id: 'turret', name: '포탑', kind: 'facility', description: '방주 쟁탈 규칙에 나오는 방어 시설입니다.' },
-  { id: 'trade-post', name: '상회', kind: 'resource', description: '게임의 시즌 시설 카드에서 Lv.3 상회를 확인했습니다.' },
-  { id: 'crystal-extractor', name: '이중 크리스털 추출지', kind: 'resource', description: '이중 크리스털을 얻는 시즌 점령 시설입니다.' },
+  { id: 'ark-core', name: '방주 코어', kind: 'core', description: '시즌 후반의 최종 쟁탈 목표입니다.' },
+  { id: 'camp-hq', name: '진영 본부', kind: 'facility', description: '진영 쟁탈전의 주요 점령 목표입니다.' },
+  { id: 'camp-outpost', name: '진영 초소', kind: 'facility', description: '영지를 연결하고 확장하는 점령 거점입니다.' },
+  ...gateCatalog,
+  { id: 'turret', name: '포탑', kind: 'facility', description: '방주 코어 쟁탈전의 방어 시설입니다.' },
+  { id: 'trade-post', name: '상회', kind: 'resource', description: '교역과 점령 혜택을 제공하는 시설입니다.' },
+  { id: 'crystal-extractor', name: '이중 크리스털 추출지', kind: 'resource', description: '시즌 크리스털을 생산하는 점령 시설입니다.' },
   { id: 'iron-mine', name: '철광갱', kind: 'resource', description: '게임 지도 설명에 표시되는 자원 시설입니다.' },
   { id: 'power-plant', name: '버려진 전기공장', kind: 'resource', description: '게임 지도 설명에 표시되는 자원 시설입니다.' },
   { id: 'mint', name: '조폐장', kind: 'resource', description: '게임 지도 설명에 표시되는 자원 시설입니다.' },

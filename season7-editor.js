@@ -11,6 +11,9 @@
   const paint=Object.fromEntries(['Controls','Menu','Toggle','ToggleText','Current','Alliance','Swatches','Color','Name','Rename','Erase','Status'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Paint'+key)
   ]));
+  const place=Object.fromEntries(['Controls','Menu','Choices','GateLabel','Gate','LevelLabel','Level','Finish','Status'].map(key=>[
+    key.toLowerCase(),document.getElementById('season7Facility'+key)
+  ]));
   const sharedUI=Object.fromEntries(['Menu','Status','Projects','Open','Reload','Personal','Save','Name','Create','CreateRow'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Shared'+key)
   ]));
@@ -42,11 +45,11 @@
   const paintTeamName=team=>/^season7-faction-[1-4]$/.test(team.id)?oldColorLabels.get(team.name)||team.name:team.name;
   let session=null, geography=null, snapshotSeq=0, strategyEditing=false;
   let selectedAlliance='NXT', selectionOwner='';
-  let paintMode='',paintAlliance='',paintRoster=[];
+  let paintMode='',paintAlliance='',paintRoster=[],placementKind='';
 
   async function loadGeography(){
     if(geography)return geography;
-    const {extent,provinceBands,outerDivisions,landmarks,factions,facilityCatalog}=await import('./season7-map/geography.js?v=20261210-1');
+    const {extent,provinceBands,outerDivisions,landmarks,factions,facilityCatalog,gateOrder,factionGuide}=await import('./season7-map/geography.js?v=20261211-1');
     if(extent.max!==1599)throw new Error('Season 7 extent changed');
     const walls={};
     const width=extent.max-extent.min+1;
@@ -84,17 +87,47 @@
       id:'season7-ark-label',text:core.name,x:(core.x-extent.min+.5)/width*grid*cell,
       y:(1-(core.y-extent.min+.5)/width)*grid*cell,size:16,color:'#ffdf97',ally:null
     }]:[];
+    const catalog=new Map(facilityCatalog.map(item=>[item.id,item]));
     const names=new Map(facilityCatalog.map(({id,name})=>[id,name]));
     const facilityNames={home:names.get('camp-hq'),supreme:names.get('ark-core'),fort:names.get('turret'),
       market:names.get('trade-post'),outpost_faction:names.get('camp-outpost')};
-    const gateIds=['camp-pass-i','camp-pass-ii','camp-pass-iii','dispute-pass','battle-pass','expedition-pass','forbidden-pass'];
-    const gateStyles=[['#315f55','#77cbb6','I'],['#416050','#96c797','II'],['#6b5934','#e5c36a','III'],
-      ['#6e3a43','#e58a94','분'],['#6c4a3c','#ed9a70','격'],['#36546c','#7fb2d6','원'],['#57416f','#b49add','금']];
-    const gates=Object.fromEntries(gateIds.map((id,index)=>{
-      const [fill,edge,code]=gateStyles[index];
+    const gateStyles={
+      'camp-pass-i':['#315f55','#77cbb6','I'],'camp-pass-ii':['#416050','#96c797','II'],
+      'camp-pass-iii':['#6b5934','#e5c36a','III'],'dispute-pass':['#6e3a43','#e58a94','분'],
+      'battle-pass':['#6c4a3c','#ed9a70','격'],'expedition-pass':['#36546c','#7fb2d6','원'],
+      'forbidden-pass':['#57416f','#b49add','금'],
+    };
+    const gates=Object.fromEntries(gateOrder.map(id=>{
+      const [fill,edge,code]=gateStyles[id];
       return [names.get(id),{fill,edge,code,symbol:''}];
     }));
-    geography={walls,waterwayPaths,palette,allies,cells,worldLabels,facilityNames,gates,crystalName:names.get('crystal-extractor')};
+    const placementTools=[
+      ['outpost_faction','camp-outpost',[]],['outpost',null,[2,3,4,5,6]],
+      ['season7_crystal','crystal-extractor',[1,2,3,4,5,6]],['gate',gateOrder[0],[]],
+      ['home','camp-hq',[]],['market','trade-post',[1,2,3]],['supreme','ark-core',[]],
+      ['fort','turret',[3,4,5]],['pass',null,[]],
+    ].map(([poi,id,levels])=>({poi,levels,
+      name:poi==='gate'?'관문':catalog.get(id)?.name||({outpost:'초소',pass:'샛길'})[poi],
+      description:catalog.get(id)?.description||({outpost:'맵의 일반 초소입니다.',pass:'수로 가운데에 짧은 통행로를 표시합니다.'})[poi],
+    }));
+    geography={walls,waterwayPaths,palette,allies,cells,worldLabels,facilityNames,gates,placementTools,crystalName:names.get('crystal-extractor')};
+    place.gate.replaceChildren(...gateOrder.map(id=>new Option(names.get(id),names.get(id))));
+    place.level.replaceChildren(new Option('시설 기본값',''),...[1,2,3,4,5,6].map(level=>new Option(`Lv.${level}`,String(level))));
+    place.gatelabel.hidden=place.levellabel.hidden=false;
+    renderPlacementChoices();
+    const guide=document.getElementById('season7FactionGuide');
+    guide.replaceChildren(...factionGuide.map(({id,number,direction,animal})=>{
+      const item=document.createElement('li'),swatch=document.createElement('i');
+      swatch.style.backgroundColor=factions[id].fill;swatch.setAttribute('aria-hidden','true');
+      item.append(swatch,document.createTextNode(`${number}번 ${palette.find(item=>item.no===number).name} · ${direction} · ${animal}`));
+      return item;
+    }));
+    document.getElementById('season7FacilityGuide').replaceChildren(...placementTools
+      .filter(({poi})=>poi!=='outpost'&&poi!=='pass').flatMap(({name,description})=>{
+        const label=document.createElement('dt'),role=document.createElement('dd');
+        label.textContent=name;role.textContent=description;
+        return [label,role];
+      }));
     paint.color.replaceChildren(new Option('기존 색상',''),...palette.map(({name,color:swatch})=>new Option(name,swatch)));
     paint.color.options[0].disabled=true;
     paint.swatches.replaceChildren(...palette.map(({name,color:swatch})=>{
@@ -212,6 +245,7 @@
     window.Season7FacilityView.adapt(replace);
     window.Season7Waterways.adapt(replace,seed);
     adaptTerritory(replace);
+    window.Season7OverviewPlacement.adapt(replace,seed.placementTools);
     replace(/const toWorld=\(sx,sy\)=>[^\n]+/,match=>match+`
 function season7FitScale(width,height){
   const size=Math.min(width,height),pad=Math.max(4,Math.min(10,Math.round(size*.012)));
@@ -242,6 +276,7 @@ function setSeason7Mode(overview,returnWorld){
       'HOST_POLICY.configured=true; if(typeof event.data.season7Overview==="boolean")setSeason7Mode(event.data.season7Overview,event.data.returnWorld);');
     const bootstrap=`
       const sendSeason7Draft=value=>parent.postMessage({type:'season7-editor:draft',channel:${JSON.stringify(nonce)},value},${JSON.stringify(origin)});
+      const sendSeason7PlacementStatus=message=>parent.postMessage({type:'season7-editor:placement-status',channel:${JSON.stringify(nonce)},message},${JSON.stringify(origin)});
       addEventListener('message',event=>{
         if(event.source!==parent||event.origin!==${JSON.stringify(origin)}||event.data?.type!=='season7-editor:saved')return;
         const state=document.getElementById('saveState');
@@ -390,6 +425,38 @@ function cellAt(sx,sy){`);
     return !!(sessionCurrent()&&active()&&session.loaded&&!session.loading&&session.inWorld&&!strategyEditing&&(!session.project||canEditProject()));
   }
 
+  function renderPlacementChoices(){
+    place.choices.replaceChildren(...geography.placementTools.map(({poi,name,description})=>{
+      const button=document.createElement('button'),label=document.createElement('span');
+      button.type='button';button.dataset.season7Poi=poi;
+      const selectedGate=poi==='gate'?place.gate.value:'';
+      label.textContent=selectedGate||name;
+      button.title=description;
+      button.append(window.Season7FacilityView.icon(poi,selectedGate),label);
+      return button;
+    }));
+  }
+
+  function renderPlacementControls(){
+    place.controls.hidden=!canMarkTerritory();
+    place.menu.hidden=!!placementKind;
+    place.finish.hidden=!placementKind;
+  }
+
+  function setPlacement(poi){
+    if(!canMarkTerritory())return;
+    const choice=geography.placementTools.find(item=>item.poi===poi);
+    if(poi&&!choice)return;
+    if(paintMode)setPaintMode('');
+    placementKind=poi;
+    place.menu.open=false;
+    send('territory',{action:'placement',poi,sub:place.gate.value,level:place.level.value});
+    const name=poi==='gate'?place.gate.value:choice?.name;
+    place.status.textContent=name?`${name} 선택. ${poi==='pass'||poi==='gate'?'수로':'지도에서 배치할 위치'}를 누르세요.`:'시설 배치를 마쳤습니다.';
+    place.finish.title=name?`${name} 배치 완료`:'배치 완료';
+    renderPlacementControls();
+  }
+
   function renderPaintOptions(allies){
     const list=(Array.isArray(allies)?allies:[]).filter(ally=>ally?.id&&ally?.name);
     const identity=JSON.stringify(list.map(({id,name})=>[id,name]));
@@ -405,6 +472,7 @@ function cellAt(sx,sy){`);
   }
 
   function renderPaintControls(){
+    renderPlacementControls();
     paint.controls.hidden=!canMarkTerritory();
     const current=paintRoster.find(ally=>ally.id===paintAlliance);
     const swatch=color(current?.color)?current.color.toLowerCase():'';
@@ -436,6 +504,7 @@ function cellAt(sx,sy){`);
   function setPaintMode(mode){
     if(!canMarkTerritory())return;
     if(mode==='paint'&&!paintAlliance){paint.menu.open=true;paint.alliance.focus();return;}
+    if(mode){placementKind='';place.menu.open=false;}
     paintMode=mode;
     paint.menu.open=false;
     send('territory',{action:'brush',mode,ally:paintAlliance});
@@ -500,7 +569,7 @@ function cellAt(sx,sy){`);
   }
 
   function configureMode(target,returnWorld=false){
-    paintMode='';paint.menu.open=false;
+    paintMode='';placementKind='';paint.menu.open=place.menu.open=false;
     const canWrite=!target.project||canEditProject(target),editing=strategyEditing&&canWrite;
     const role=canWrite?'edit':'view';
     const id=target.project?target.projectWorkspace:'season7-local';
@@ -712,7 +781,7 @@ function cellAt(sx,sy){`);
       const snapshot=JSON.parse(raw);
       if(!validState(snapshot))throw new Error('Invalid draft');
       session.inWorld=snapshot.mapMode!=='tactical';
-      if(!session.inWorld){paintMode='';paint.menu.open=false;}
+      if(!session.inWorld){paintMode='';placementKind='';paint.menu.open=place.menu.open=false;}
       if(session.project){
         if(!canEditProject())return;
         session.snapshot=snapshot;
@@ -758,6 +827,9 @@ function cellAt(sx,sy){`);
       if(session.loading){session.loading=false;session.loaded=false;updateSharedControls();}
     }
     if(!session.loaded||session.loading)return;
+    if(data?.type==='season7-editor:placement-status'&&data.channel===session.nonce&&placementKind&&typeof data.message==='string'){
+      place.status.textContent=data.message;
+    }
     if(data?.type==='season7-editor:draft'&&data.channel===session.nonce)persist(data.value);
     if(data?.type!=='nxt-tactical-map:state')return;
     if(data.reason===sharedReason&&session.waiter?.id===data.requestId){
@@ -830,7 +902,7 @@ function cellAt(sx,sy){`);
     showSharedProjects({projects:[]});
     sharedMessage(`시즌 7 / 213 ${selectedAlliance} 공유 작업본`);
     renderTerritory(null);
-    paintMode='';paintAlliance='';paint.menu.open=false;
+    paintMode='';paintAlliance='';placementKind='';paint.menu.open=place.menu.open=false;
     renderPaintOptions([]);
     previousPlanButton.hidden=!readPreviousPlan();
   }
@@ -889,10 +961,17 @@ function cellAt(sx,sy){`);
   }
   sharedUI.menu.addEventListener('toggle',()=>{
     if(!sharedUI.menu.open)return;
-    paint.menu.open=false;
+    paint.menu.open=place.menu.open=false;
     if(!session?.workspace||session.createUnknown)void reloadShared();
   });
-  paint.menu.addEventListener('toggle',()=>{if(paint.menu.open)sharedUI.menu.open=false;});
+  paint.menu.addEventListener('toggle',()=>{if(paint.menu.open)sharedUI.menu.open=place.menu.open=false;});
+  place.menu.addEventListener('toggle',()=>{if(place.menu.open)paint.menu.open=sharedUI.menu.open=false;});
+  place.choices.addEventListener('click',event=>{
+    const poi=event.target.closest('[data-season7-poi]')?.dataset.season7Poi;
+    if(poi)setPlacement(poi);
+  });
+  place.gate.addEventListener('change',renderPlacementChoices);
+  place.finish.addEventListener('click',()=>setPlacement(''));
   paint.alliance.addEventListener('change',choosePaintAlliance);
   paint.swatches.addEventListener('click',event=>{
     const value=event.target.closest('[data-season7-color]')?.dataset.season7Color;
