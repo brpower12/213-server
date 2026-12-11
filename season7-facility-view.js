@@ -2,7 +2,11 @@
 (() => {
   'use strict';
 
-  function drawSeason7Symbol(ctx, kind, variant = '', color = '') {
+  const season7GateSpine = [[-4.4,-9.5],[4.4,-9.5],[4.4,9.5],[-4.4,9.5]];
+  const season7GateArmor = [[-13,-1],[-9.5,-4.2],[9.5,-4.2],[13,-1],[11.1,4.4],[-11.1,4.4]];
+  const season7OutpostBounds = [18 / 23, 18.6 / 23];
+
+  function drawSeason7Symbol(ctx, kind, variant = '', color = '', gateColor = '') {
     // Gate armor runs along local X. Only the terrain renderer draws water.
     const rect = (color, x, y, width, height) => {
       ctx.fillStyle = color;
@@ -32,17 +36,18 @@
         return;
       case 'gate': {
         const forbidden = variant === '금지구역 관문';
-        poly('#33372f', [[-4.4,-9.5],[4.4,-9.5],[4.4,9.5],[-4.4,9.5]]);
+        poly('#33372f', season7GateSpine);
         rect('#909088', -3.1, -9, 6.2, 18);
         rect('#b8b6a2', -1, -9, 2, 18);
-        poly('#474e37', [[-13,-1],[-9.5,-4.2],[9.5,-4.2],[13,-1],[11.1,4.4],[-11.1,4.4]]);
+        poly('#474e37', season7GateArmor);
         poly('#848960', [[-11.8,-.8],[-8.9,-3.5],[8.9,-3.5],[11.8,-.8],[10.4,2.8],[-10.4,2.8]]);
         rect('#303429', -3.3, -2.8, 6.6, 6);
         rect('#d3cdab', -8, -3.6, 4.8, 3.5);
         rect('#d3cdab', 3.2, -3.6, 4.8, 3.5);
         rect('#a7a07c', -7.5, -.1, 3.8, 2.2);
         rect('#a7a07c', 3.7, -.1, 3.8, 2.2);
-        rect(forbidden ? '#c083ac' : (color || '#b8ab75'), -3.3, -.8, 6.6, 1.8);
+        rect(gateColor || (forbidden ? '#c083ac' : '#b8ab75'), -3.3, -.8, 6.6, 1.8);
+        if (color) rect(color, -2.1, 2.4, 4.2, 1);
         return;
       }
       case 'home':
@@ -55,16 +60,19 @@
         rect('#36483f', -1.5, 0, 3, 4);
         return;
       case 'outpost_faction':
-      case 'outpost':
+      case 'outpost': {
+        const faction = kind === 'outpost_faction';
         poly('#354536', [[-9,4],[-6,0],[6,0],[9,4],[6,9],[-6,9]]);
-        poly(color || '#72805b', [[-8,4],[-5,1],[5,1],[8,4],[5,8],[-5,8]]);
+        poly(color || (faction ? '#527b77' : '#72805b'), [[-8,4],[-5,1],[5,1],[8,4],[5,8],[-5,8]]);
         poly('#928e7d', [[-5,5],[-4,-5],[4,-5],[5,5],[2.5,7],[-3,7]]);
         poly('#ece4ce', [[-4.9,4],[-3.6,-4],[1.9,-4],[1.9,6],[-3,6]]);
         rect('#575e47', -1.1, 2.6, 2.7, 4);
         poly('#657153', [[-5,-4],[-3.2,-6.2],[3.4,-6.2],[5,-4],[2.6,-2.2],[-3.1,-2.2]]);
-        poly('#d0d3b2', [[-4,-8.6],[5.6,-9.3],[4.2,-6.3],[.8,-5],[-2.8,-6.2]]);
+        poly(faction ? '#91c4b0' : '#d0d3b2', [[-4,-8.6],[5.6,-9.3],[4.2,-6.3],[.8,-5],[-2.8,-6.2]]);
+        if (faction) poly('#d2ecd6', [[-1.6,-8.55],[4.7,-9],[3.5,-7.2],[-1.6,-7.5]]);
         rect('#434b3a', -.8, -6.3, 1.6, 2.3);
         return;
+      }
       case 'market':
         rect('#a2794b', -8, -1, 16, 9);
         rect('#514335', -5, 1, 10, 5);
@@ -143,45 +151,85 @@ facilitySizeButton.onclick=()=>{
   facilitySizeButton.querySelector('small').textContent=season7LargeFacilities?'크게':'기본';
   draw();
 };`);
-    replace(/function drawNode\(c,x,y,w,h=w,rotation=0\)\{[\s\S]*?\n\}(?=\nfunction markerLevelText)/, `${drawSeason7Symbol.toString()}
-function season7FacilitySize(cell,w,h){
+    replace(/function drawNode\(c,x,y,w,h=w,rotation=0\)\{[\s\S]*?\n\}(?=\nfunction markerLevelText)/, `const season7GateSpine=${JSON.stringify(season7GateSpine)};
+const season7GateArmor=${JSON.stringify(season7GateArmor)};
+const season7OutpostBounds=${JSON.stringify(season7OutpostBounds)};
+${drawSeason7Symbol.toString()}
+function season7FacilitySize(cell,w,h,large){
   const base=Math.min(w,h);
-  if(cell.poi==='gate')return Math.max(7,base*(season7LargeFacilities ? .99 : .80));
-  if(cell.poi==='outpost'||cell.poi==='outpost_faction')return Math.max(8,base*(season7LargeFacilities ? .46 : .37));
+  if(cell.poi==='gate')return Math.max(7,base*(large ? .99 : .80));
+  if(cell.poi==='outpost'||cell.poi==='outpost_faction')return Math.max(8,base*(large ? .46 : .37));
   const wide=cell.poi==='home'||cell.poi==='supreme';
-  const ratio=wide?(season7LargeFacilities ? .89 : .69):(season7LargeFacilities ? .99 : .80);
+  const ratio=wide?(large ? .89 : .69):(large ? .99 : .80);
   return Math.min(base,Math.max(8,base*ratio));
 }
 const season7GateAlong=1.18,season7GateAcross=.88;
 function season7MarkerStroke(size){return Math.max(.5,Math.min(3,size*.075));}
+function season7GateBounds(angle){
+  const cosine=Math.cos(angle),sine=Math.sin(angle);
+  let halfWidth=0,halfHeight=0;
+  for(const shape of [season7GateSpine,season7GateArmor]){
+    for(const [x,y] of shape){
+      halfWidth=Math.max(halfWidth,Math.abs(x*cosine-y*sine));
+      halfHeight=Math.max(halfHeight,Math.abs(x*sine+y*cosine));
+    }
+  }
+  return [2*halfWidth/23,2*halfHeight/23];
+}
+function season7MarkerBoundsInAxes(marker,angle){
+  if(marker.cell.poi==='gate')return season7GateBounds(marker.angle-angle);
+  const cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
+  return [marker.widthRatio*cosine+marker.heightRatio*sine,marker.widthRatio*sine+marker.heightRatio*cosine];
+}
+function season7MarkerPairFit(a,b,dx,dy,margin,sizeA=a.size,sizeB=b.size){
+  let fit=Math.max((dx-margin)/(sizeA*a.widthRatio/2+sizeB*b.widthRatio/2),
+    (Math.abs(dy)-margin)/(sizeA*a.heightRatio/2+sizeB*b.heightRatio/2));
+  // Rotated gate axes can separate marks whose horizontal bounds still overlap.
+  for(const angle of [a.angle,b.angle]){
+    if(fit>=1||Math.abs(Math.sin(2*angle))<.001)continue;
+    const cosine=Math.cos(angle),sine=Math.sin(angle);
+    const [aw,ah]=season7MarkerBoundsInAxes(a,angle),[bw,bh]=season7MarkerBoundsInAxes(b,angle);
+    const along=(Math.abs(dx*cosine+dy*sine)-margin)/(sizeA*aw/2+sizeB*bw/2);
+    const across=(Math.abs(dy*cosine-dx*sine)-margin)/(sizeA*ah/2+sizeB*bh/2);
+    fit=Math.max(fit,along,across);
+  }
+  return fit;
+}
 function season7WorldMarkers(transform,cellSize){
   const markers=[];
   for(const [key,cell] of Object.entries(S.cells)){
     if(!cell.poi)continue;
     const [gx,gy]=key.split(',').map(Number),rect=nodeRect(cell,gx,gy,cellSize,transform);
-    const gate=cell.poi==='gate',angle=gate?rect.rotation||0:0;
-    const along=gate?season7GateAlong:1,across=gate?season7GateAcross:1;
-    const cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
-    markers.push({key,cell,rect,cx:rect.x+rect.w/2,cy:rect.y+rect.h/2,size:season7FacilitySize(cell,rect.w,rect.h),angle,along,across,
-      widthRatio:along*cosine+across*sine,heightRatio:along*sine+across*cosine});
+    const gate=cell.poi==='gate',outpost=cell.poi==='outpost'||cell.poi==='outpost_faction';
+    const angle=gate?rect.rotation||0:0;
+    const [widthRatio,heightRatio]=gate?season7GateBounds(angle):outpost?season7OutpostBounds:[1,1];
+    const size=season7FacilitySize(cell,rect.w,rect.h,false);
+    const largeSize=season7LargeFacilities?season7FacilitySize(cell,rect.w,rect.h,true):size;
+    markers.push({key,cell,rect,cx:rect.x+rect.w/2,cy:rect.y+rect.h/2,size,largeSize,crowded:false,angle,
+      along:gate?season7GateAlong:widthRatio,across:gate?season7GateAcross:heightRatio,widthRatio,heightRatio});
   }
   // Reduce visible markers that would intersect while keeping their map anchors fixed.
   const centerOrder=markers.slice().sort((a,b)=>a.cx-b.cx);
-  const widest=Math.max(0,...markers.map(marker=>marker.size*marker.widthRatio/2));
+  const widest=Math.max(0,...markers.map(marker=>marker.largeSize*marker.widthRatio/2));
   const gap=Math.min(2,cellSize*.08);
   for(let i=0;i<centerOrder.length;i++){
     const a=centerOrder[i];
     for(let j=i+1;j<centerOrder.length;j++){
       const b=centerOrder[j],dx=b.cx-a.cx;
-      if(dx>a.size*a.widthRatio/2+widest+gap+3)break;
-      const dy=Math.abs(b.cy-a.cy),margin=gap+(season7MarkerStroke(a.size)+season7MarkerStroke(b.size))/2;
-      const alongX=(dx-margin)/(a.size*a.widthRatio/2+b.size*b.widthRatio/2);
-      const alongY=(dy-margin)/(a.size*a.heightRatio/2+b.size*b.heightRatio/2);
-      const fit=Math.max(alongX,alongY);
+      if(dx>a.largeSize*a.widthRatio/2+widest+gap+3)break;
+      const dy=b.cy-a.cy;
+      if(season7LargeFacilities){
+        const margin=gap+(season7MarkerStroke(a.largeSize)+season7MarkerStroke(b.largeSize))/2;
+        if(season7MarkerPairFit(a,b,dx,dy,margin,a.largeSize,b.largeSize)<1)a.crowded=b.crowded=true;
+      }
+      const margin=gap+(season7MarkerStroke(a.size)+season7MarkerStroke(b.size))/2;
+      const fit=season7MarkerPairFit(a,b,dx,dy,margin);
       if(fit>=1||!Number.isFinite(fit))continue;
       a.size*=Math.max(.04,fit);b.size*=Math.max(.04,fit);
     }
   }
+  // Enlarging isolated marks never makes a crowded neighbor smaller.
+  if(season7LargeFacilities)for(const marker of markers)if(!marker.crowded)marker.size=marker.largeSize;
   return markers;
 }
 function drawSeason7Node(target,cell,cx,cy,size,rotation){
@@ -195,7 +243,8 @@ function drawSeason7Node(target,cell,cx,cy,size,rotation){
   }
   target.rotate(rotation);
   target.scale(size/23,size/23);
-  drawSeason7Symbol(target,cell.poi,cell.sub,owner?.color);
+  const gateColor=cell.poi==='gate'?gateVariant(cell.sub||'').edge:'';
+  drawSeason7Symbol(target,cell.poi,cell.sub,owner?.color,gateColor);
   target.restore();
   if(size>=19&&!natural){
     const label=markerLevelText(cell);
@@ -238,6 +287,20 @@ function drawSeason7SiteLabels(markers,cellSize){
       label(x+width/2,y+15,text,fontBasis);bounds.push({x,y,w:width,h:14});break;
     }
   }
+}
+function season7GateHit(x,y,size,pad){
+  const units=23/size;
+  x*=units;y*=units;
+  for(const shape of [season7GateSpine,season7GateArmor]){
+    let inside=false;
+    for(let i=0,j=shape.length-1;i<shape.length;j=i++){
+      const [ax,ay]=shape[j],[bx,by]=shape[i];
+      if(seg(x,y,ax,ay,bx,by)<=pad*units)return true;
+      if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+    }
+    if(inside)return true;
+  }
+  return false;
 }`);
     replace(/(  \/\/ POIs\n)  for\(const k in S\.cells\)\{[\s\S]*?\n  \}(?=\n  if\(siteDrag)/,
       '$1  const siteMarkers=drawSeason7WorldMarkers(ctx,toScreen,cs);');
@@ -262,6 +325,7 @@ ${original}
     const height=visibleOnly?size*across:gate?Math.max(10,size*across):rect.h;
     const pad=visibleOnly?Math.min(3,Math.max(1,size*.08)):gate?Math.max(1,size*.08):5;
     if(Math.abs(x)>width/2+pad||Math.abs(y)>height/2+pad)continue;
+    if(visibleOnly&&gate&&!season7GateHit(x,y,size,pad))continue;
     const delta=Math.hypot(dx,dy);
     if(delta<distance){best=key;distance=delta;}
   }

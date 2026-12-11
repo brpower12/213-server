@@ -24,6 +24,12 @@
   const sharedUI=Object.fromEntries(['Menu','Status','Projects','Open','Reload','Personal','Save','Name','Create','CreateRow'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Shared'+key)
   ]));
+  const publicOpen=document.getElementById('season7PublicOpen');
+  const publicPublish=document.getElementById('season7PublicPublish');
+  const progressUI=Object.fromEntries(['List','Open','Date','CreateRow','Create','Save'].map(key=>[
+    key.toLowerCase(),document.getElementById('season7Progress'+key)
+  ]));
+  const progress=window.Season7Progress;
   let frame=document.getElementById('season7EditorFrame');
   if(!frame)return;
 
@@ -283,7 +289,7 @@ function setSeason7Mode(overview,returnWorld){
   draw();
 }`);
     replace(/HOST_POLICY\.configured=true;/,
-      'HOST_POLICY.configured=true; if(typeof event.data.season7Overview==="boolean")setSeason7Mode(event.data.season7Overview,event.data.returnWorld);');
+      'HOST_POLICY.configured=true; HOST_POLICY.season7FacilitiesEditable=event.data.season7FacilitiesEditable!==false; if(typeof event.data.season7Overview==="boolean")setSeason7Mode(event.data.season7Overview,event.data.returnWorld);');
     const bootstrap=`
       const sendSeason7Draft=value=>parent.postMessage({type:'season7-editor:draft',channel:${JSON.stringify(nonce)},value},${JSON.stringify(origin)});
       const sendSeason7PlacementStatus=(message,requestId,completed)=>parent.postMessage({type:'season7-editor:placement-status',channel:${JSON.stringify(nonce)},message,requestId,completed},${JSON.stringify(origin)});
@@ -330,6 +336,8 @@ function applySeason7Tile(e){
 }
 function season7TerritoryCommand(data){
   if(!season7CanMark())return;
+  if(HOST_POLICY.season7FacilitiesEditable===false&&
+      (data.action==='placement'||data.action==='facility-lock'||data.mode==='erase-facility'))return;
   const ally=S.allies.find(team=>team.id===data.ally);
   if(data.action==='brush'){
     const mode=data.mode==='erase'||(data.mode==='paint'&&ally)?data.mode:'';
@@ -432,17 +440,22 @@ function cellAt(sx,sy){`);
     return !!(target?.project&&target.workspace?.id===target.projectWorkspace&&target.workspace.canEdit);
   }
 
+  function canEditProgress(target=session){
+    return !!(target?.mapView==='progress'&&target.workspace?.canEdit&&target.base);
+  }
+
   function facilityDeletionLocked(target=session){
     const setting=target?.snapshot?.facilityDeletionLocked;
     return typeof setting==='boolean'?setting:!!target?.project;
   }
 
   function canChangeFacilityLock(target=session){
-    return !!target&&(!target.project||(canEditProject(target)&&target.workspace.role==='manage'));
+    return !!target&&!target.mapView&&(!target.project||(canEditProject(target)&&target.workspace.role==='manage'));
   }
 
   function canMarkTerritory(){
-    return !!(sessionCurrent()&&active()&&session.loaded&&!session.loading&&session.inWorld&&!strategyEditing&&(!session.project||canEditProject()));
+    return !!(sessionCurrent()&&active()&&session.loaded&&!session.loading&&session.inWorld&&!strategyEditing&&
+      (session.mapView?canEditProgress():!session.project||canEditProject()));
   }
 
   function renderPlacementChoices(){
@@ -458,19 +471,20 @@ function cellAt(sx,sy){`);
   }
 
   function renderPlacementControls(){
-    place.controls.hidden=!canMarkTerritory();
+    place.controls.hidden=!canMarkTerritory()||!!session?.mapView;
     place.menu.dataset.armed=String(!!placementKind);
     place.finish.hidden=!placementKind;
     const locked=facilityDeletionLocked();
     facilityLock.setAttribute('aria-pressed',String(locked));
     facilityLock.textContent=locked?'시설 삭제 잠금 해제':'시설 삭제 잠금';
     facilityLock.disabled=!canChangeFacilityLock();
+    facilityErase.hidden=!!session?.mapView;
     facilityErase.disabled=locked;
     facilityErase.textContent=locked?'시설 삭제 잠김':'시설 지우기';
   }
 
   function setPlacement(poi){
-    if(!canMarkTerritory())return;
+    if(!canMarkTerritory()||session.mapView)return;
     const choice=poi==='rotate-gate'?{name:'관문 방향'}:geography.placementTools.find(item=>item.poi===poi);
     if(poi&&!choice)return;
     if(paintMode)setPaintMode('');
@@ -531,7 +545,7 @@ function cellAt(sx,sy){`);
 
   function setPaintMode(mode){
     if(!canMarkTerritory())return;
-    if(mode==='erase-facility'&&facilityDeletionLocked())return;
+    if(mode==='erase-facility'&&(session.mapView||facilityDeletionLocked()))return;
     if(needsPaintAlliance(mode)&&!paintAlliance){paint.menu.open=true;paint.alliance.focus();return;}
     if(mode){placementKind='';place.menu.open=false;}
     paintMode=mode;
@@ -610,13 +624,15 @@ function cellAt(sx,sy){`);
 
   function configureMode(target,returnWorld=false){
     paintMode='';placementKind='';paint.menu.open=place.menu.open=eraseMenu.open=false;
-    const canWrite=!target.project||canEditProject(target),editing=strategyEditing&&canWrite;
+    const canWrite=target.mapView?canEditProgress(target):!target.project||canEditProject(target);
+    const editing=!target.mapView&&strategyEditing&&canWrite;
     const role=canWrite?'edit':'view';
-    const id=target.project?target.projectWorkspace:'season7-local';
-    const viewMode=target.project?(editing?'project-edit':'project'):'personal';
+    const id=target.mapView?target.workspace?.id:target.project?target.projectWorkspace:'season7-local';
+    const viewMode=target.mapView?'shared':target.project?(editing?'project-edit':'project'):'personal';
     send('configure',{
       canEdit:editing,workspaceCanEdit:canWrite,watermarkLevel:2,workspaceId:id,workspaceRole:role,viewMode,
-      season7Overview:!editing,returnWorld,facilityLockByDefault:!!target.project,
+      season7Overview:!editing,returnWorld,facilityLockByDefault:!!(target.project||target.mapView),
+      season7FacilitiesEditable:!target.mapView,
       canChangeFacilityLock:canChangeFacilityLock(target),
     });
     send('workspace-context',{
@@ -631,6 +647,11 @@ function cellAt(sx,sy){`);
   }
 
   function sharedStatus(target=session){
+    if(target?.mapView==='public')return '공용지도 · 보기 전용';
+    if(target?.mapView==='progress'){
+      const label=progress.dateLabel(target.progressDate);
+      return `${label} · ${!canEditProgress(target)?'보기 전용':target.dirty?'저장할 변경사항 있음':target.progressProject?'저장됨':'작성 중'}`;
+    }
     if(!target?.project)return target?.protectDraft?'저장본을 읽지 못했습니다. JSON 백업을 사용하세요.':'이 기기에 저장';
     const label=target.project.title;
     if(!canEditProject(target))return `${label} · 보기 전용`;
@@ -639,23 +660,46 @@ function cellAt(sx,sy){`);
 
   function updateSharedControls(){
     const ready=!!(sessionCurrent()&&session.loaded&&!session.loading),idle=ready&&!session.busy;
-    const canCreate=!!(session?.workspace?.canEdit&&!session.project);
-    sharedUI.projects.disabled=!idle||!session.projects.length;
+    const canCreate=!!(session?.workspace?.canEdit&&!session.project&&!session.mapView);
+    const canCreateProgress=!!(session?.workspace?.canEdit&&session.base);
+    const canPublish=!!(session?.workspace?.role==='manage'&&session.baseChecked&&!session.mapView);
+    sharedUI.projects.disabled=!idle||sharedUI.projects.options.length<2;
     sharedUI.open.disabled=!idle||!session.workspace||!sharedUI.projects.value;
     sharedUI.reload.disabled=!idle;
-    sharedUI.personal.disabled=!idle||!session.project;
+    sharedUI.personal.disabled=!idle||!(session.project||session.mapView);
     sharedUI.save.disabled=!idle||!canEditProject()||!session.dirty;
     sharedUI.createrow.hidden=!canCreate;
     sharedUI.name.disabled=!idle||!canCreate;
     sharedUI.create.disabled=!idle||!canCreate||session.createUnknown||!sharedUI.name.value.trim();
+    publicOpen.disabled=!idle;
+    publicOpen.setAttribute('aria-pressed',String(session?.mapView==='public'));
+    publicPublish.hidden=!canPublish;
+    publicPublish.disabled=!idle||!canPublish;
+    progressUI.list.disabled=!idle||progressUI.list.options.length<2||!session.base;
+    progressUI.open.disabled=!idle||!session.base||!progressUI.list.value;
+    progressUI.createrow.hidden=!canCreateProgress;
+    progressUI.date.disabled=!idle||!canCreateProgress;
+    progressUI.create.disabled=!idle||!canCreateProgress||!progress.projectTitle(progressUI.date.value);
+    progressUI.save.hidden=!canEditProgress();
+    progressUI.save.disabled=!idle||!canEditProgress()||session.progressCreateUnknown||(!session.dirty&&!!session.progressProject);
     renderPaintControls();
   }
 
   function showSharedProjects(target, preferred){
+    const dateOf=project=>progress.dateFromTitle(project.title);
     const keep=String(preferred||sharedUI.projects.value||target.project?.id||'');
-    const options=target.projects.map(({id,title})=>new Option(title,String(id)));
+    const options=target.projects.filter(project=>!dateOf(project)).map(({id,title})=>new Option(title,String(id)));
     sharedUI.projects.replaceChildren(new Option('작업본 선택',''),...options);
     if(options.some(option=>option.value===keep))sharedUI.projects.value=keep;
+    const previous=String(target.progressProject?.id||progressUI.list.value||'');
+    const records=target.projects.filter(dateOf).sort((a,b)=>dateOf(b).localeCompare(dateOf(a))||a.id-b.id);
+    const dateCounts=new Map();
+    for(const row of records){const date=dateOf(row);dateCounts.set(date,(dateCounts.get(date)||0)+1);}
+    progressUI.list.replaceChildren(new Option('진행 날짜 선택',''),...records.map(row=>{
+      const date=dateOf(row),label=progress.dateLabel(date);
+      return new Option(dateCounts.get(date)>1?`${label} #${row.id}`:label,String(row.id));
+    }));
+    if(records.some(row=>String(row.id)===previous))progressUI.list.value=previous;
     updateSharedControls();
   }
 
@@ -680,35 +724,47 @@ function cellAt(sx,sy){`);
     updateSharedControls();
     const stillCurrent=()=>currentOperation(target,operation);
     try{await task(target,stillCurrent);}
-    catch(error){if(stillCurrent())sharedMessage(sharedErrorText(error));}
+    catch(error){
+      if(stillCurrent()){
+        const message=sharedErrorText(error);
+        sharedMessage(message);
+        if(!sharedUI.menu.open)status.textContent=message;
+      }
+    }
     finally{if(stillCurrent()){target.busy=null;updateSharedControls();}}
+  }
+
+  async function loadSharedWorkspace(target,stillCurrent){
+    sharedMessage(`213 ${target.alliance} 작업공간을 확인하는 중입니다.`);
+    target.workspace=null;
+    if(target.project||target.mapView)configureMode(target);
+    const workspace=await sharedApi.discover(target.alliance);
+    if(!stillCurrent())return false;
+    if(!workspace){
+      target.projects=[];target.base=null;target.baseChecked=false;
+      if(target.project||target.mapView)switchDraft(target,null);
+      showSharedProjects(target);
+      sharedMessage(`시즌 7 / 213 ${target.alliance} 작업공간이 비어 있거나 이 계정에 배정되지 않았습니다.`);
+      return false;
+    }
+    const [projects,baseResult]=await Promise.all([
+      sharedApi.list(workspace),sharedApi.readBase(workspace).then(base=>({base}),error=>({error})),
+    ]);
+    if(!stillCurrent())return false;
+    target.workspace=workspace;target.projects=projects;
+    target.base=baseResult.base??null;target.baseChecked=!baseResult.error;
+    target.createUnknown=false;target.progressCreateUnknown=false;
+    if(target.project||target.mapView)configureMode(target);
+    status.textContent=sharedStatus(target);
+    showSharedProjects(target);
+    return true;
   }
 
   async function reloadShared(){
     await withShared(async(target,stillCurrent)=>{
-      sharedMessage(`213 ${target.alliance} 작업공간을 확인하는 중입니다.`);
-      target.workspace=null;
-      if(target.project)configureMode(target);
-      const workspace=await sharedApi.discover(target.alliance);
-      if(!stillCurrent())return;
-      if(!workspace){
-        target.projects=[];
-        showSharedProjects(target);
-        if(target.project)switchDraft(target,null);
-        else status.textContent=sharedStatus(target);
-        sharedMessage(`시즌 7 / 213 ${target.alliance} 작업공간이 비어 있거나 이 계정에 배정되지 않았습니다.`);
-        return;
-      }
-      const projects=await sharedApi.list(workspace);
-      if(!stillCurrent())return;
-      target.workspace=workspace;
-      target.projects=projects;
-      target.createUnknown=false;
-      if(target.project)configureMode(target);
-      status.textContent=sharedStatus(target);
-      showSharedProjects(target);
-      const count=projects.length?`공유 작업본 ${projects.length}개`:'공유 작업본이 없습니다.';
-      sharedMessage(`213 ${target.alliance} · ${count}`);
+      if(!await loadSharedWorkspace(target,stillCurrent))return;
+      sharedMessage(!target.baseChecked?'공용지도를 확인하지 못했습니다. 다시 열어 주세요.':
+        target.base?'공용지도와 진행 기록을 확인했습니다.':'게시된 공용지도가 없습니다.');
     });
   }
 
@@ -719,11 +775,13 @@ function cellAt(sx,sy){`);
     const baseline=project?snapshotContent(snapshot):null;
     target.project=project;
     target.projectWorkspace=project?target.workspace.id:null;
+    target.mapView='';target.progressDate='';target.progressProject=null;
     target.snapshot=snapshot;
     target.baseline=baseline;
     target.dirty=false;
     target.loading=true;
     status.textContent='작업본을 여는 중입니다.';
+    renderMode();
     configureMode(target);
     displaySnapshot(target.snapshot,project?'season7-shared':'season7-local');
     updateSharedControls();
@@ -736,7 +794,130 @@ function cellAt(sx,sy){`);
   }
 
   function allowDraftSwitch(target){
-    return !target.project||!target.dirty||confirm('저장하지 않은 공유 작업본 변경사항이 있습니다. 현재 편집을 닫을까요?');
+    return !target.dirty||!(target.project||target.mapView==='progress')||confirm('저장하지 않은 변경사항이 있습니다. 현재 편집을 닫을까요?');
+  }
+
+  function openMapView(target,mapView,date='',project=null){
+    const base=progress.publicState(target.base.state,geography.allies);
+    const snapshot=project?progress.compose(base,project.state):base;
+    target.project=null;target.projectWorkspace=null;
+    target.mapView=mapView;target.progressDate=date;target.progressProject=project;
+    target.snapshot=snapshot;
+    target.baseline=date?JSON.stringify(progress.overlayState(snapshot,date)):null;
+    target.dirty=false;target.loading=true;
+    strategyEditing=false;renderMode();
+    configureMode(target,true);
+    displaySnapshot(snapshot,mapView==='public'?'season7-public':'season7-progress');
+    updateSharedControls();
+    sharedUI.menu.open=false;
+  }
+
+  async function openPublic(){
+    await withShared(async(target,stillCurrent)=>{
+      const needsWorkspace=!target.workspace;
+      if(needsWorkspace&&!await loadSharedWorkspace(target,stillCurrent)){
+        if(stillCurrent())status.textContent=sharedUI.status.textContent;
+        return;
+      }
+      const base=needsWorkspace&&target.baseChecked?target.base:await sharedApi.readBase(target.workspace);
+      if(!stillCurrent())return;
+      target.baseChecked=true;target.base=base;
+      if(!base){
+        const message='게시된 공용지도가 없습니다.';
+        sharedMessage(message);status.textContent=message;return;
+      }
+      if(!allowDraftSwitch(target))return;
+      openMapView(target,'public');
+    });
+  }
+
+  async function publishPublic(){
+    await withShared(async(target,stillCurrent)=>{
+      if(target.workspace?.role!=='manage'||!target.baseChecked||target.mapView)return;
+      const draft=await requestSnapshot(target);
+      if(!stillCurrent()||!validState(draft))return;
+      if(target.base&&!confirm('현재 시설과 수로 배치로 공용지도를 다시 게시할까요?'))return;
+      sharedMessage('공용지도를 게시하는 중입니다.');
+      const state=progress.publicState(draft,geography.allies);
+      const base=await sharedApi.publishBase(target.workspace,state,target.base);
+      if(!stillCurrent())return;
+      target.base=base;
+      sharedMessage('공용지도를 게시했습니다. 위의 공용지도 버튼으로 열 수 있습니다.');
+    },true);
+  }
+
+  async function openProgress(create){
+    await withShared(async(target,stillCurrent)=>{
+      if(!target.base||!target.workspace||(create&&!target.workspace.canEdit))return;
+      const id=Number(progressUI.list.value);
+      const title=create?progress.projectTitle(progressUI.date.value):target.projects.find(row=>row.id===id)?.title;
+      const date=progress.dateFromTitle(title);
+      if(!date)return;
+      const matches=target.projects.filter(row=>row.title===title);
+      if(create&&matches.length>1){sharedMessage('같은 날짜에 기록이 여러 개 있습니다. 목록에서 열 기록을 선택해 주세요.');return;}
+      const row=create?matches[0]:matches.find(item=>item.id===id);
+      const [base,project]=await Promise.all([
+        sharedApi.readBase(target.workspace),row?sharedApi.open(target.workspace,row.id):null,
+      ]);
+      if(!stillCurrent())return;
+      if(!base){sharedMessage('게시된 공용지도가 없습니다.');return;}
+      if(project&&(project.title!==title||project.state.season7ProgressDate!==date)){
+        sharedMessage('이 진행 기록의 날짜나 지도 데이터를 확인할 수 없습니다.');return;
+      }
+      if(!allowDraftSwitch(target))return;
+      target.base=base;
+      if(row)progressUI.list.value=String(row.id);
+      openMapView(target,'progress',date,project);
+    });
+  }
+
+  async function saveProgress(){
+    await withShared(async(target,stillCurrent)=>{
+      if(!canEditProgress(target)||target.progressCreateUnknown)return;
+      const draft=await requestSnapshot(target);
+      if(!stillCurrent()||!validState(draft))return;
+      const date=target.progressDate,title=progress.projectTitle(date),project=target.progressProject;
+      const overlay=progress.overlayState(draft,date);
+      if(!title||!overlay)return;
+      const baseline=JSON.stringify(overlay);
+      if(project&&baseline===target.baseline){sharedMessage('저장할 변경사항이 없습니다.');return;}
+      sharedMessage('진행 기록을 저장하는 중입니다.');
+      let saved;
+      if(project){
+        try{saved=await sharedApi.saveProject(target.workspace,project,overlay);}
+        catch(error){
+          if(error?.outcomeUnknown&&stillCurrent()){
+            try{
+              const verified=await sharedApi.open(target.workspace,project.id);
+              if(verified.revision>project.revision&&JSON.stringify(progress.overlayState(verified.state,date))===baseline)saved=verified;
+            }catch(_){/* Keep the draft available for another save. */}
+          }
+          if(!saved)throw error;
+        }
+      }else{
+        const latest=await sharedApi.list(target.workspace);
+        if(!stillCurrent())return;
+        if(latest.some(row=>row.title===title)){
+          target.projects=latest;showSharedProjects(target);
+          sharedMessage('같은 날짜의 기록이 먼저 저장되었습니다. 현재 색칠과 경로를 유지했습니다.');return;
+        }
+        try{
+          const created=await sharedApi.createProject(target.workspace,title,overlay);
+          if(!stillCurrent())return;
+          target.projects=[created,...latest];target.progressCreateUnknown=true;
+          saved=await sharedApi.open(target.workspace,created.id);
+        }catch(error){
+          if(stillCurrent()&&error?.outcomeUnknown)target.progressCreateUnknown=true;
+          throw error;
+        }
+      }
+      if(!stillCurrent())return;
+      target.progressProject=saved;target.progressCreateUnknown=false;target.baseline=baseline;
+      target.dirty=JSON.stringify(progress.overlayState(target.snapshot,date))!==baseline;
+      showSharedProjects(target);
+      status.textContent=sharedStatus(target);
+      sharedMessage(`${progress.dateLabel(date)}을 저장했습니다.`);
+    },true);
   }
 
   async function openShared(){
@@ -770,7 +951,8 @@ function cellAt(sx,sy){`);
   async function createShared(){
     await withShared(async(target,stillCurrent)=>{
       const title=sharedUI.name.value.trim();
-      if(!target.workspace?.canEdit||target.project||target.createUnknown||!title)return;
+      if(!target.workspace?.canEdit||target.project||target.mapView||target.createUnknown||!title)return;
+      if(progress.dateFromTitle(title)){sharedMessage('날짜별 진행 기록은 진행 기록 메뉴에서 작성해 주세요.');return;}
       const snapshot=await requestSnapshot(target);
       if(!stillCurrent())return;
       if(!validState(snapshot)){sharedMessage('먼저 편집 화면을 다시 열어 주세요.');return;}
@@ -823,12 +1005,14 @@ function cellAt(sx,sy){`);
       if(!validState(snapshot))throw new Error('Invalid draft');
       session.inWorld=snapshot.mapMode!=='tactical';
       if(!session.inWorld){paintMode='';placementKind='';paint.menu.open=place.menu.open=eraseMenu.open=false;}
-      if(session.project){
-        if(!canEditProject())return;
+      if(session.mapView==='public')return;
+      if(session.project||session.mapView==='progress'){
+        if(session.project?!canEditProject():!canEditProgress())return;
         session.snapshot=snapshot;
         renderTerritory(snapshot);
         renderPaintOptions(snapshot.allies);
-        const dirty=snapshotContent(snapshot)!==session.baseline;
+        const content=session.project?snapshotContent(snapshot):JSON.stringify(progress.overlayState(snapshot,session.progressDate));
+        const dirty=content!==session.baseline;
         if(dirty!==session.dirty){
           session.dirty=dirty;
           status.textContent=sharedStatus();
@@ -868,7 +1052,7 @@ function cellAt(sx,sy){`);
       if(session.loading){session.loading=false;session.loaded=false;updateSharedControls();}
     }
     if(!session.loaded||session.loading)return;
-    if(data?.type==='season7-editor:strategy-request'&&data.channel===session.nonce&&canMarkTerritory()&&
+    if(data?.type==='season7-editor:strategy-request'&&data.channel===session.nonce&&canMarkTerritory()&&!session.mapView&&
         typeof data.key==='string'&&/^\d{1,2},\d{1,2}(,(?:v|p[1-8]))?$/.test(data.key)){
       select(true);
       send('open-selection',{key:data.key});
@@ -896,6 +1080,7 @@ function cellAt(sx,sy){`);
     const request={
       owner:getEditor(),alliance:selectedAlliance,nonce,ready:false,loaded:false,loading:false,inWorld:false,snapshot:null,saved:null,protectDraft:false,
       workspace:null,projects:[],project:null,projectWorkspace:null,baseline:null,dirty:false,
+      base:null,baseChecked:false,mapView:'',progressDate:'',progressProject:null,progressCreateUnknown:false,
       busy:null,waiter:null,createUnknown:false,
     };
     session=request;
@@ -919,6 +1104,7 @@ function cellAt(sx,sy){`);
     }
   }
   function renderMode(focus=false){
+    editorTab.disabled=!!session?.mapView;
     for(const [tab,selected] of [[overviewTab,!strategyEditing],[editorTab,strategyEditing]]){
       tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
       if(selected&&focus)tab.focus();
@@ -928,7 +1114,7 @@ function cellAt(sx,sy){`);
   }
 
   function select(editor,focus=false){
-    if(!authorized()||!active())return;
+    if(!authorized()||!active()||(editor&&session?.mapView))return;
     strategyEditing=editor;
     renderMode(focus);
     if(sessionCurrent()&&session.ready)configureMode(session,!editor);
@@ -948,6 +1134,8 @@ function cellAt(sx,sy){`);
     status.textContent='이 기기에 저장';
     sharedUI.menu.open=false;
     sharedUI.name.value='';
+    progressUI.date.value='';
+    progressUI.list.value='';
     showSharedProjects({projects:[]});
     sharedMessage(`시즌 7 / 213 ${selectedAlliance} 공유 작업본`);
     renderTerritory(null);
@@ -1003,7 +1191,9 @@ function cellAt(sx,sy){`);
     session.busy=null;
     session.workspace=null;
     session.projects=[];
-    if(session.loaded)configureMode(session);
+    session.base=null;session.baseChecked=false;
+    if(session.loaded&&session.mapView)switchDraft(session,null);
+    else if(session.loaded)configureMode(session);
     showSharedProjects(session);
     sharedMessage('작업공간 권한이 변경되었습니다. 새로고침해 주세요.');
     status.textContent=sharedStatus();
@@ -1012,7 +1202,7 @@ function cellAt(sx,sy){`);
   for(const menu of overviewMenus)menu.addEventListener('toggle',()=>{
     if(!menu.open)return;
     for(const other of overviewMenus)if(other!==menu)other.open=false;
-    if(menu===sharedUI.menu&&(!session?.workspace||session.createUnknown))void reloadShared();
+    if(menu===sharedUI.menu&&(!session?.workspace||session.createUnknown||session.progressCreateUnknown))void reloadShared();
   });
   place.choices.addEventListener('click',event=>{
     const poi=event.target.closest('[data-season7-poi]')?.dataset.season7Poi;
@@ -1049,8 +1239,15 @@ function cellAt(sx,sy){`);
   sharedUI.open.addEventListener('click',()=>void openShared());
   sharedUI.create.addEventListener('click',()=>void createShared());
   sharedUI.save.addEventListener('click',()=>void saveShared());
+  publicOpen.addEventListener('click',()=>void openPublic());
+  publicPublish.addEventListener('click',()=>void publishPublic());
+  progressUI.list.addEventListener('change',updateSharedControls);
+  progressUI.date.addEventListener('input',updateSharedControls);
+  progressUI.open.addEventListener('click',()=>void openProgress(false));
+  progressUI.create.addEventListener('click',()=>void openProgress(true));
+  progressUI.save.addEventListener('click',()=>void saveProgress());
   sharedUI.personal.addEventListener('click',()=>{
-    if(!sessionCurrent()||!session.project||session.busy||!allowDraftSwitch(session))return;
+    if(!sessionCurrent()||!(session.project||session.mapView)||session.busy||!allowDraftSwitch(session))return;
     switchDraft(session,null);
     sharedUI.menu.open=false;
   });
@@ -1067,7 +1264,7 @@ function cellAt(sx,sy){`);
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
   window.addEventListener('beforeunload',event=>{
-    if(!sessionCurrent()||!session.project||!session.dirty)return;
+    if(!sessionCurrent()||!(session.project||session.mapView==='progress')||!session.dirty)return;
     event.preventDefault();event.returnValue=true;
   });
   overviewTab.addEventListener('click',()=>select(false));

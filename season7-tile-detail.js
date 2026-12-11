@@ -29,7 +29,7 @@ function updateSeason7LinkedBattle(){
   const button=document.getElementById("btnSeason7LinkedBattle");
   const key=selWorldLabelId?null:season7BattleSource(selKey);
   const linked=season7LinkedMapId(key);
-  const overviewEditor=HOST_POLICY.configured&&HOST_POLICY.workspaceCanEdit&&document.body.classList.contains("season7-overview");
+  const overviewEditor=HOST_POLICY.configured&&HOST_POLICY.workspaceCanEdit&&HOST_POLICY.season7FacilitiesEditable!==false&&document.body.classList.contains("season7-overview");
   button.hidden=S.mapMode!=="world";
   button.disabled=!key||(!linked&&!HOST_POLICY.canEdit&&!overviewEditor);
   button.textContent=!key?"구역 또는 관문 선택":overviewEditor?"이 구역 전략 편집":linked?"전투맵 열기":HOST_POLICY.canEdit?"전투맵 만들기":"연결된 전투맵 없음";

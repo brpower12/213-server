@@ -5,6 +5,7 @@
   const ALLIANCES = new Set(['NXT', 'AST']);
   const SEASON = 'season7';
   const ROLES = ['view', 'edit', 'manage'];
+  const SCOPE_IDS = ['server_id', 'alliance_id'];
   const MAX_STATE_BYTES = 2 * 1024 * 1024;
   const encoder = new TextEncoder();
   const MESSAGES = {
@@ -68,8 +69,8 @@
 
   function rpcError(error) {
     const message = typeof error === 'string' ? error : [error?.code, error?.message, error?.details].join(' ');
-    if (/shared_project_conflict/i.test(message)) return 'conflict';
-    if (/42501|PGRST30[12]|\b40[13]\b|forbidden|unauthorized|permission denied|not[_ -]?(allowed|approved|authorized|staff)|no[_ -]access/i.test(message)) return 'auth';
+    if (/shared_(?:project|default)_conflict/i.test(message)) return 'conflict';
+    if (/42501|PGRST30[12]|\b40[13]\b|forbidden|unauthorized|permission denied|not[_ -]?(allowed|approved|authorized|staff|manageable)|no[_ -]access/i.test(message)) return 'auth';
     if (/timed?\s*out|timeout|AbortError/i.test(message) || error?.name === 'AbortError') return 'timeout';
     return 'unavailable';
   }
@@ -81,6 +82,49 @@
 
   function matchOptional(record, key, match, code = 'malformed') {
     if (record[key] != null && !match(record[key])) throw failure(code);
+  }
+
+  function checkWorkspaceScope(record, scope) {
+    matchOptional(record, 'id', value => positive(value) === scope.id);
+    matchOptional(record, 'workspace_id', value => positive(value) === scope.id);
+    matchOptional(record, 'season_key', value => value === SEASON);
+    matchOptional(record, 'server_name', matchesServer);
+    matchOptional(record, 'alliance_name', value => allianceKey(value) === scope.alliance_name);
+    for (const key of SCOPE_IDS) {
+      matchOptional(record, key, value => positive(value) &&
+        (scope[key] == null || positive(value) === positive(scope[key])));
+    }
+  }
+
+  function bundleRole(bundle, scope) {
+    if (bundle == null) throw failure('auth');
+    if (!plain(bundle) || (bundle.workspace != null && !plain(bundle.workspace))) throw failure('malformed');
+    const details = bundle.workspace || {};
+    for (const record of [bundle, details]) {
+      checkWorkspaceScope(record, scope);
+      matchOptional(record, 'role', value => ROLES.includes(value), 'auth');
+    }
+    for (const key of SCOPE_IDS) {
+      matchOptional(bundle, key, value => details[key] == null || positive(value) === positive(details[key]));
+    }
+    if (bundle.role != null && details.role != null && bundle.role !== details.role) throw failure('malformed');
+    const role = bundle.role ?? details.role ?? scope.role;
+    if (!ROLES.includes(role) || bundle.active === false || bundle.is_active === false ||
+        details.active === false || details.is_active === false) throw failure('auth');
+    return role;
+  }
+
+  function canonical(value) {
+    if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+    if (plain(value)) {
+      return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}';
+    }
+    return JSON.stringify(value);
+  }
+
+  function baseResult(state, updatedAt, updatedBy) {
+    return Object.freeze({state, updatedAt: typeof updatedAt === 'string' && Number.isFinite(Date.parse(updatedAt)) ? updatedAt : null,
+      updatedBy: typeof updatedBy === 'string' && updatedBy.trim() ? updatedBy : null});
   }
 
   function projectFields(data, workspace, options = {}) {
@@ -108,6 +152,7 @@
     const verified = new Map();
     const discoveries = new Map();
     const workspaceScopes = new Map();
+    const basePublishers = new Set();
 
     function credentials() {
       const actor = identity();
@@ -208,8 +253,7 @@
       if (knownAlliance !== undefined && knownAlliance !== alliance) rejectScopeConflict(id);
       workspaceScopes.set(id, alliance);
       if (candidate.is_active === false || candidate.active === false) throw failure('unavailable');
-      const scopeKeys = ['server_id', 'alliance_id'];
-      for (const key of scopeKeys) matchOptional(candidate, key, positive);
+      for (const key of SCOPE_IDS) matchOptional(candidate, key, positive);
       if (candidate.season_key == null) {
         if ((await getWorkspaces('season6')).some(row => positive(row.id) === id)) throw failure('unavailable');
       } else if (candidate.season_key !== SEASON) {
@@ -219,29 +263,71 @@
       const bundle = await request(actor, 'get_tactical_workspace_bundle_v2', {p_workspace_id: id});
       assertDiscovery();
       if (workspaceScopes.get(id) !== alliance) throw failure('malformed');
-      if (bundle == null) throw failure('auth');
-      if (!plain(bundle) || (bundle.workspace != null && !plain(bundle.workspace))) throw failure('malformed');
-      matchOptional(bundle, 'id', value => positive(value) === id);
-      matchOptional(bundle, 'workspace_id', value => positive(value) === id);
-      matchOptional(bundle, 'season_key', value => value === SEASON);
-      const details = bundle.workspace || {};
-      matchOptional(details, 'id', value => positive(value) === id);
-      matchOptional(details, 'season_key', value => value === SEASON);
-      matchOptional(details, 'server_name', matchesServer);
-      matchOptional(details, 'alliance_name', value => allianceKey(value) === alliance);
-      for (const key of scopeKeys) {
-        matchOptional(details, key, value => positive(value) &&
-          (candidate[key] == null || positive(candidate[key]) === positive(value)));
-      }
-      matchOptional(bundle, 'role', value => ROLES.includes(value), 'auth');
-      matchOptional(details, 'role', value => ROLES.includes(value), 'auth');
-      if (bundle.role != null && details.role != null && bundle.role !== details.role) throw failure('malformed');
-      const role = bundle.role ?? details.role ?? candidate.role;
-      if (!ROLES.includes(role) || details.active === false || details.is_active === false) throw failure('auth');
+      const scope = {id, alliance_name: alliance, role: candidate.role,
+        server_id: candidate.server_id, alliance_id: candidate.alliance_id};
+      const role = bundleRole(bundle, scope);
       const workspace = Object.freeze({id, role, canEdit: role !== 'view',
         server_name: SERVER, alliance_name: alliance, season_key: SEASON});
-      verified.set(alliance, {workspace, actor});
+      scope.role = role;
+      for (const key of SCOPE_IDS) scope[key] ??= bundle.workspace?.[key] ?? bundle[key];
+      verified.set(alliance, {workspace, actor, scope});
       return workspace;
+    }
+
+    async function readBase(workspace) {
+      const actor = scopedActor(workspace);
+      const {scope} = verified.get(workspace.alliance_name);
+      const bundle = await request(actor, 'get_tactical_workspace_bundle_v2', {p_workspace_id: workspace.id}, {workspace});
+      if (bundleRole(bundle, scope) !== workspace.role) throw failure('stale');
+      if (!Object.hasOwn(bundle, 'shared_default')) throw failure('malformed');
+      if (bundle.shared_default === null) return null;
+      return baseResult(snapshot(bundle.shared_default, 'malformed'), bundle.shared_updated_at, bundle.shared_updated_by);
+    }
+
+    async function publishBase(workspace, state, expectedBase) {
+      const actor = scopedActor(workspace, true);
+      if (workspace.role !== 'manage') throw failure('auth');
+      if (expectedBase !== null && !plain(expectedBase)) throw failure('invalid');
+      const expected = expectedBase === null ? null : canonical(snapshot(expectedBase.state, 'invalid'));
+      const next = snapshot(state, 'invalid');
+      const nextContent = canonical(next);
+      const {scope} = verified.get(workspace.alliance_name);
+      if (basePublishers.has(workspace.id)) throw failure('conflict');
+      basePublishers.add(workspace.id);
+      try {
+        const current = await readBase(workspace);
+        const currentContent = current === null ? null : canonical(current.state);
+        if (expected !== currentContent || (expectedBase?.updatedAt && current?.updatedAt && expectedBase.updatedAt !== current.updatedAt)) {
+          throw failure('conflict');
+        }
+        if (currentContent === nextContent) return current;
+        try {
+          const data = await request(actor, 'publish_tactical_workspace_default_v2', {
+            p_workspace_id: workspace.id, p_state: next
+          }, {workspace, writing: true});
+          if (!plain(data)) throw failure('malformed', true);
+          try {
+            checkWorkspaceScope(data, scope);
+            if (data.workspace != null) {
+              if (!plain(data.workspace)) throw failure('malformed');
+              checkWorkspaceScope(data.workspace, scope);
+            }
+          }
+          catch (_) { throw failure('malformed', true); }
+          const saved = baseResult(next, data.updated_at, data.updated_by);
+          if (!saved.updatedAt) throw failure('malformed', true);
+          return saved;
+        } catch (error) {
+          if (!error.outcomeUnknown) throw error;
+          try {
+            const confirmed = await readBase(workspace);
+            if (confirmed && canonical(confirmed.state) === nextContent) return confirmed;
+          } catch (_) { /* The write outcome remains unknown. */ }
+          throw error;
+        }
+      } finally {
+        basePublishers.delete(workspace.id);
+      }
     }
 
     async function list(workspace) {
@@ -297,7 +383,7 @@
       return remember(actor, workspace, {...project, ...saved, title: titleFor(data.title ?? title), state: next});
     }
 
-    return Object.freeze({discover, list, open, createProject, saveProject});
+    return Object.freeze({discover, readBase, publishBase, list, open, createProject, saveProject});
   }
 
   window.Season7SharedApi = Object.freeze({create});
