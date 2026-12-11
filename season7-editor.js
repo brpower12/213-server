@@ -8,6 +8,8 @@
   const status=document.getElementById('season7EditorStatus');
   const legend=document.getElementById('season7TerritoryLegend');
   const previousPlanButton=document.getElementById('season7PreviousPlanExport');
+  const arrowDraw=document.getElementById('season7ArrowDraw');
+  const arrowErase=document.getElementById('season7ArrowErase');
   const paint=Object.fromEntries(['Controls','Menu','Toggle','ToggleText','Current','Alliance','Swatches','Color','Name','Rename','Erase','Status'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Paint'+key)
   ]));
@@ -241,11 +243,12 @@
     replace(/dws213(?:s6m|_basemap_v1|slot_|_sections_v1)/g,match=>`${alliance.toLowerCase()}-season7-${match}`);
     replace(/if\(EMBEDDED&&!HOST_CHANGE_SUPPRESS\)window.parent.postMessage\(\{type:"nxt-tactical-map:changed",summary:integrationSummary\(\)\},PARENT_ORIGIN\);/,
       'if(EMBEDDED&&!HOST_CHANGE_SUPPRESS)sendSeason7Draft(serialized);');
-    window.Season7TileDetail.adapt(replace);
+    window.Season7TileDetail.adapt(replace,origin);
     window.Season7FacilityView.adapt(replace);
     window.Season7Waterways.adapt(replace,seed);
     adaptTerritory(replace);
     window.Season7OverviewPlacement.adapt(replace,seed.placementTools);
+    window.Season7OverviewArrows.adapt(replace);
     replace(/const toWorld=\(sx,sy\)=>[^\n]+/,match=>match+`
 function season7FitScale(width,height){
   const size=Math.min(width,height),pad=Math.max(4,Math.min(10,Math.round(size*.012)));
@@ -277,6 +280,7 @@ function setSeason7Mode(overview,returnWorld){
     const bootstrap=`
       const sendSeason7Draft=value=>parent.postMessage({type:'season7-editor:draft',channel:${JSON.stringify(nonce)},value},${JSON.stringify(origin)});
       const sendSeason7PlacementStatus=message=>parent.postMessage({type:'season7-editor:placement-status',channel:${JSON.stringify(nonce)},message},${JSON.stringify(origin)});
+      const sendSeason7StrategyRequest=key=>parent.postMessage({type:'season7-editor:strategy-request',channel:${JSON.stringify(nonce)},key},${JSON.stringify(origin)});
       addEventListener('message',event=>{
         if(event.source!==parent||event.origin!==${JSON.stringify(origin)}||event.data?.type!=='season7-editor:saved')return;
         const state=document.getElementById('saveState');
@@ -486,9 +490,10 @@ function cellAt(sx,sy){`);
     }
     paint.color.value=geography?.palette.some(item=>item.color===swatch)?swatch:'';
     paint.color.disabled=paint.name.disabled=!current;
+    arrowDraw.disabled=!current;
     paint.rename.disabled=!current||!paint.name.value.trim()||paint.name.value.trim()===current.name;
     paint.toggle.setAttribute('aria-pressed',String(!!paintMode));
-    paint.toggletext.textContent=paintMode==='erase'?'지우기 완료':paintMode?'색칠 완료':'영역 색칠';
+    paint.toggletext.textContent=paintMode.includes('arrow')?'화살표 완료':paintMode==='erase'?'지우기 완료':paintMode?'색칠 완료':'영역 색칠';
     paint.toggle.title=name?`${paint.toggletext.textContent} · ${name}`:paint.toggletext.textContent;
     for(const button of paint.swatches.children){
       const fixed=geography.palette.find(item=>item.color===button.dataset.season7Color);
@@ -503,14 +508,20 @@ function cellAt(sx,sy){`);
 
   function setPaintMode(mode){
     if(!canMarkTerritory())return;
-    if(mode==='paint'&&!paintAlliance){paint.menu.open=true;paint.alliance.focus();return;}
+    if(needsPaintAlliance(mode)&&!paintAlliance){paint.menu.open=true;paint.alliance.focus();return;}
     if(mode){placementKind='';place.menu.open=false;}
     paintMode=mode;
     paint.menu.open=false;
     send('territory',{action:'brush',mode,ally:paintAlliance});
     const team=paintRoster.find(ally=>ally.id===paintAlliance);
-    paint.status.textContent=mode==='paint'?`${team?paintTeamName(team):'선택한 연맹'} 색칠 중. 지도에서 칸을 하나씩 누르세요.`:
-      mode==='erase'?'지우는 중. 색을 지울 칸을 하나씩 누르세요.':'영역 편집을 마쳤습니다.';
+    const name=team?paintTeamName(team):'선택한 연맹';
+    const modeHelp={
+      paint:`${name} 색칠 중. 지도에서 칸을 하나씩 누르세요.`,
+      erase:'색을 지울 칸을 하나씩 누르세요.',
+      arrow:`${name} 진출 화살표. 출발점에서 목표 방향으로 끌어 주세요.`,
+      'erase-arrow':'지울 화살표의 선을 누르세요.',
+    };
+    paint.status.textContent=modeHelp[mode]||'전체 맵 편집을 마쳤습니다.';
     renderPaintControls();
   }
 
@@ -519,11 +530,15 @@ function cellAt(sx,sy){`);
     return matches.find(team=>paintTeamName(team)!==fixed.name)||matches[0];
   }
 
+  function needsPaintAlliance(mode){return mode==='paint'||mode==='arrow';}
+
   function selectPaintTeam(id){
     paintAlliance=id;
     paint.alliance.value=id;
-    if(paintMode==='paint')send('territory',{action:'brush',mode:id?'paint':'',ally:id});
-    if(!id&&paintMode==='paint')paintMode='';
+    if(needsPaintAlliance(paintMode)){
+      if(!id)paintMode='';
+      send('territory',{action:'brush',mode:paintMode,ally:id});
+    }
     renderPaintControls();
   }
 
@@ -531,7 +546,7 @@ function cellAt(sx,sy){`);
     if(paintRoster.length>=50)return;
     paintAlliance=`a${crypto.randomUUID()}`;
     send('territory',{action:'add',ally:paintAlliance,name,color:swatch});
-    if(paintMode==='paint')send('territory',{action:'brush',mode:'paint',ally:paintAlliance});
+    if(needsPaintAlliance(paintMode))send('territory',{action:'brush',mode:paintMode,ally:paintAlliance});
   }
 
   function choosePaintColor(value){
@@ -827,6 +842,12 @@ function cellAt(sx,sy){`);
       if(session.loading){session.loading=false;session.loaded=false;updateSharedControls();}
     }
     if(!session.loaded||session.loading)return;
+    if(data?.type==='season7-editor:strategy-request'&&data.channel===session.nonce&&canMarkTerritory()&&
+        typeof data.key==='string'&&/^\d{1,2},\d{1,2}(,v)?$/.test(data.key)){
+      select(true);
+      send('open-selection',{key:data.key});
+      return;
+    }
     if(data?.type==='season7-editor:placement-status'&&data.channel===session.nonce&&placementKind&&typeof data.message==='string'){
       place.status.textContent=data.message;
     }
@@ -985,6 +1006,8 @@ function cellAt(sx,sy){`);
   });
   paint.toggle.addEventListener('click',()=>setPaintMode(paintMode?'':'paint'));
   paint.erase.addEventListener('click',()=>setPaintMode('erase'));
+  arrowDraw.addEventListener('click',()=>setPaintMode('arrow'));
+  arrowErase.addEventListener('click',()=>setPaintMode('erase-arrow'));
   sharedUI.projects.addEventListener('change',updateSharedControls);
   sharedUI.name.addEventListener('input',updateSharedControls);
   sharedUI.reload.addEventListener('click',()=>void reloadShared());

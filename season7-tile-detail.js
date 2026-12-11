@@ -1,7 +1,7 @@
 /* Season 7 links the world selection to the existing detailed battle editor. */
 (()=>{
   'use strict';
-  function adapt(replace){
+  function adapt(replace,origin){
     replace(/<\/head>/,`<style>
       .season7-local #tools #btnSeason7LinkedBattle{display:inline-flex!important;position:sticky;left:0;z-index:2;min-height:44px;white-space:nowrap;background:#202b38}
       .season7-local #tools #btnSeason7LinkedBattle:disabled{cursor:default;color:#a5afbb}
@@ -28,10 +28,15 @@ function updateSeason7LinkedBattle(){
   const button=document.getElementById("btnSeason7LinkedBattle");
   const key=selWorldLabelId?null:season7BattleSource(selKey);
   const linked=season7LinkedMapId(key);
+  const overviewEditor=HOST_POLICY.configured&&HOST_POLICY.workspaceCanEdit&&document.body.classList.contains("season7-overview");
   button.hidden=S.mapMode!=="world";
-  button.disabled=!key||(!linked&&!HOST_POLICY.canEdit);
-  button.textContent=!key?"구역 또는 관문 선택":linked?"전투맵 열기":HOST_POLICY.canEdit?"전투맵 만들기":"연결된 전투맵 없음";
-  button.onclick=()=>{if(!button.disabled)openSiteBattle(key);};
+  button.disabled=!key||(!linked&&!HOST_POLICY.canEdit&&!overviewEditor);
+  button.textContent=!key?"구역 또는 관문 선택":overviewEditor?"이 구역 전략 편집":linked?"전투맵 열기":HOST_POLICY.canEdit?"전투맵 만들기":"연결된 전투맵 없음";
+  button.onclick=()=>{
+    if(button.disabled)return;
+    if(overviewEditor)sendSeason7StrategyRequest(key);
+    else openSiteBattle(key);
+  };
 }
 function createBattleMap(sourceKey=null){
   if(!HOST_POLICY.canEdit||(sourceKey&&!season7BattleSource(sourceKey)))return;
@@ -54,6 +59,13 @@ function createBattleMap(sourceKey=null){
 }`);
     replace(/function deleteBattleMap\(id\)\{/,`function deleteBattleMap(id){
   if(!HOST_POLICY.canEdit)return;`);
+    replace(/if\(event\.data\.type==="nxt-tactical-map:configure"\)\{/,
+      `if(event.data.type==="nxt-tactical-map:open-selection"){
+      if(event.origin===${JSON.stringify(origin)}&&HOST_POLICY.canEdit&&S.mapMode==="world"&&
+          !document.body.classList.contains("season7-overview")&&!selWorldLabelId&&event.data.key===selKey)openSiteBattle(selKey);
+      return;
+    }
+    $&`);
 
     replace(/function enterTactical\(id\)\{\s*if\(!id\|\|!S\.tacticalMaps\[id\]\)return;/,`function enterTactical(id){
   if(!id||!S.tacticalMaps[id])return;
