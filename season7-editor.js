@@ -63,7 +63,7 @@
 
   async function loadGeography(){
     if(geography)return geography;
-    const {extent,provinceBands,outerDivisions,landmarks,factions,facilityCatalog,gateOrder,factionGuide}=await import('./season7-map/geography.js?v=20261214-1');
+    const {extent,provinceBands,outerDivisions,landmarks,factions,facilityCatalog,gateOrder,factionGuide}=await import('./season7-map/geography.js?v=20261214-3');
     if(extent.max!==1599)throw new Error('Season 7 extent changed');
     const walls={};
     const width=extent.max-extent.min+1;
@@ -122,10 +122,12 @@
       ['fort','turret',[3,4,5]],['pass',null,[]],
     ].map(([poi,id,levels])=>({poi,levels,
       name:poi==='gate'?'관문':catalog.get(id)?.name||({outpost:'초소',pass:'샛길'})[poi],
-      description:catalog.get(id)?.description||({outpost:'맵의 일반 초소입니다.',pass:'수로 가운데에 짧은 통행로를 표시합니다.'})[poi],
+      description:catalog.get(id)?.description||({outpost:'초소를 한 곳 점령한 뒤 소속 진영의 영지와 인접한 초소를 공격해 영지를 넓힐 수 있습니다.',pass:'수로 가운데에 짧은 통행로를 표시합니다.'})[poi],
     }));
     geography={walls,waterwayPaths,palette,allies,cells,worldLabels,facilityNames,gates,placementTools,crystalName:names.get('crystal-extractor')};
-    place.gate.replaceChildren(...gateOrder.map(id=>new Option(names.get(id),names.get(id))));
+    const gatePlaceholder=new Option('관문 선택','',true,true);
+    gatePlaceholder.disabled=true;
+    place.gate.replaceChildren(gatePlaceholder,...gateOrder.map(id=>new Option(names.get(id),names.get(id))));
     gateDirection.replaceChildren(...[['auto','수로에 자동 정렬'],['horizontal','가로 ↔'],['vertical','세로 ↕'],['rising','대각선 ↗'],['falling','대각선 ↘']]
       .map(([value,label])=>new Option(label,value)));
     place.level.replaceChildren(new Option('시설 기본값',''),...[1,2,3,4,5,6].map(level=>new Option(`Lv.${level}`,String(level))));
@@ -139,7 +141,7 @@
       return item;
     }));
     document.getElementById('season7FacilityGuide').replaceChildren(...placementTools
-      .filter(({poi})=>poi!=='outpost'&&poi!=='pass').flatMap(({name,description})=>{
+      .filter(({poi})=>poi!=='pass').flatMap(({name,description})=>{
         const label=document.createElement('dt'),role=document.createElement('dd');
         label.textContent=name;role.textContent=description;
         return [label,role];
@@ -319,13 +321,16 @@ function setSeason7Brush(mode,ally){
 function season7CanMark(){
   return HOST_POLICY.workspaceCanEdit&&S.mapMode==='world'&&document.body.classList.contains('season7-overview');
 }
+function season7PlacingOnWater(){
+  return season7Brush.mode==='place'&&['gate','pass'].includes(season7Brush.placement?.poi);
+}
 function applySeason7Tile(e){
   if(season7PaintTap?.pointer!==e.pointerId)return;
   const tap=season7PaintTap;season7PaintTap=null;
   if(!season7CanMark()||e.type!=='pointerup'||panning||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>6)return;
   const bounds=stage.getBoundingClientRect();
   const sx=e.clientX-bounds.left,sy=e.clientY-bounds.top,tile=cellAt(sx,sy);
-  if(tile?.key!==tap.key)return;
+  if(!season7PlacingOnWater()&&tile?.key!==tap.key)return;
   panStart=null;
   if(season7Brush.mode==='erase'){
     if(!Object.hasOwn(S.territory,tap.key))return;
@@ -360,7 +365,7 @@ function cellAt(sx,sy){`);
       'if(ptrs.size===2){season7PaintTap=null;const p=[...ptrs.values()];pinch=');
     replace(/  const worldLabel=worldLabelAtScreen\(sx,sy\);\n  if\(tool===/,`  if(season7CanMark()&&season7Brush.mode&&e.button===0&&ptrs.size===1){
     const tile=cellAt(sx,sy);
-    if(tile)season7PaintTap={pointer:e.pointerId,key:tile.key,x:e.clientX,y:e.clientY};
+    if(tile||season7PlacingOnWater())season7PaintTap={pointer:e.pointerId,key:tile?.key,x:e.clientX,y:e.clientY};
     panStart={sx,sy,ox:S.view.ox,oy:S.view.oy,candidate:true};
     return;
   }
@@ -478,8 +483,12 @@ function cellAt(sx,sy){`);
     place.controls.hidden=!canMarkTerritory()||!!session?.mapView;
     place.menu.dataset.armed=String(!!placementKind);
     place.finish.hidden=!placementKind;
+    if(placementKind!=='gate'&&place.gate.value){
+      place.gate.value='';
+      renderPlacementChoices();
+    }
     const choice=geography?.placementTools.find(item=>item.poi===placementKind);
-    const name=placementKind==='rotate-gate'?'관문 방향':choice?.name;
+    const name=placementKind==='rotate-gate'?'관문 방향':placementKind==='gate'?place.gate.value:choice?.name;
     placementSummary.textContent=placementKind==='season7_crystal'?'크리스털':name||'시설 배치';
     placementSummary.title=name?`${name} 배치 중`:'시설 배치';
     for(const button of place.choices.children)button.setAttribute('aria-pressed',String(button.dataset.season7Poi===placementKind));
@@ -496,8 +505,12 @@ function cellAt(sx,sy){`);
     if(!canMarkTerritory()||session.mapView)return;
     const choice=poi==='rotate-gate'?{name:'관문 방향'}:geography.placementTools.find(item=>item.poi===poi);
     if(poi&&!choice)return;
-    if(paintMode)setPaintMode('');
+    if(poi==='gate'&&!place.gate.value){
+      place.gate.value=Object.keys(geography.gates)[0];
+      renderPlacementChoices();
+    }
     placementKind=poi;
+    if(paintMode)setPaintMode('');
     place.menu.open=eraseMenu.open=false;
     send('territory',{action:'placement',poi,sub:place.gate.value,level:place.level.value,heading:gateDirection.value,requestId:++placementRequest});
     const name=poi==='gate'?place.gate.value:choice?.name;
@@ -1216,7 +1229,17 @@ function cellAt(sx,sy){`);
     const poi=event.target.closest('[data-season7-poi]')?.dataset.season7Poi;
     if(poi)setPlacement(poi);
   });
-  place.gate.addEventListener('change',renderPlacementChoices);
+  place.gate.addEventListener('change',()=>{
+    if(!place.gate.value||!canMarkTerritory()||session.mapView)return;
+    renderPlacementChoices();
+    setPlacement('gate');
+    placementSummary.focus({preventScroll:true});
+  });
+  gateDirection.addEventListener('change',()=>{
+    if(placementKind!=='gate'||!canMarkTerritory()||session.mapView)return;
+    setPlacement('gate');
+    placementSummary.focus({preventScroll:true});
+  });
   place.finish.addEventListener('click',()=>setPlacement(''));
   window.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||event.defaultPrevented||!placementKind||!canMarkTerritory())return;

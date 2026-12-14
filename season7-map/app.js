@@ -1,4 +1,4 @@
-import { center, compoundAreas, extent, facilityCatalog, factions, landmarks, outerDivisions, provinceBands, territoryCount } from './geography.js?v=20261214-1';
+import { center, compoundAreas, extent, facilityCatalog, factions, landmarks, outerDivisions, provinceBands, territoryCount } from './geography.js?v=20261214-3';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('map');

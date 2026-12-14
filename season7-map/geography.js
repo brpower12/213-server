@@ -58,7 +58,7 @@ export const gateOrder = gateCatalog.map(({ id }) => id);
 export const facilityCatalog = [
   { id: 'ark-core', name: '방주 코어', kind: 'core', description: '시즌 후반의 최종 쟁탈 목표입니다.' },
   { id: 'camp-hq', name: '진영 본부', kind: 'facility', description: '진영 쟁탈전의 주요 점령 목표입니다.' },
-  { id: 'camp-outpost', name: '진영 초소', kind: 'facility', description: '영지를 연결하고 확장하는 점령 거점입니다.' },
+  { id: 'camp-outpost', name: '진영 초소', kind: 'facility', description: '아군 진영 주둔지에 있는 Lv.1 초소입니다. 소속 진영의 첫 공격 대상입니다.' },
   ...gateCatalog,
   { id: 'turret', name: '포탑', kind: 'facility', description: '방주 코어 쟁탈전의 방어 시설입니다.' },
   { id: 'trade-post', name: '상회', kind: 'resource', description: '교역과 점령 혜택을 제공하는 시설입니다.' },

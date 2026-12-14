@@ -53,12 +53,31 @@ addEventListener('keydown',event=>{
   event.preventDefault();season7PlacementFeedback('맵 이동으로 전환했습니다.',true);
 });
 function season7WaterAt(sx,sy){
-  const corner=season7WaterwayEdgeAt(sx,sy);
-  if(corner)return corner;
-  const wall=wallAt(sx,sy);
-  if(!wall||!S.walls[wall.key])return null;
-  const [a,b]=wallScreenSegment(wall),limit=Math.max(4,Math.min(14,CELL*S.view.scale*.27));
-  return seg(sx,sy,a[0],a[1],b[0],b[1])<=limit?wall:null;
+  const diagonalGates=new Set(),gates=season7WaterwayGates(S.cells,diagonalGates);
+  const corners=(S.wallStyle||'line')==='line'?season7ActiveWaterwayCorners(S.walls,gates,diagonalGates):[];
+  const diagonalEdges=new Set(corners.flatMap(corner=>corner.edges));
+  const cellPixels=CELL*S.view.scale;
+  let best=null,nearest=Math.min(14,cellPixels*.47,Math.max(6,cellPixels*.32));
+  const edgeFor=key=>{
+    const [o,x,y]=key.split(',');return {key,o,x:Number(x),y:Number(y)};
+  };
+  const consider=(wall,[a,b])=>{
+    const distance=seg(sx,sy,a[0],a[1],b[0],b[1]);
+    if(distance>nearest||(distance===nearest&&best&&!gates.has(wall.key)))return;
+    best=wall;nearest=distance;
+  };
+  for(const {start,end,edges} of corners){
+    const a=toScreen(start[0]*CELL,start[1]*CELL),b=toScreen(end[0]*CELL,end[1]*CELL);
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    const firstHalf=(sx-a[0])*dx+(sy-a[1])*dy<(dx*dx+dy*dy)/2;
+    consider({...edgeFor(edges[firstHalf?0:1]),diagonal:{start:[...start],end:[...end]}},[a,b]);
+  }
+  for(const key of new Set([...Object.keys(S.walls),...gates])){
+    if(diagonalEdges.has(key))continue;
+    const wall=edgeFor(key);
+    consider(wall,wallScreenSegment(wall));
+  }
+  return best;
 }
 function season7GateSlot(wall, reserved){
   const {o,x,y}=wall,dx=o==='h'?1:0,dy=1-dx;
@@ -271,12 +290,11 @@ function applySeason7Tile(e){`);
     replace(/document\.getElementById\("btnJsonImport"\)\.onclick=\(\)=>\{/,'$&'+lockedGuard);
     replace(/const rd=new FileReader\(\);rd\.onload=\(\)=>\{try\{const d=JSON\.parse\(rd\.result\);/,
       'const rd=new FileReader();rd.onload=()=>{'+lockedGuard+'try{const d=JSON.parse(rd.result);');
-    replace(/if\(tool==="place"&&S\.curPoi==="gate"\)\{\n    const wall=gateWallAt\(sx,sy\);/,
+    replace(/if\(tool==="place"&&S\.curPoi==="gate"\)\{[\s\S]*?\n  \}(?=\n  if\(tool==="place"&&S\.curPoi==="altar"\))/,
       `if(tool==="place"&&S.curPoi==="gate"){
-    if(season7WaterwayEdgeAt(sx,sy)?.diagonal){
-      placeSeason7Overview({poi:"gate",sub:S.curSub?.gate||POI_BY.gate.sub[0]},null,sx,sy);return;
-    }
-    const wall=gateWallAt(sx,sy);`);
+    const sub=POI_BY.gate.sub.includes(S.curSub?.gate)?S.curSub.gate:POI_BY.gate.sub[0];
+    placeSeason7Overview({poi:"gate",sub},null,sx,sy);return;
+  }`);
   }
 
   window.Season7OverviewPlacement=Object.freeze({adapt});

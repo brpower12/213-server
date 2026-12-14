@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const season7GateSpine = [[-4.4,-9.5],[4.4,-9.5],[4.4,9.5],[-4.4,9.5]];
+  const season7GateSpine = [[-4.4,-11.3],[4.4,-11.3],[4.4,11.3],[-4.4,11.3]];
   const season7GateArmor = [[-13,-1],[-9.5,-4.2],[9.5,-4.2],[13,-1],[11.1,4.4],[-11.1,4.4]];
   const season7OutpostBounds = [18 / 23, 18.6 / 23];
 
@@ -37,8 +37,8 @@
       case 'gate': {
         const forbidden = variant === '금지구역 관문';
         poly('#33372f', season7GateSpine);
-        rect('#909088', -3.1, -9, 6.2, 18);
-        rect('#b8b6a2', -1, -9, 2, 18);
+        rect('#909088', -3.1, -10.8, 6.2, 21.6);
+        rect('#b8b6a2', -1, -10.8, 2, 21.6);
         poly('#474e37', season7GateArmor);
         poly('#848960', [[-11.8,-.8],[-8.9,-3.5],[8.9,-3.5],[11.8,-.8],[10.4,2.8],[-10.4,2.8]]);
         rect('#303429', -3.3, -2.8, 6.6, 6);
@@ -79,27 +79,27 @@
       case 'outpost_faction':
       case 'outpost': {
         const faction = kind === 'outpost_faction';
-        poly('#354536', [[-9,4],[-6,0],[6,0],[9,4],[6,9],[-6,9]]);
-        poly(color || (faction ? '#527b77' : '#72805b'), [[-8,4],[-5,1],[5,1],[8,4],[5,8],[-5,8]]);
+        poly('#354536', [[-9,7],[-6.7,5.2],[6.7,5.2],[9,7],[6.8,9.3],[-6.8,9.3]]);
+        poly(color || (faction ? '#527b77' : '#72805b'), [[-8.2,7],[-6.1,5.8],[6.1,5.8],[8.2,7],[6.4,8.4],[-6.4,8.4]]);
         if (faction) {
-          poly('#49605a', [[-7.2,-3.4],[7.2,-3.4],[7.2,4.7],[3.6,7],[-4.1,7],[-7.2,4.7]]);
-          poly('#b6c6ae', [[-6.1,-2.2],[2,-2.2],[2,5.6],[-3.8,6.1],[-6.1,4.2]]);
-          poly('#78948a', [[2,-2.2],[6.3,-2.9],[6.3,4.4],[3.6,6],[2,5.6]]);
-          rect('#3e514a', -1.65, 1.3, 3.3, 4.8);
-          poly('#37675f', [[-7.8,-1.4],[-7.8,-7.6],[-5,-7.6],[-5,-5.7],[-1.8,-5.7],
-            [-1.8,-9.3],[1.8,-9.3],[1.8,-5.7],[5,-5.7],[5,-7.6],[7.8,-7.6],[7.8,-1.4],[5.8,.1],[-5.8,.1]]);
-          rect('#8bc9b8', -7.2, -4.8, 14.4, 2.45);
-          rect('#c3deba', -7.2, -7.2, 1.7, 1.15);
-          rect('#c3deba', 5.5, -7.2, 1.7, 1.15);
-          rect('#f0d190', -1.05, -8.8, 2.1, 2.2);
+          poly('#284942', [[-8.45,5.2],[-8.45,-5.1],[-4.6,-5.1],[-4.6,-2.6],[4.6,-2.6],
+            [4.6,-5.1],[8.45,-5.1],[8.45,5.2],[6.25,7],[-6.25,7]]);
+          rect('#7fdbcb', -7.75, -4.4, 2.7, 3.4);
+          rect('#7fdbcb', 5.05, -4.4, 2.7, 3.4);
+          rect('#6bc5b5', -7.75, -.95, 15.5, 3.35);
+          poly('#408c83', [[-7.75,2.4],[7.75,2.4],[7.75,4.9],[5.9,6.4],[-5.9,6.4],[-7.75,4.9]]);
+          rect('#203d37', -2.2, 3.15, 4.4, 3.25);
+          rect('#284942', -.8, -5.8, 1.6, 3.3);
+          rect('#e9ab4d', -2.35, -9.3, 4.7, 3.7);
+          rect('#ffe998', -2.35, -9.3, 4.7, 1.65);
           return;
         }
-        poly('#928e7d', [[-5,5],[-4,-5],[4,-5],[5,5],[2.5,7],[-3,7]]);
-        poly('#ece4ce', [[-4.9,4],[-3.6,-4],[1.9,-4],[1.9,6],[-3,6]]);
-        rect('#575e47', -1.1, 2.6, 2.7, 4);
-        poly('#657153', [[-5,-4],[-3.2,-6.2],[3.4,-6.2],[5,-4],[2.6,-2.2],[-3.1,-2.2]]);
-        poly('#d0d3b2', [[-4,-8.6],[5.6,-9.3],[4.2,-6.3],[.8,-5],[-2.8,-6.2]]);
-        rect('#434b3a', -.8, -6.3, 1.6, 2.3);
+        poly('#524835', [[-3.6,6.6],[-3.15,-4.5],[3.15,-4.5],[3.6,6.6],[1.9,7.7],[-1.9,7.7]]);
+        poly('#f3d7a5', [[-2.85,6.1],[-2.45,-4.6],[.95,-4.6],[.95,7],[-1.75,7]]);
+        poly('#b38c5e', [[.95,-4.6],[2.4,-4.6],[2.9,6.2],[.95,7]]);
+        rect('#574735', -.95, 2.9, 1.9, 3.9);
+        poly('#80603b', [[-5.1,-3.55],[-.8,-9.3],[.8,-9.3],[5.1,-3.55],[2.6,-2.75],[-2.6,-2.75]]);
+        poly('#ffe5b5', [[-4.4,-3.65],[-.8,-9.3],[.3,-9.3],[1.35,-3.65]]);
         return;
       }
       case 'market':
@@ -202,13 +202,13 @@ function season7FacilityScalePercent(cell){
 }
 function season7FacilitySize(cell,w,h,large){
   const base=Math.min(w,h);
-  if(cell.poi==='gate')return Math.max(Math.min(10,base*1.16),base*(large ? .99 : .80));
-  if(cell.poi==='outpost'||cell.poi==='outpost_faction')return Math.max(large?12:10,base*(large ? .62 : .51));
+  if(cell.poi==='gate')return Math.max(Math.min(12,base*1.28),base*(large ? 1.13 : .98));
+  if(cell.poi==='outpost'||cell.poi==='outpost_faction')return Math.max(large?14:12,base*(large ? .72 : .62));
   const wide=cell.poi==='home'||cell.poi==='supreme';
-  const ratio=wide?(large ? .89 : .69):(large ? .99 : .80);
-  return Math.min(base,Math.max(8,base*ratio));
+  const ratio=wide?(large ? .92 : .75):(large ? 1 : .89);
+  return Math.min(base,Math.max(9,base*ratio));
 }
-const season7GateAlong=1.18,season7GateAcross=.88;
+const season7GateAlong=1.18,season7GateAcross=1.02;
 function season7MarkerStroke(size){return Math.max(.5,Math.min(3,size*.075));}
 function season7GateBounds(angle){
   const cosine=Math.cos(angle),sine=Math.sin(angle);
@@ -276,7 +276,7 @@ function season7WorldMarkers(transform,cellSize,textScale=1){
     const nominal=season7FacilitySize(cell,rect.w,rect.h,false);
     const size=nominal*reduction;
     const largeSize=season7LargeFacilities?season7FacilitySize(cell,rect.w,rect.h,true)*reduction:size;
-    const nameplate=gate?{widthRatio:Math.min(1.85,30*textScale/nominal),heightRatio:Math.min(.96,15*textScale/nominal)}:null;
+    const nameplate=gate?{widthRatio:Math.min(1.85,36*textScale/nominal,cellSize*.93/nominal),heightRatio:Math.min(.86,17*textScale/nominal)}:null;
     const [widthRatio,heightRatio]=gate?season7MarkerBoundsInAxes({angle,nameplate},0):outpost?season7OutpostBounds:[1,1];
     markers.push({key,cell,rect,cx:rect.x+rect.w/2,cy:rect.y+rect.h/2,size,defaultSize:size,largeSize,percent,crowded:false,angle,nameplate,
       along:gate?season7GateAlong:widthRatio,across:gate?season7GateAcross:heightRatio,widthRatio,heightRatio});
@@ -342,6 +342,7 @@ function season7BoxesOverlap(a,b,padding){
   return a.x<b.x+b.w+padding&&a.x+a.w>b.x-padding&&a.y<b.y+b.h+padding&&a.y+a.h>b.y-padding;
 }
 const season7GateWords={분:'분쟁',격:'격전',원:'원정',금:'금지'};
+const season7CampGateNumbers={I:1,II:2,III:3};
 function drawSeason7GateNames(target,markers,textScale=1){
   target.save();
   target.textAlign='center';target.textBaseline='middle';
@@ -350,7 +351,9 @@ function drawSeason7GateNames(target,markers,textScale=1){
     const w=size*nameplate.widthRatio,h=size*nameplate.heightRatio;
     if(w<6||h<4.5)continue;
     const variant=gateVariant(cell.sub||'');
-    const text=w>=15*textScale?season7GateWords[variant.code]||variant.code:variant.code;
+    const campNumber=season7CampGateNumbers[variant.code];
+    const text=campNumber?(w>=24*textScale?'진영 '+variant.code:'진'+campNumber):
+      w>=15*textScale?season7GateWords[variant.code]||variant.code:variant.code;
     const x=cx-w/2,y=cy-h/2,rim=Math.min(.7*textScale,h*.12),post=Math.min(1.2*textScale,w*.09);
     target.fillStyle='#293731';
     roundRectPath(target,x,y,w,h,Math.min(1.5*textScale,h*.23));target.fill();
