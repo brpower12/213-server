@@ -1,4 +1,4 @@
-import { center, compoundAreas, extent, facilityCatalog, factions, landmarks, outerDivisions, provinceBands, territoryCount } from './geography.js';
+import { center, compoundAreas, extent, facilityCatalog, factions, landmarks, outerDivisions, provinceBands, territoryCount } from './geography.js?v=20261214-1';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('map');
@@ -34,7 +34,7 @@ const markerTypes = {
 };
 const facilityColors = { core: '#ffda82', gate: '#b9e2e7', facility: '#e0eab6', resource: '#ffb3a2' };
 const facilityFills = { core: '#60482a', gate: '#31585d', facility: '#394c30', resource: '#743d37' };
-const facilityKinds = { core: '코어', gate: '관문', facility: '진영·전투 시설', resource: '자원 시설' };
+const facilityKinds = { core: '코어', gate: '관문', facility: '진영/전투 시설', resource: '자원 시설' };
 const sectorColors = { outer: '#1d372425', middle: '#82914d26', inner: '#a3a36322' };
 const mapSpan = extent.max - extent.min + 1;
 const terrain = createTerrain();
@@ -89,7 +89,7 @@ function formatPoint({ x, y }) {
 
 function facilityName(item, includeLevel = true) {
   const level = includeLevel && item.level ? `Lv.${item.level} ` : '';
-  const location = item.approximate ? ' 부근' : item.location ? ` · ${item.location}` : '';
+  const location = item.approximate ? ' 부근' : item.location ? `, ${item.location}` : '';
   return level + item.name + location;
 }
 
@@ -663,7 +663,7 @@ function resize() {
 function setView(next) {
   view = next;
   for (const [name, button] of Object.entries(viewButtons)) button.setAttribute('aria-pressed', String(name === next));
-  notify(next === 'top' ? '2D 지도' : '게임 시점 · 등각 보기');
+  notify(next === 'top' ? '2D 지도' : '게임 시점 / 등각 보기');
   drawSoon();
 }
 
@@ -705,7 +705,7 @@ function focusLandmark(item) {
   select(item, { focus: true });
   revealOnMobile($('map-frame'));
   renderLandmarkDetail(item);
-  notify(`${facilityName(item)} · ${item.source}`);
+  notify(`${facilityName(item)} / ${item.source}`);
 }
 
 function closeEditor() {
@@ -761,7 +761,7 @@ function renderList() {
     const button = document.createElement('button');
     button.type = 'button';
     const category = item.shape === 'zone' ? factions[item.faction]?.label || '구역' : markerTypes[item.kind].label;
-    button.textContent = `${item.name} · ${category}`;
+    button.textContent = `${item.name} / ${category}`;
     button.addEventListener('click', () => showPlan(item));
     row.append(button);
     return row;
@@ -812,7 +812,7 @@ function renderLandmarks() {
     const caption = document.createElement('small');
     name.textContent = item.name;
     const count = landmarks.filter((pin) => pin.facilityId === item.id && !pin.approximate).length;
-    caption.textContent = item.category || (count ? `${facilityKinds[item.kind]} · 좌표 ${count}곳` : `${facilityKinds[item.kind]} · 좌표 확인 중`);
+    caption.textContent = item.category || (count ? `${facilityKinds[item.kind]} / 좌표 ${count}곳` : `${facilityKinds[item.kind]} / 좌표 확인 중`);
     row.append(name, caption);
     return row;
   }));
@@ -826,7 +826,7 @@ function renderLandmarkDetail(item) {
   const text = document.createElement('p');
   title.textContent = facilityName(item);
   meta.className = 'landmark-detail-meta';
-  meta.textContent = `${formatPoint(item)} · ${item.source}`;
+  meta.textContent = `${formatPoint(item)} / ${item.source}`;
   text.textContent = item.approximate ? '관문 주변을 찍은 화면의 위치입니다.' : item.description;
   detail.replaceChildren(title, meta, text);
   detail.hidden = false;

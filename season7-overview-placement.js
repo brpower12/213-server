@@ -4,6 +4,7 @@
 
   function adapt(replace, tools) {
     const levels=Object.fromEntries(tools.map(({poi,levels})=>[poi,levels]));
+    replace(/<\/head>/,'<style>.season7-local #stage.season7-placing{cursor:crosshair!important}</style></head>');
     replace(/function applySeason7Tile\(e\)\{/,String.raw`const SEASON7_PLACEMENT_LEVELS=${JSON.stringify(levels)};
 const SEASON7_GATE_HEADINGS={horizontal:0,vertical:Math.PI/2,rising:-Math.PI/4,falling:Math.PI/4};
 function season7FacilityDeletionLocked(){
@@ -47,6 +48,10 @@ function season7PlacementFeedback(message,completed=false){
   toast(message);
   sendSeason7PlacementStatus(message,active?.requestId,completed);
 }
+addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.defaultPrevented||season7Brush.mode!=='place'||!season7CanMark())return;
+  event.preventDefault();season7PlacementFeedback('맵 이동으로 전환했습니다.',true);
+});
 function season7WaterAt(sx,sy){
   const corner=season7WaterwayEdgeAt(sx,sy);
   if(corner)return corner;
@@ -163,7 +168,7 @@ function placeSeason7Overview(placement,tile,sx,sy){
     if(poi==='pass'){
       if(S.walls[wall.key]==='pass')return season7PlacementFeedback('이미 샛길이 있는 위치입니다.');
       S.walls[wall.key]='pass';commit();
-      return season7PlacementFeedback('샛길을 표시했습니다.',true);
+      return season7PlacementFeedback('샛길을 표시했습니다.');
     }
     const key=season7GateSlot(wall);
     if(!key)return season7PlacementFeedback('관문 표식을 둘 빈 경계가 없습니다.');
@@ -177,7 +182,7 @@ function placeSeason7Overview(placement,tile,sx,sy){
     if(placement.heading)entry.gateHeading=placement.heading;
     S.cells[key]=entry;
     selWorldLabelId=null;selKey=key;commit();renderInspector();
-    return season7PlacementFeedback(sub+' 배치 완료',true);
+    return season7PlacementFeedback(sub+' 배치 완료');
   }
 
   const definition=POI_BY[poi];
@@ -211,11 +216,11 @@ function placeSeason7Overview(placement,tile,sx,sy){
   normalizeFacilityLevel(entry);
   S.cells[key]=entry;selWorldLabelId=null;selKey=key;
   season7WorldReadout(tile,sx,sy);commit();renderInspector();renderBattleList();
-  season7PlacementFeedback(definition.name+' 배치 완료',true);
+  season7PlacementFeedback(definition.name+' 배치 완료',poi==='supreme');
 }
 function applySeason7Tile(e){`);
     replace(/function setSeason7Brush\(mode,ally\)\{\s*season7Brush=\{mode,ally\}/,
-      'function setSeason7Brush(mode,ally,placement=null){\n  season7Brush={mode,ally,placement}');
+      'function setSeason7Brush(mode,ally,placement=null){\n  stage.classList.toggle("season7-placing",mode==="place");\n  season7Brush={mode,ally,placement}');
     replace(/  panStart=null;\n  if\(season7Brush\.mode==='erase'\)\{/,
       "  panStart=null;\n  if(season7Brush.mode==='place'){placeSeason7Overview(season7Brush.placement,tile,sx,sy);return;}\n  if(season7Brush.mode==='erase-facility'){eraseSeason7Facility(sx,sy);return;}\n  if(season7Brush.mode==='erase'){");
     replace(/  if\(data\.action==='brush'\)\{/,

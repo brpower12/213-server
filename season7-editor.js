@@ -21,6 +21,7 @@
   const place=Object.fromEntries(['Controls','Menu','Choices','GateLabel','Gate','LevelLabel','Level','Finish','Status'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Facility'+key)
   ]));
+  const placementSummary=place.menu.querySelector('summary');
   const sharedUI=Object.fromEntries(['Menu','Status','Projects','Open','Reload','Personal','Save','Name','Create','CreateRow'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Shared'+key)
   ]));
@@ -62,7 +63,7 @@
 
   async function loadGeography(){
     if(geography)return geography;
-    const {extent,provinceBands,outerDivisions,landmarks,factions,facilityCatalog,gateOrder,factionGuide}=await import('./season7-map/geography.js?v=20261211-1');
+    const {extent,provinceBands,outerDivisions,landmarks,factions,facilityCatalog,gateOrder,factionGuide}=await import('./season7-map/geography.js?v=20261214-1');
     if(extent.max!==1599)throw new Error('Season 7 extent changed');
     const walls={};
     const width=extent.max-extent.min+1;
@@ -134,7 +135,7 @@
     guide.replaceChildren(...factionGuide.map(({id,number,direction,animal})=>{
       const item=document.createElement('li'),swatch=document.createElement('i');
       swatch.style.backgroundColor=factions[id].fill;swatch.setAttribute('aria-hidden','true');
-      item.append(swatch,document.createTextNode(`${number}번 ${palette.find(item=>item.no===number).name} · ${direction} · ${animal}`));
+      item.append(swatch,document.createTextNode(`${number}번 ${palette.find(item=>item.no===number).name} / ${direction} / ${animal}`));
       return item;
     }));
     document.getElementById('season7FacilityGuide').replaceChildren(...placementTools
@@ -462,6 +463,7 @@ function cellAt(sx,sy){`);
     place.choices.replaceChildren(...geography.placementTools.map(({poi,name,description})=>{
       const button=document.createElement('button'),label=document.createElement('span');
       button.type='button';button.dataset.season7Poi=poi;
+      button.setAttribute('aria-pressed',String(poi===placementKind));
       const selectedGate=poi==='gate'?place.gate.value:'';
       label.textContent=selectedGate||name;
       button.title=description;
@@ -474,6 +476,11 @@ function cellAt(sx,sy){`);
     place.controls.hidden=!canMarkTerritory()||!!session?.mapView;
     place.menu.dataset.armed=String(!!placementKind);
     place.finish.hidden=!placementKind;
+    const choice=geography?.placementTools.find(item=>item.poi===placementKind);
+    const name=placementKind==='rotate-gate'?'관문 방향':choice?.name;
+    placementSummary.textContent=placementKind==='season7_crystal'?'크리스털':name||'시설 배치';
+    placementSummary.title=name?`${name} 배치 중`:'시설 배치';
+    for(const button of place.choices.children)button.setAttribute('aria-pressed',String(button.dataset.season7Poi===placementKind));
     const locked=facilityDeletionLocked();
     facilityLock.setAttribute('aria-pressed',String(locked));
     facilityLock.textContent=locked?'시설 삭제 잠금 해제':'시설 삭제 잠금';
@@ -493,8 +500,7 @@ function cellAt(sx,sy){`);
     send('territory',{action:'placement',poi,sub:place.gate.value,level:place.level.value,heading:gateDirection.value,requestId:++placementRequest});
     const name=poi==='gate'?place.gate.value:choice?.name;
     place.status.textContent=poi==='rotate-gate'?'방향을 바꿀 관문 표식을 누르세요.':
-      name?`${name} 선택. ${poi==='pass'||poi==='gate'?'수로':'지도에서 배치할 위치'}를 누르세요.`:'시설 편집을 마쳤습니다.';
-    place.finish.title=name?`${name} 배치 취소`:'배치 취소';
+      name?`${name} 선택 / ${poi==='pass'||poi==='gate'?'수로':'지도에서 배치할 위치'}를 누르세요.`:'맵 이동으로 전환했습니다.';
     renderPlacementControls();
   }
 
@@ -531,7 +537,7 @@ function cellAt(sx,sy){`);
     paint.rename.disabled=!current||!paint.name.value.trim()||paint.name.value.trim()===current.name;
     paint.toggle.setAttribute('aria-pressed',String(!!paintMode));
     paint.toggletext.textContent=paintMode.startsWith('erase')?'지우기 완료':paintMode==='arrow'?'화살표 완료':paintMode?'색칠 완료':'영역 색칠';
-    paint.toggle.title=name?`${paint.toggletext.textContent} · ${name}`:paint.toggletext.textContent;
+    paint.toggle.title=name?`${paint.toggletext.textContent} / ${name}`:paint.toggletext.textContent;
     for(const button of paint.swatches.children){
       const fixed=geography.palette.find(item=>item.color===button.dataset.season7Color);
       const team=teamForPaintColor(fixed);
@@ -554,9 +560,9 @@ function cellAt(sx,sy){`);
     const team=paintRoster.find(ally=>ally.id===paintAlliance);
     const name=team?paintTeamName(team):'선택한 연맹';
     const modeHelp={
-      paint:`${name} 색칠 중. 지도에서 칸을 하나씩 누르세요.`,
+      paint:`${name} 색칠 중 / 지도에서 칸을 하나씩 누르세요.`,
       erase:'색을 지울 칸을 하나씩 누르세요.',
-      arrow:`${name} 진출 화살표. 출발점에서 목표 방향으로 끌어 주세요.`,
+      arrow:`${name} 진출 화살표 / 출발점에서 목표 방향으로 끌어 주세요.`,
       'erase-arrow':'지울 화살표의 선을 누르세요.',
       'erase-facility':'지울 시설 표식을 누르세요.',
     };
@@ -647,15 +653,15 @@ function cellAt(sx,sy){`);
   }
 
   function sharedStatus(target=session){
-    if(target?.mapView==='public')return '공용지도 · 보기 전용';
+    if(target?.mapView==='public')return '공용지도 / 보기 전용';
     if(target?.mapView==='progress'){
       const label=progress.dateLabel(target.progressDate);
-      return `${label} · ${!canEditProgress(target)?'보기 전용':target.dirty?'저장할 변경사항 있음':target.progressProject?'저장됨':'작성 중'}`;
+      return `${label} / ${!canEditProgress(target)?'보기 전용':target.dirty?'저장할 변경사항 있음':target.progressProject?'저장됨':'작성 중'}`;
     }
     if(!target?.project)return target?.protectDraft?'저장본을 읽지 못했습니다. JSON 백업을 사용하세요.':'이 기기에 저장';
     const label=target.project.title;
-    if(!canEditProject(target))return `${label} · 보기 전용`;
-    return `${label} · ${target.dirty?'저장할 변경사항 있음':'공유 작업본'}`;
+    if(!canEditProject(target))return `${label} / 보기 전용`;
+    return `${label} / ${target.dirty?'저장할 변경사항 있음':'공유 작업본'}`;
   }
 
   function updateSharedControls(){
@@ -985,7 +991,7 @@ function cellAt(sx,sy){`);
             if(verified.revision>project.revision&&snapshotContent(verified.state)===baseline)saved=verified;
           }catch(_){/* The current draft remains available for export. */}
         }
-        if(!saved){if(stillCurrent())status.textContent=error?.code==='conflict'?'공유 저장 충돌 · 현재 편집본 유지':sharedStatus(target);throw error;}
+        if(!saved){if(stillCurrent())status.textContent=error?.code==='conflict'?'공유 저장 충돌 / 현재 편집본 유지':sharedStatus(target);throw error;}
       }
       if(!stillCurrent())return;
       target.project=saved;
@@ -1210,6 +1216,10 @@ function cellAt(sx,sy){`);
   });
   place.gate.addEventListener('change',renderPlacementChoices);
   place.finish.addEventListener('click',()=>setPlacement(''));
+  window.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||event.defaultPrevented||!placementKind||!canMarkTerritory())return;
+    event.preventDefault();setPlacement('');
+  });
   facilityLock.addEventListener('click',()=>{
     if(!canMarkTerritory()||!canChangeFacilityLock())return;
     const locked=!facilityDeletionLocked();
