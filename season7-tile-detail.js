@@ -7,11 +7,114 @@
       .season7-local #tools #btnSeason7LinkedBattle:disabled{cursor:default;color:#a5afbb}
       .season7-local #tools #btnSeason7LinkedBattle[hidden],
       .season7-local.host-view-only :is(#iEmptyCapture,#btnTactical,#btnBattleNew,.battle-del){display:none!important}
+      .season7-local #season7MarkerScale{position:absolute;top:42px;right:12px;z-index:8;color:#f2eddc;font-size:12px}
+      .season7-local #season7MarkerScale[hidden]{display:none!important}
+      .season7-local #season7MarkerScale :is(summary,button){display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 9px;border:1px solid #536254;border-radius:7px;background:#2b382f;color:inherit;font:inherit;cursor:pointer}
+      .season7-local #season7MarkerScale summary{list-style:none}
+      .season7-local #season7MarkerScale summary::-webkit-details-marker{display:none}
+      .season7-local #season7MarkerScale[open] summary{border-color:#d8bb82}
+      .season7-local .season7-marker-scale-panel{position:absolute;top:calc(100% + 4px);right:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 5ch;align-items:center;gap:6px;padding:7px;width:min(216px,calc(100vw - 26px));border:1px solid #536254;border-radius:8px;background:#222d28}
+      .season7-local #season7MarkerScale:not([open]) .season7-marker-scale-panel{display:none}
+      .season7-local #season7MarkerScaleName{grid-column:1/-1;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+      .season7-local #season7MarkerScaleRange{width:100%;min-width:0;min-height:44px;margin:0;accent-color:#d8bb82}
+      .season7-local #season7MarkerScaleOutput{text-align:right;font-variant-numeric:tabular-nums}
+      .season7-local #season7MarkerScaleReset{grid-column:1/-1}
+      .season7-local #season7MarkerScale :is(summary,input,button):focus-visible{outline:2px solid #d8bb82;outline-offset:2px}
     </style></head>`);
     replace(/(<div class="tools" id="tools">)/,
       '$1\n        <button class="tool-button world-only view-button" id="btnSeason7LinkedBattle" type="button" disabled>구역 또는 관문 선택</button>');
+    replace(/(<div class="coordread" id="coordread">칸 —<\/div>)/,`$1
+        <details id="season7MarkerScale" hidden>
+          <summary>표식 크기</summary>
+          <div class="season7-marker-scale-panel">
+            <label id="season7MarkerScaleName" for="season7MarkerScaleRange"></label>
+            <input id="season7MarkerScaleRange" type="range" min="50" max="150" step="1" value="100" aria-label="표식 크기">
+            <output id="season7MarkerScaleOutput" for="season7MarkerScaleRange">100%</output>
+            <button id="season7MarkerScaleReset" type="button">기본 크기</button>
+          </div>
+        </details>`);
 
     replace(/function createBattleMap\(sourceKey=null\)\{/,`let season7WorldViewport=null,season7ReturningToWorld=0;
+const season7MarkerScaleMenu=document.getElementById("season7MarkerScale");
+const season7MarkerScaleName=document.getElementById("season7MarkerScaleName");
+const season7MarkerScaleRange=document.getElementById("season7MarkerScaleRange");
+const season7MarkerScaleOutput=document.getElementById("season7MarkerScaleOutput");
+let season7MarkerScaleTarget=null;
+function season7EditableMarker(){
+  if(S.mapMode!=="world"||selWorldLabelId||!HOST_POLICY.configured||!HOST_POLICY.workspaceCanEdit||
+      HOST_POLICY.season7FacilitiesEditable===false)return null;
+  const cell=S.cells[selKey];
+  return cell?.poi&&POI_BY[cell.poi]?cell:null;
+}
+function season7ShowMarkerScale(percent){
+  season7MarkerScaleRange.value=String(percent);
+  season7MarkerScaleOutput.value=percent+"%";
+}
+function clearSeason7MarkerScalePreview(){
+  if(!season7FacilityScalePreview)return;
+  season7FacilityScalePreview=null;
+  draw();
+}
+function closeSeason7MarkerScale(){
+  season7MarkerScaleMenu.open=false;
+  clearSeason7MarkerScalePreview();
+}
+function updateSeason7MarkerScale(){
+  const cell=season7EditableMarker(),overview=document.body.classList.contains("season7-overview");
+  if(season7MarkerScaleTarget?.cell!==cell||season7MarkerScaleTarget?.key!==selKey||season7MarkerScaleTarget?.overview!==overview){
+    if(season7MarkerScaleTarget)closeSeason7MarkerScale();
+    season7MarkerScaleTarget=cell?{cell,key:selKey,overview}:null;
+  }
+  season7MarkerScaleMenu.hidden=!cell;
+  if(!cell)return;
+  const name=(cell.poi==="gate"&&cell.sub)||POI_BY[cell.poi].name;
+  if(season7MarkerScaleName.textContent!==name){
+    season7MarkerScaleName.textContent=name;
+    season7MarkerScaleRange.setAttribute("aria-label",name+" 표식 크기");
+  }
+  if(!season7FacilityScalePreview)season7ShowMarkerScale(season7FacilityScalePercent(cell));
+}
+function activeSeason7MarkerScale(){
+  const cell=season7EditableMarker();
+  return season7MarkerScaleMenu.open&&cell&&season7MarkerScaleTarget?.cell===cell&&season7MarkerScaleTarget.key===selKey?cell:null;
+}
+function saveSeason7MarkerScale(percent){
+  const cell=activeSeason7MarkerScale();
+  if(!cell||!Number.isInteger(percent)||percent<50||percent>150)return;
+  const next=percent===100?undefined:percent,hadPreview=!!season7FacilityScalePreview;
+  season7FacilityScalePreview=null;
+  season7ShowMarkerScale(percent);
+  if(cell.markerScale===next){if(hadPreview)draw();return;}
+  if(next===undefined)delete cell.markerScale;
+  else cell.markerScale=next;
+  commit();
+}
+season7MarkerScaleRange.addEventListener("input",()=>{
+  if(!activeSeason7MarkerScale())return;
+  const percent=Number(season7MarkerScaleRange.value);
+  season7FacilityScalePreview={key:selKey,percent};
+  season7MarkerScaleOutput.value=percent+"%";
+  draw();
+});
+season7MarkerScaleRange.addEventListener("change",()=>saveSeason7MarkerScale(Number(season7MarkerScaleRange.value)));
+document.getElementById("season7MarkerScaleReset").addEventListener("click",()=>saveSeason7MarkerScale(100));
+for(const type of ["pointerdown","pointermove","pointerup","pointercancel","dblclick","wheel","keydown"]){
+  season7MarkerScaleMenu.addEventListener(type,event=>event.stopPropagation());
+}
+season7MarkerScaleRange.addEventListener("pointercancel",()=>{
+  clearSeason7MarkerScalePreview();updateSeason7MarkerScale();
+});
+season7MarkerScaleMenu.addEventListener("toggle",()=>{
+  if(!season7MarkerScaleMenu.open){clearSeason7MarkerScalePreview();updateSeason7MarkerScale();}
+});
+document.addEventListener("pointerdown",event=>{
+  if(season7MarkerScaleMenu.open&&!season7MarkerScaleMenu.contains(event.target))closeSeason7MarkerScale();
+},true);
+document.addEventListener("keydown",event=>{
+  if(event.key!=="Escape"||!season7MarkerScaleMenu.open)return;
+  event.preventDefault();event.stopPropagation();
+  closeSeason7MarkerScale();season7MarkerScaleMenu.querySelector("summary").focus();
+},true);
 function season7BattleSource(key){
   if(typeof key!=="string")return null;
   const match=/^(\\d+),(\\d+)(,(?:v|p[1-8]))?$/.exec(key);
@@ -26,6 +129,8 @@ function season7LinkedMapId(key){
   return typeof id==="string"&&Object.prototype.hasOwnProperty.call(S.tacticalMaps,id)?id:null;
 }
 function updateSeason7LinkedBattle(){
+  updateSeason7GateReadout();
+  updateSeason7MarkerScale();
   const button=document.getElementById("btnSeason7LinkedBattle");
   const key=selWorldLabelId?null:season7BattleSource(selKey);
   const linked=season7LinkedMapId(key);
@@ -90,8 +195,10 @@ function createBattleMap(sourceKey=null){
     replace(/document\.getElementById\("zfit"\)\.onclick=e=>\{e\.preventDefault\(\);e\.stopPropagation\(\);fit\(\);\};/,
       'document.getElementById("zfit").onclick=e=>{e.preventDefault();e.stopPropagation();fit(true);};');
     replace(/function loadExternalState\(data,options\)\{/,`function loadExternalState(data,options){
+  closeSeason7MarkerScale();
   season7WorldViewport=null;season7ReturningToWorld=0;`);
     replace(/function resetExternalState\(\)\{/,`function resetExternalState(){
+  closeSeason7MarkerScale();
   season7WorldViewport=null;season7ReturningToWorld=0;`);
 
     replace(/function cellAt\(sx,sy\)\{/,`function season7WorldZoomMinimum(){
@@ -99,10 +206,26 @@ function createBattleMap(sourceKey=null){
   return clamp((Math.min(W,H)-pad*2)/worldW(),.01,.2);
 }
 function season7WorldReadout(cell,sx,sy){
+  const readout=document.getElementById("coordread");
+  if(updateSeason7GateReadout(readout))return;
   const [wx,wy]=toWorld(sx,sy),size=worldW();
   const x=clamp(1+Math.floor(wx/size*COORD_MAX),1,COORD_MAX);
   const y=clamp(COORD_MAX-Math.floor(wy/size*COORD_MAX),1,COORD_MAX);
-  document.getElementById("coordread").textContent=\`구역 \${cell.gx+1}, \${cell.gy+1} / X \${x}, Y \${y}\`;
+  readout.textContent=\`구역 \${cell.gx+1}, \${cell.gy+1} / X \${x}, Y \${y}\`;
+}
+function updateSeason7GateReadout(readout=document.getElementById("coordread")){
+  const selected=S.mapMode==="world"&&!selWorldLabelId?S.cells[selKey]:null;
+  if(selected?.poi==="gate"){
+    const name=selected.sub||POI_BY.gate.name;
+    if(readout.textContent!==name)readout.textContent=name;
+    if(readout.dataset.season7Gate!==name)readout.dataset.season7Gate=name;
+    return true;
+  }
+  if(readout.dataset.season7Gate){
+    if(readout.textContent===readout.dataset.season7Gate)readout.textContent="칸 —";
+    delete readout.dataset.season7Gate;
+  }
+  return false;
 }
 function cellAt(sx,sy){`);
     replace(/  if\(!S\.bigMap\)return;\s*const f=e\.deltaY/,'  const f=e.deltaY');

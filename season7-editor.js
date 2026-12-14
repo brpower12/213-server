@@ -223,6 +223,8 @@
     replace(/진영집/g,'진영 본부');
     replace(/#decba7/g,'#68834f');
     replace(/#cdb58d/g,'#4d6842');
+    replace(/rr\(bx,by,bw,bw,10\*sc\);ctx\.fillStyle=g;ctx\.fill\(\);/,
+      'ctx.beginPath();ctx.rect(bx,by,bw,bw);ctx.fillStyle=g;ctx.fill();');
     replace(/#dce4e8/g,'#bac6a9');
     replace(/"rgba\(78,66,52,\.16\)"/, 'cs>=36?"rgba(203,220,178,.44)":"rgba(35,55,38,.25)"');
     replace(/"#7a6449"/g,'"#43848b"');
