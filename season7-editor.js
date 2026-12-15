@@ -13,15 +13,19 @@
   const eraseMenu=document.getElementById('season7EraseMenu');
   const facilityErase=document.getElementById('season7FacilityErase');
   const facilityLock=document.getElementById('season7FacilityLock');
+  const gatePanel=document.getElementById('season7GatePanel');
+  const gateBack=document.getElementById('season7GateBack');
   const gateDirection=document.getElementById('season7GateDirection');
   const gateRotate=document.getElementById('season7GateRotate');
   const paint=Object.fromEntries(['Controls','Menu','Toggle','ToggleText','Current','Alliance','Swatches','Color','Name','Rename','Erase','Status'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Paint'+key)
   ]));
-  const place=Object.fromEntries(['Controls','Menu','Choices','GateLabel','Gate','LevelLabel','Level','Finish','Status'].map(key=>[
+  const place=Object.fromEntries(['Controls','Menu','Panel','Choices','Gate','LevelLabel','Level','Finish','Status'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Facility'+key)
   ]));
   const placementSummary=place.menu.querySelector('summary');
+  const waterTools=new Map(Array.from(document.querySelectorAll('.season7-water-tools button,.season7-erase-panel [data-season7-poi]'),
+    button=>[button.dataset.season7Poi,button]));
   const sharedUI=Object.fromEntries(['Menu','Status','Projects','Open','Reload','Personal','Save','Name','Create','CreateRow'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Shared'+key)
   ]));
@@ -59,7 +63,7 @@
   const paintTeamName=team=>/^season7-faction-[1-4]$/.test(team.id)?oldColorLabels.get(team.name)||team.name:team.name;
   let session=null, geography=null, snapshotSeq=0, strategyEditing=false;
   let selectedAlliance='NXT', selectionOwner='';
-  let paintMode='',paintAlliance='',paintRoster=[],placementKind='',placementRequest=0;
+  let paintMode='',paintAlliance='',paintRoster=[],placementKind='',placementGate='',placementRequest=0;
   const placementLevels=new Map();
 
   async function loadGeography(){
@@ -118,7 +122,7 @@
     }));
     const placementTools=[
       ['outpost_faction','camp-outpost',[]],['outpost',null,[2,3,4,5,6]],
-      ['season7_crystal','crystal-extractor',[1,2,3,4,5,6]],['gate',gateOrder[0],[]],
+      ['gate',gateOrder[0],[]],['season7_crystal','crystal-extractor',[1,2,3,4,5,6]],
       ['home','camp-hq',[]],['market','trade-post',[1,2,3]],['supreme','ark-core',[]],
       ['fort','turret',[3,4,5]],['pass',null,[]],
     ].map(([poi,id,levels])=>({poi,levels,
@@ -126,13 +130,16 @@
       description:catalog.get(id)?.description||({outpost:'초소를 한 곳 점령한 뒤 소속 진영의 영지와 인접한 초소를 공격해 영지를 넓힐 수 있습니다.',pass:'수로 가운데에 짧은 통행로를 표시합니다.'})[poi],
     }));
     geography={walls,waterwayPaths,palette,allies,cells,worldLabels,facilityNames,gates,placementTools,crystalName:names.get('crystal-extractor')};
-    const gatePlaceholder=new Option('관문 선택','',true,true);
-    gatePlaceholder.disabled=true;
-    place.gate.replaceChildren(gatePlaceholder,...gateOrder.map(id=>new Option(names.get(id),names.get(id))));
+    place.gate.replaceChildren(...Object.entries(gates).map(([name,variant])=>{
+      const button=document.createElement('button');
+      button.type='button';button.textContent=name;button.dataset.season7Gate=name;
+      button.style.setProperty('--gate-accent',variant.edge);
+      return button;
+    }));
     gateDirection.replaceChildren(...[['auto','수로에 자동 정렬'],['horizontal','가로 ↔'],['vertical','세로 ↕'],['rising','대각선 ↗'],['falling','대각선 ↘']]
       .map(([value,label])=>new Option(label,value)));
     renderPlacementLevel();
-    place.gatelabel.hidden=place.levellabel.hidden=false;
+    place.levellabel.hidden=false;
     renderPlacementChoices();
     const guide=document.getElementById('season7FactionGuide');
     guide.replaceChildren(...factionGuide.map(({id,number,direction,animal})=>{
@@ -323,7 +330,7 @@ function season7CanMark(){
   return HOST_POLICY.workspaceCanEdit&&S.mapMode==='world'&&document.body.classList.contains('season7-overview');
 }
 function season7PlacingOnWater(){
-  return season7Brush.mode==='place'&&['gate','pass'].includes(season7Brush.placement?.poi);
+  return season7Brush.mode==='place'&&['gate','pass','water','erase-water','erase-pass'].includes(season7Brush.placement?.poi);
 }
 function applySeason7Tile(e){
   if(season7PaintTap?.pointer!==e.pointerId)return;
@@ -472,12 +479,28 @@ function cellAt(sx,sy){`);
       const button=document.createElement('button'),label=document.createElement('span');
       button.type='button';button.dataset.season7Poi=poi;
       button.setAttribute('aria-pressed',String(poi===placementKind));
-      const selectedGate=poi==='gate'?place.gate.value:'';
-      label.textContent=selectedGate||name;
-      button.title=description;
-      button.append(window.Season7FacilityView.icon(poi,selectedGate),label);
+      label.textContent=name;
+      button.title=poi==='gate'?'관문 종류와 방향 선택':description;
+      if(poi==='gate')button.setAttribute('aria-controls',gatePanel.id);
+      button.append(window.Season7FacilityView.icon(poi),label);
       return button;
     }));
+  }
+
+  function showGateChoices(open,returnFocus=false){
+    const trigger=place.choices.querySelector('[data-season7-poi="gate"]');
+    trigger?.setAttribute('aria-expanded',String(open));
+    place.panel.hidden=open;
+    gatePanel.hidden=!open;
+    if(open){
+      gatePanel.scrollTop=0;
+      const selected=place.gate.querySelector('[aria-pressed="true"]')||place.gate.firstElementChild;
+      selected?.focus({preventScroll:true});
+      selected?.scrollIntoView({block:'nearest'});
+    }else if(returnFocus){
+      trigger?.focus({preventScroll:true});
+      trigger?.scrollIntoView({block:'nearest'});
+    }
   }
 
   function renderPlacementLevel(){
@@ -508,16 +531,19 @@ function cellAt(sx,sy){`);
     renderPlacementLevel();
     place.menu.dataset.armed=String(!!placementKind);
     place.finish.hidden=!placementKind;
-    if(placementKind!=='gate'&&place.gate.value){
-      place.gate.value='';
-      renderPlacementChoices();
-    }
+    if(placementKind!=='gate')placementGate='';
     const choice=geography?.placementTools.find(item=>item.poi===placementKind);
-    const name=placementKind==='rotate-gate'?'관문 방향':placementKind==='gate'?place.gate.value:choice?.name;
+    const water=waterTools.get(placementKind);
+    const name=placementKind==='rotate-gate'?'관문 방향':placementGate||water?.textContent||choice?.name;
     const level=choice?.levels.length?` Lv.${place.level.value}`:'';
     placementSummary.textContent=(placementKind==='season7_crystal'?'크리스털':name||'시설 배치')+level;
-    placementSummary.title=name?`${name}${level} 배치 중`:'시설 배치';
+    placementSummary.title=water?.title||(name?`${name}${level} 배치 중`:'시설 배치');
     for(const button of place.choices.children)button.setAttribute('aria-pressed',String(button.dataset.season7Poi===placementKind));
+    for(const button of place.gate.children)button.setAttribute('aria-pressed',String(button.dataset.season7Gate===placementGate));
+    for(const [poi,button] of waterTools){
+      button.hidden=!!session?.mapView;
+      button.setAttribute('aria-pressed',String(poi===placementKind));
+    }
     const locked=facilityDeletionLocked();
     facilityLock.setAttribute('aria-pressed',String(locked));
     facilityLock.textContent=locked?'시설 삭제 잠금 해제':'시설 삭제 잠금';
@@ -527,21 +553,24 @@ function cellAt(sx,sy){`);
     facilityErase.textContent=locked?'시설 삭제 잠김':'시설 지우기';
   }
 
-  function setPlacement(poi){
+  function sendPlacement(){
+    send('territory',{action:'placement',poi:placementKind,sub:placementGate,level:place.level.value,heading:gateDirection.value,requestId:++placementRequest});
+  }
+
+  function setPlacement(poi,gate=''){
     if(!canMarkTerritory()||session.mapView)return;
     const choice=poi==='rotate-gate'?{name:'관문 방향'}:geography.placementTools.find(item=>item.poi===poi);
-    if(poi&&!choice)return;
-    if(poi==='gate'&&!place.gate.value){
-      place.gate.value=Object.keys(geography.gates)[0];
-      renderPlacementChoices();
-    }
+    const water=waterTools.get(poi);
+    if(poi&&!choice&&!water)return;
+    if(poi==='gate'&&!Object.hasOwn(geography.gates,gate))return;
     placementKind=poi;
+    placementGate=gate;
     renderPlacementLevel();
     if(paintMode)setPaintMode('');
     place.menu.open=eraseMenu.open=false;
-    send('territory',{action:'placement',poi,sub:place.gate.value,level:place.level.value,heading:gateDirection.value,requestId:++placementRequest});
-    const name=poi==='gate'?place.gate.value:choice?.levels?.length?`${choice.name} Lv.${place.level.value}`:choice?.name;
-    place.status.textContent=poi==='rotate-gate'?'방향을 바꿀 관문 표식을 누르세요.':
+    sendPlacement();
+    const name=poi==='gate'?placementGate:choice?.levels?.length?`${choice.name} Lv.${place.level.value}`:choice?.name;
+    place.status.textContent=water?water.title:poi==='rotate-gate'?'방향을 바꿀 관문 표식을 누르세요.':
       name?`${name} 선택 / ${poi==='pass'||poi==='gate'?'수로':'지도에서 배치할 위치'}를 누르세요.`:'맵 이동으로 전환했습니다.';
     renderPlacementControls();
   }
@@ -1247,16 +1276,21 @@ function cellAt(sx,sy){`);
     status.textContent=sharedStatus();
   }
   const overviewMenus=[sharedUI.menu,paint.menu,place.menu,eraseMenu];
+  placementSummary.addEventListener('click',()=>{
+    if(!place.menu.open)showGateChoices(false);
+  });
   for(const menu of overviewMenus)menu.addEventListener('toggle',()=>{
     if(!menu.open)return;
     for(const other of overviewMenus)if(other!==menu)other.open=false;
-    if(menu===place.menu)place.menu.querySelector('.season7-facility-panel').scrollTop=0;
+    if(menu===place.menu)place.panel.scrollTop=0;
     if(menu===sharedUI.menu&&(!session?.workspace||session.createUnknown||session.progressCreateUnknown))void reloadShared();
   });
   place.choices.addEventListener('click',event=>{
     const poi=event.target.closest('[data-season7-poi]')?.dataset.season7Poi;
-    if(poi)setPlacement(poi);
+    if(poi==='gate')showGateChoices(true);
+    else if(poi)setPlacement(poi);
   });
+  for(const [poi,button] of waterTools)button.addEventListener('click',()=>setPlacement(poi));
   place.level.addEventListener('change',()=>{
     if(!placementKind||!canMarkTerritory()||session.mapView)return;
     const choice=geography.placementTools.find(item=>item.poi===placementKind);
@@ -1266,20 +1300,23 @@ function cellAt(sx,sy){`);
     setPlacement(placementKind);
     placementSummary.focus({preventScroll:true});
   });
-  place.gate.addEventListener('change',()=>{
-    if(!place.gate.value||!canMarkTerritory()||session.mapView)return;
-    renderPlacementChoices();
-    setPlacement('gate');
+  gateBack.addEventListener('click',()=>showGateChoices(false,true));
+  place.gate.addEventListener('click',event=>{
+    const gate=event.target.closest('[data-season7-gate]')?.dataset.season7Gate;
+    if(!gate)return;
+    setPlacement('gate',gate);
     placementSummary.focus({preventScroll:true});
   });
   gateDirection.addEventListener('change',()=>{
-    if(placementKind!=='gate'||!canMarkTerritory()||session.mapView)return;
-    setPlacement('gate');
-    placementSummary.focus({preventScroll:true});
+    if(['gate','rotate-gate'].includes(placementKind)&&canMarkTerritory()&&!session.mapView)sendPlacement();
   });
   place.finish.addEventListener('click',()=>setPlacement(''));
   window.addEventListener('keydown',event=>{
-    if(event.key!=='Escape'||event.defaultPrevented||!placementKind||!canMarkTerritory())return;
+    if(event.key!=='Escape'||event.defaultPrevented||!canMarkTerritory())return;
+    if(place.menu.open&&!gatePanel.hidden){
+      event.preventDefault();showGateChoices(false,true);return;
+    }
+    if(!placementKind)return;
     event.preventDefault();setPlacement('');
   });
   facilityLock.addEventListener('click',()=>{

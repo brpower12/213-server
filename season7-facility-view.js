@@ -2,8 +2,8 @@
 (() => {
   'use strict';
 
-  const season7GateSpine = [[-4.4,-11.3],[4.4,-11.3],[4.4,11.3],[-4.4,11.3]];
-  const season7GateArmor = [[-13,-1],[-9.5,-4.2],[9.5,-4.2],[13,-1],[11.1,4.4],[-11.1,4.4]];
+  const season7GateSpine = [[-4.5,-10],[4.5,-10],[4.5,10],[-4.5,10]];
+  const season7GateArmor = [[-13.5,-3],[-9,-7.5],[9,-7.5],[13.5,-3],[13.5,4],[9,6],[-9,6],[-13.5,4]];
   const season7OutpostBounds = [18 / 23, 18.6 / 23];
 
   function drawSeason7Symbol(ctx, kind, variant = '', color = '', gateColor = '') {
@@ -35,22 +35,39 @@
         rect('#d9cca1', -1.1, -7.5, 2.2, 15);
         return;
       case 'gate': {
-        const forbidden = variant === '금지구역 관문';
-        poly('#33372f', season7GateSpine);
-        rect('#909088', -3.1, -10.8, 6.2, 21.6);
-        rect('#b8b6a2', -1, -10.8, 2, 21.6);
-        poly('#474e37', season7GateArmor);
-        poly('#848960', [[-11.8,-.8],[-8.9,-3.5],[8.9,-3.5],[11.8,-.8],[10.4,2.8],[-10.4,2.8]]);
-        rect('#303429', -3.3, -2.8, 6.6, 6);
-        rect('#d3cdab', -8, -3.6, 4.8, 3.5);
-        rect('#d3cdab', 3.2, -3.6, 4.8, 3.5);
-        rect('#a7a07c', -7.5, -.1, 3.8, 2.2);
-        rect('#a7a07c', 3.7, -.1, 3.8, 2.2);
-        const signal = gateColor || (forbidden ? '#c083ac' : '#b8ab75');
-        rect(signal, -3.3, -.8, 6.6, 1.8);
-        rect(signal, -10.7, .3, 2, 1.9);
-        rect(signal, 8.7, .3, 2, 1.9);
-        if (color) rect(color, -2.1, 2.4, 4.2, 1);
+        const signal = gateColor || (variant === '금지구역 관문' ? '#c083ac' : '#b8ab75');
+        // A short road through a recessed doorway, flanked by two stone watchtowers.
+        poly('#27332e', season7GateSpine);
+        rect('#afa999', -3.6, -10, 7.2, 20);
+        rect('#746e61', -2.7, -10, 5.4, 20);
+        rect('#464942', -2.6, -9.5, 5.2, 2.4);
+        rect('#938775', -2.6, 7, 5.2, 2.3);
+        poly('#202f29', season7GateArmor);
+        for (const side of [-1, 1]) {
+          const x = side * 7.1;
+          rect('#646b52', side * 11 - 2, -2.8, 4, 6.1);
+          rect('#adb590', side * 11 - 2, -2.8, 4, 2.4);
+          rect('#40483a', side * 11.7 - .8, .6, 1.6, 2.3);
+          rect('#525446', x - 3.4, -5, 6.8, 10.5);
+          rect('#a69a78', x - 2.6, -4, 5.2, 8.1);
+          rect('#dccba1', x - 2.6, -4, 2.5, 7.5);
+          poly('#f7ddaf', [[x-3.1,-5.6],[x-2,-6.8],[x+2,-6.8],[x+3.1,-5.6],[x+3.1,-2.5],[x-3.1,-2.5]]);
+          rect('#fff0c9', x - 2.2, -6.5, 4.4, 1.5);
+          rect('#8d805f', x - 2.6, -2.5, 5.2, .9);
+          rect('#554b39', x - .55, -.9, 1.1, 2.2);
+          rect(signal, x - 3, 2, 6, 1.7);
+        }
+        rect('#141e1c', -3.9, -4.9, 7.8, 9);
+        for(const x of [-3.45,.2]){
+          rect('#42473f', x, -3.6, 3.25, 6.5);
+          rect('#2b302b', x+.4, -3.1, 2.5, 5.6);
+        }
+        poly('#bca878',[[-3.4,-3.7],[-1.2,-3.7],[-3.4,-1.5]]);
+        poly('#bca878',[[3.4,-3.7],[1.2,-3.7],[3.4,-1.5]]);
+        rect('#73664d', -4.2, -6.5, 8.4, 2.5);
+        rect(color || signal, -4.2, -6.5, 8.4, 1.6);
+        rect('#c7af81', -3.8, 3.7, 7.6, 1.1);
+        rect('#494e44', -3.6, 5, 7.2, 1.2);
         return;
       }
       case 'home': {
@@ -79,27 +96,36 @@
       case 'outpost_faction':
       case 'outpost': {
         const faction = kind === 'outpost_faction';
-        poly('#354536', [[-9,7],[-6.7,5.2],[6.7,5.2],[9,7],[6.8,9.3],[-6.8,9.3]]);
-        poly(color || (faction ? '#527b77' : '#72805b'), [[-8.2,7],[-6.1,5.8],[6.1,5.8],[8.2,7],[6.4,8.4],[-6.4,8.4]]);
-        if (faction) {
-          poly('#284942', [[-8.45,5.2],[-8.45,-5.1],[-4.6,-5.1],[-4.6,-2.6],[4.6,-2.6],
-            [4.6,-5.1],[8.45,-5.1],[8.45,5.2],[6.25,7],[-6.25,7]]);
-          rect('#7fdbcb', -7.75, -4.4, 2.7, 3.4);
-          rect('#7fdbcb', 5.05, -4.4, 2.7, 3.4);
-          rect('#6bc5b5', -7.75, -.95, 15.5, 3.35);
-          poly('#408c83', [[-7.75,2.4],[7.75,2.4],[7.75,4.9],[5.9,6.4],[-5.9,6.4],[-7.75,4.9]]);
-          rect('#203d37', -2.2, 3.15, 4.4, 3.25);
-          rect('#284942', -.8, -5.8, 1.6, 3.3);
-          rect('#e9ab4d', -2.35, -9.3, 4.7, 3.7);
-          rect('#ffe998', -2.35, -9.3, 4.7, 1.65);
-          return;
+        const roof=color || (faction?'#4a978c':'#a7b1b4');
+        const face=faction?'#7fc2b3':'#e7e9e3',light=faction?'#b2ecda':'#fffef3';
+        const shade=faction?'#386661':'#737e82';
+        // Offset stone buttresses keep the entrance legible at overview scale.
+        poly('#24332ed9',[[-9,5],[-5,1],[6,1],[9,5],[8,7],[1,9.3],[-7,7.5]]);
+        poly(shade,[[-8.5,4],[-4,1],[5,1],[8.5,4],[8.5,6],[0,8.5],[-8.5,6]]);
+        poly('#323d3b',[[-7.3,4.6],[-5.3,-5.5],[4,-6.7],[7.5,-4.2],[8,5.6],[0,8.2]]);
+        poly(face,[[-6.7,4.5],[-5,-4.8],[1,-2.8],[1,7.2]]);
+        poly(shade,[[1,-2.8],[6.45,-4.7],[7.4,5.1],[1,7.3]]);
+        poly(roof,[[-6.8,-5.5],[-.1,-8.5],[7,-5.4],[1,-1.6]]);
+        poly(light,[[-6.8,-5.5],[1,-2.8],[1,-1.2],[-6.8,-4]]);
+        poly(face,[[1,-2.8],[7,-5.4],[7,-4],[1,-1.2]]);
+        poly('#424f50',[[-4,-5.4],[-.1,-7.1],[4.3,-5.25],[.7,-3.75]]);
+        for(const side of [-1,1]){
+          const x=side*5.8;
+          poly(shade,[[x-1.3,-1],[x+1.3,-1],[x+2,6],[x-2,6]]);
+          poly(face,[[x-1.2,-1],[x+.45,-1],[x+.75,5.5],[x-1.9,5.5]]);
+          rect(light,x-1.5,-1,3,1.45);
         }
-        poly('#524835', [[-3.6,6.6],[-3.15,-4.5],[3.15,-4.5],[3.6,6.6],[1.9,7.7],[-1.9,7.7]]);
-        poly('#f3d7a5', [[-2.85,6.1],[-2.45,-4.6],[.95,-4.6],[.95,7],[-1.75,7]]);
-        poly('#b38c5e', [[.95,-4.6],[2.4,-4.6],[2.9,6.2],[.95,7]]);
-        rect('#574735', -.95, 2.9, 1.9, 3.9);
-        poly('#80603b', [[-5.1,-3.55],[-.8,-9.3],[.8,-9.3],[5.1,-3.55],[2.6,-2.75],[-2.6,-2.75]]);
-        poly('#ffe5b5', [[-4.4,-3.65],[-.8,-9.3],[.3,-9.3],[1.35,-3.65]]);
+        poly(roof,[[-4,1.4],[-.4,.2],[3.5,1.8],[3.5,7.8],[-.4,8.8],[-4,7.6]]);
+        rect('#24342f',-2.15,3.2,3.45,4.95);
+        rect(light,-2.8,2.35,4.9,1.05);
+        if(faction){
+          rect('#353f35',-1,-9.2,1.1,5.2);
+          poly('#f5b94f',[[0,-9.2],[5,-9.2],[3.72,-7.5],[5,-6.4],[0,-6.4]]);
+          rect('#ffe695',0,-9.2,4.9,.92);
+        }else{
+          rect('#566061',-1.6,-8.6,3,3.4);
+          rect(light,-1.6,-8.6,2,2.65);
+        }
         return;
       }
       case 'market':
@@ -142,14 +168,29 @@
           }
         }
         return;
-      case 'season7_crystal':
-        poly('#4c4e40', [[-9.8,5],[-5.7,0],[5.6,0],[9.6,5.3],[7,8.7],[-7.2,8.7]]);
-        poly(color || '#b8b49a', [[-8.6,4],[-5.1,.5],[5.5,.5],[8.4,4.2],[5.9,7.3],[-6,7.3]]);
-        poly('#9e421f', [[-7,1.8],[-6.9,-2.5],[-3.8,-8.7],[1.4,-9.7],[5.7,-6.2],[7.5,-.7],[6.4,3.5],[1.4,5.3],[-4.7,4.2]]);
-        poly('#f18c34', [[-5.8,-2.4],[-3.6,-7.8],[1.2,-9],[5,-5.4],[5.9,.4],[2.1,3.6],[-3.2,3.4]]);
-        poly('#ffc963', [[-3.6,-7.8],[1.2,-9],[3.1,-5],[-.8,-2.1],[-4.7,-3.7]]);
-        poly('#ca5b25', [[3.1,-5],[5,-5.4],[5.9,.4],[2.1,3.6],[.8,.4]]);
+      case 'season7_crystal': {
+        // The raised socket distinguishes an extraction site from loose crystals.
+        poly('#303e39',[[-9.8,6],[-9,-.5],[-5,-4],[5,-4],[9,-.5],[9.8,6],[6,9.1],[-6,9.1]]);
+        poly('#838881',[[-9,5.7],[-8.4,.5],[8.4,.5],[9,5.7],[5.4,8.4],[-5.4,8.4]]);
+        poly(color||'#cecfc5',[[-8.4,.4],[-5,-3.4],[5,-3.4],[8.4,.4],[5,4.5],[-5,4.5]]);
+        poly('#f3eedb',[[-8.4,.4],[-5,3.5],[5,3.5],[8.4,.4],[5,5],[-5,5]]);
+        poly('#525958',[[-5,0],[-2,-2.2],[3,-2.2],[5,0],[3,2.4],[-3,2.4]]);
+        for(const side of [-1,1]){
+          const wing=points=>points.map(([x,y])=>[side*x,y]);
+          poly('#525c59',wing([[3.2,4],[6.4,2],[7.5,6.5],[4,8.7]]));
+          poly(side<0?'#e1e4d6':'#a8ada5',wing([[3.3,4],[5.6,2.6],[6.1,6.8],[3.6,8.2]]));
+          poly('#fffbe8',wing([[3.3,4],[5,1.7],[6.4,2],[4.5,4.3]]));
+        }
+        rect('#c5c6bd',-2.9,5,5.8,3.4);
+        rect('#626e68',-2.1,6.2,4.2,1.2);
+        poly('#bb5225',[[-4.5,.4],[-4.6,-5.3],[-2,-6.7],[.1,-1],[-1.6,1.6]]);
+        poly('#ffb140',[[-4,-.4],[-4.6,-5.3],[-2.6,-4.2],[-1.6,1.6]]);
+        poly('#af4f25',[[-2.5,-.6],[-1.6,-6.8],[2,-9.9],[4.6,-9],[4.9,-2.1],[2.9,1.5],[.1,2.3]]);
+        poly('#ff9d31',[[-2.5,-.6],[-1.6,-6.8],[2,-9.9],[1.2,-3.4],[.1,2.3]]);
+        poly('#ffd46a',[[-1.6,-6.8],[2,-9.9],[4.6,-9],[1.2,-5.7]]);
+        poly('#e57624',[[1.2,-5.7],[4.6,-9],[3.9,-2.8],[.1,2.3]]);
         return;
+      }
       case 'fort':
         poly('#9aa295', [[-9,5],[-6,1],[6,1],[9,6],[5,9],[-7,9]]);
         poly('#62776c', [[-7,3],[-5,-4],[0,-6],[6,-3],[7,3],[3,6],[-4,6]]);
@@ -211,7 +252,7 @@ function season7FacilityScalePercent(cell){
 }
 function season7FacilitySize(cell,w,h,large){
   const base=Math.min(w,h);
-  if(cell.poi==='gate')return Math.max(Math.min(12,base*1.28),base*(large ? 1.13 : .98));
+  if(cell.poi==='gate')return Math.max(Math.min(12,base*1.28),base*(large ? 1.32 : 1.14));
   if(cell.poi==='outpost'||cell.poi==='outpost_faction')return Math.max(large?14:12,base*(large ? .72 : .62));
   const wide=cell.poi==='home'||cell.poi==='supreme';
   const ratio=wide?(large ? .92 : .75):(large ? 1 : .89);
@@ -232,17 +273,12 @@ function season7GateBounds(angle){
 }
 function season7MarkerBoundsInAxes(marker,angle){
   const cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
-  if(marker.nameplate){
-    const [width,height]=season7GateBounds(marker.angle-angle);
-    const {widthRatio,heightRatio}=marker.nameplate;
-    return [Math.max(width,widthRatio*cosine+heightRatio*sine),Math.max(height,widthRatio*sine+heightRatio*cosine)];
-  }
+  if(marker.cell.poi==='gate')return season7GateBounds(marker.angle-angle);
   return [marker.widthRatio*cosine+marker.heightRatio*sine,marker.widthRatio*sine+marker.heightRatio*cosine];
 }
-function season7MarkerPairFit(a,b,dx,dy,margin,sizeA=a.size,sizeB=b.size,keepB=false){
+function season7MarkerPairFit(a,b,dx,dy,margin,sizeA,sizeB){
   function fitOnAxis(distance,widthA,widthB){
-    const halfA=sizeA*widthA/2,halfB=sizeB*widthB/2,available=Math.abs(distance)-margin;
-    return keepB?(available-halfB)/halfA:available/(halfA+halfB);
+    return (Math.abs(distance)-margin)*2/(sizeA*widthA+sizeB*widthB);
   }
   let fit=Math.max(fitOnAxis(dx,a.widthRatio,b.widthRatio),fitOnAxis(dy,a.heightRatio,b.heightRatio));
   // Rotated gate axes can separate marks whose horizontal bounds still overlap.
@@ -256,20 +292,84 @@ function season7MarkerPairFit(a,b,dx,dy,margin,sizeA=a.size,sizeB=b.size,keepB=f
   }
   return fit;
 }
-function enlargeSeason7Facilities(markers,gap){
-  // A custom enlargement uses available space without resizing adjacent marks.
-  for(const marker of markers){
-    if(marker.percent<=100)continue;
-    const base=marker.crowded?marker.defaultSize:marker.largeSize;
-    const requested=base*marker.percent/100;
-    let maximum=requested;
-    for(const other of markers){
-      if(other===marker)continue;
-      const margin=gap+(season7MarkerStroke(requested)+season7MarkerStroke(other.size))/2;
-      const fit=season7MarkerPairFit(marker,other,other.cx-marker.cx,other.cy-marker.cy,margin,requested,other.size,true);
-      if(Number.isFinite(fit))maximum=Math.min(maximum,requested*fit);
+// Measure the shared space once using unscaled symbols. A slider change must never
+// free up extra room for a neighbor, even one that has a saved enlargement.
+function fitSeason7Markers(markers,cellSize){
+  const sorted=markers.slice().sort((a,b)=>a.cx-b.cx);
+  const widest=Math.max(0,...markers.map(m=>m.largeSize*m.widthRatio/2));
+  const gap=Math.min(1.5,cellSize*.035);
+  for(let i=0;i<sorted.length;i++){
+    const a=sorted[i];
+    for(let j=i+1;j<sorted.length;j++){
+      const b=sorted[j],dx=b.cx-a.cx,dy=b.cy-a.cy;
+      if(dx>1.5*(a.largeSize*a.widthRatio/2+widest)+gap+3)break;
+      const margin=gap+(season7MarkerStroke(a.largeSize)+season7MarkerStroke(b.largeSize))*.4;
+      const fit=season7MarkerPairFit(a,b,dx,dy,margin,a.size,b.size);
+      a.limit=Math.min(a.limit,fit);
+      b.limit=Math.min(b.limit,fit);
+      if(season7LargeFacilities){
+        const largeFit=season7MarkerPairFit(a,b,dx,dy,margin,a.largeSize,b.largeSize);
+        a.largeLimit=Math.min(a.largeLimit,largeFit);
+        b.largeLimit=Math.min(b.largeLimit,largeFit);
+      }
     }
-    marker.size=Math.max(marker.size,maximum);
+  }
+  for(const marker of markers){
+    const large=season7LargeFacilities&&marker.largeLimit>=1;
+    const limit=Math.max(.04,large?marker.largeLimit:marker.limit);
+    const base=large?marker.largeSize:marker.size;
+    const requested=Math.min(1,limit)*marker.percent/100;
+    marker.scaleLimited=requested>limit;
+    marker.size=base*Math.min(limit,requested);
+  }
+}
+// A diagonal crossing with two flanking outposts reads as a single row. Keep
+// the saved offsets and the water anchor unchanged. Other layouts stay freeform.
+function alignSeason7Crossings(markers,cellSize){
+  const sites=new Map();
+  for(const marker of markers){
+    if(marker.rect.vertex||!season7IsPointFacility(marker.cell))continue;
+    const tile=marker.key.split(',').slice(0,2).join(',');
+    if(!sites.has(tile))sites.set(tile,[]);
+    sites.get(tile).push(marker);
+  }
+  for(const gate of markers){
+    if(gate.cell.poi!=='gate')continue;
+    const segment=season7GateSegment(gate.cell);
+    if(!segment)continue;
+    const {start,end}=segment;
+    const tile=Math.min(start[0],end[0])+','+Math.min(start[1],end[1]);
+    const pair=sites.get(tile);
+    if(!pair)continue;
+    // Adding a diagonal after a building would put the gate on its exact center.
+    // Use the clearer bank for the symbol only, without changing the draft.
+    const centered=pair.find(m=>Math.hypot(m.cx-gate.cx,m.cy-gate.cy)<cellSize*.1);
+    if(centered){
+      const clearance=side=>Math.min(cellSize,...pair.filter(m=>m!==centered)
+        .map(m=>Math.hypot(m.cx-gate.cx-side*cellSize*.36,m.cy-gate.cy)));
+      const left=clearance(-1),right=clearance(1);
+      const side=left===right?(centered.cell.poi==='outpost_faction'?-1:1):left>right?-1:1;
+      centered.cx=gate.cx+side*cellSize*.36;
+      centered.cy=gate.cy;
+      centered.displaced=true;
+    }
+    if(pair.length!==2||pair.some(post=>!['outpost','outpost_faction'].includes(post.cell.poi)||
+      Math.abs(post.cy-gate.cy)>cellSize*.23))continue;
+    const [a,b]=pair.sort((a,b)=>a.cx-b.cx);
+    if(a.cx>gate.cx-cellSize*.27||b.cx<gate.cx+cellSize*.27)continue;
+    a.cy=b.cy=gate.cy;
+    for(const m of [a,gate,b]){
+      m.crossing=gate.key;
+      m.size=Math.min(m.size,cellSize*.28);
+      m.largeSize=Math.min(m.largeSize,cellSize*.32);
+    }
+    // Leave space for the level shields above a crystal at the junction.
+    for(const m of markers){
+      if(m.cell.poi!=='season7_crystal'||!m.rect.vertex)continue;
+      if(Math.abs(m.cx-gate.cx)>cellSize*.51||Math.abs(m.cy-gate.cy)>cellSize*.51)continue;
+      m.size=Math.min(m.size,cellSize*.31);
+      m.largeSize=Math.min(m.largeSize,cellSize*.36);
+    }
   }
 }
 function season7WorldMarkers(transform,cellSize,textScale=1){
@@ -281,41 +381,20 @@ function season7WorldMarkers(transform,cellSize,textScale=1){
     const gate=cell.poi==='gate',outpost=cell.poi==='outpost'||cell.poi==='outpost_faction';
     const angle=gate?rect.rotation||0:0;
     const percent=preview?.key===key?preview.percent:season7FacilityScalePercent(cell);
-    const reduction=Math.min(1,percent/100);
-    const nominal=season7FacilitySize(cell,rect.w,rect.h,false);
-    const size=nominal*reduction;
-    const largeSize=season7LargeFacilities?season7FacilitySize(cell,rect.w,rect.h,true)*reduction:size;
-    const nameplate=gate?{widthRatio:Math.min(1.85,36*textScale/nominal,cellSize*.93/nominal),heightRatio:Math.min(.86,17*textScale/nominal)}:null;
-    const [widthRatio,heightRatio]=gate?season7MarkerBoundsInAxes({angle,nameplate},0):outpost?season7OutpostBounds:[1,1];
-    markers.push({key,cell,rect,cx:rect.x+rect.w/2,cy:rect.y+rect.h/2,size,defaultSize:size,largeSize,percent,crowded:false,angle,nameplate,
-      along:gate?season7GateAlong:widthRatio,across:gate?season7GateAcross:heightRatio,widthRatio,heightRatio});
+    const size=season7FacilitySize(cell,rect.w,rect.h,false);
+    const largeSize=season7LargeFacilities?season7FacilitySize(cell,rect.w,rect.h,true):size;
+    const [widthRatio,heightRatio]=gate?season7GateBounds(angle):outpost?season7OutpostBounds:
+      cell.poi==='season7_crystal'?[.86,.86]:[1,1];
+    markers.push({key,cell,rect,cx:rect.x+rect.w/2,cy:rect.y+rect.h/2,size,largeSize,percent,
+      limit:1.5,largeLimit:1.5,angle,along:gate?season7GateAlong:widthRatio,
+      across:gate?season7GateAcross:heightRatio,widthRatio,heightRatio});
   }
-  // Reduce visible markers that would intersect while keeping their map anchors fixed.
-  const centerOrder=markers.slice().sort((a,b)=>a.cx-b.cx);
-  const widest=Math.max(0,...markers.map(marker=>marker.largeSize*marker.widthRatio/2));
-  const gap=Math.min(2,cellSize*.08);
-  for(let i=0;i<centerOrder.length;i++){
-    const a=centerOrder[i];
-    for(let j=i+1;j<centerOrder.length;j++){
-      const b=centerOrder[j],dx=b.cx-a.cx;
-      if(dx>a.largeSize*a.widthRatio/2+widest+gap+3)break;
-      const dy=b.cy-a.cy;
-      if(season7LargeFacilities){
-        const margin=gap+(season7MarkerStroke(a.largeSize)+season7MarkerStroke(b.largeSize))/2;
-        if(season7MarkerPairFit(a,b,dx,dy,margin,a.largeSize,b.largeSize)<1)a.crowded=b.crowded=true;
-      }
-      const margin=gap+(season7MarkerStroke(a.size)+season7MarkerStroke(b.size))/2;
-      const fit=season7MarkerPairFit(a,b,dx,dy,margin);
-      if(fit>=1||!Number.isFinite(fit))continue;
-      a.size*=Math.max(.04,fit);b.size*=Math.max(.04,fit);
-    }
-  }
-  // Enlarging isolated marks never makes a crowded neighbor smaller.
-  if(season7LargeFacilities)for(const marker of markers)if(!marker.crowded)marker.size=marker.largeSize;
-  enlargeSeason7Facilities(markers,gap);
+  alignSeason7Crossings(markers,cellSize);
+  fitSeason7Markers(markers,cellSize);
+  arrangeSeason7Names(markers,cellSize,textScale,transform(0,0));
   return markers;
 }
-function drawSeason7Node(target,cell,cx,cy,size,rotation){
+function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate){
   const owner=S.allies.find(a=>a.id===cell.ally);
   const natural=['gate','outpost','outpost_faction','supreme','season7_crystal'].includes(cell.poi);
   target.save();
@@ -329,10 +408,10 @@ function drawSeason7Node(target,cell,cx,cy,size,rotation){
   const gateColor=cell.poi==='gate'?gateVariant(cell.sub||'').edge:'';
   drawSeason7Symbol(target,cell.poi,cell.sub,owner?.color,gateColor);
   target.restore();
-  if(SEASON7_PLACEMENT_LEVELS[cell.poi]?.length&&size>=14){
+  if(!nameplate&&(cell.poi==='outpost_faction'||SEASON7_PLACEMENT_LEVELS[cell.poi]?.length)&&size>=8){
     const compact=size<22;
-    const label=compact?String(cell.lvl):markerLevelText(cell);
-    const font=Math.max(7,Math.min(22,size*(compact ? .43 : .33)));
+    const label=compact?String(cell.lvl||POI_BY[cell.poi].lvlBase):markerLevelText(cell);
+    const font=Math.max(6,Math.min(22,size*(compact ? .43 : .33)));
     const width=Math.min(size*.73,font*(label.length*.62+.45)),height=font*1.16;
     const x=cx+(size*(natural ? .38 : .46)-width/2),y=cy+size*(natural ? .39 : .46)-height/2;
     target.save();
@@ -347,50 +426,113 @@ function drawSeason7Node(target,cell,cx,cy,size,rotation){
 function drawSeason7WorldMarkers(target,transform,cellSize,textScale=1){
   const markers=season7WorldMarkers(transform,cellSize,textScale);
   for(const {cell,rect} of markers)drawFootprintGuide(target,cell,rect.x,rect.y,rect.w,rect.h);
-  for(const {cell,rect,cx,cy,size} of markers)drawSeason7Node(target,cell,cx,cy,size,rect.rotation);
+  for(const {cell,rect,cx,cy,size,nameplate} of markers)drawSeason7Node(target,cell,cx,cy,size,rect.rotation,nameplate);
   return markers;
 }
 function season7BoxesOverlap(a,b,padding){
   return a.x<b.x+b.w+padding&&a.x+a.w>b.x-padding&&a.y<b.y+b.h+padding&&a.y+a.h>b.y-padding;
 }
 const season7GateWords={분:'분쟁',격:'격전',원:'원정',금:'금지'};
-const season7CampGateNumbers={I:1,II:2,III:3};
-function drawSeason7GateNames(target,markers,textScale=1){
+function season7MarkerBox({cx,cy,size,widthRatio,heightRatio}){
+  const w=size*widthRatio,h=size*heightRatio;
+  return {x:cx-w/2,y:cy-h/2,w,h};
+}
+function arrangeSeason7Names(markers,cellSize,textScale,[left,top]){
+  const occupied=markers.map(season7MarkerBox),edge=cellSize*GRID;
+  const detail=cellSize>=126*textScale;
+  const bottoms=new Map();
+  for(const m of markers){
+    if(m.crossing)bottoms.set(m.crossing,Math.max(bottoms.get(m.crossing)||0,m.size*m.heightRatio/2));
+  }
+  const gap=Math.min(2*textScale,cellSize*.038);
+  const below=marker=>marker.cy+(bottoms.get(marker.crossing)||marker.size*marker.heightRatio/2)+gap;
+  const free=box=>!occupied.some(other=>season7BoxesOverlap(box,other,gap*.45));
+  for(const marker of markers){
+    if(marker.cell.poi!=='gate')continue;
+    const {cell,cx,cy}=marker,body=season7MarkerBox(marker);
+    const variant=gateVariant(cell.sub||'');
+    const camp=['I','II','III'].includes(variant.code);
+    const text=camp?'진영 '+variant.code:season7GateWords[variant.code]||'관문';
+    if(detail&&cell.sub){
+      const font=Math.min(12*textScale,cellSize*(marker.crossing ? .059 : .08)),w=font*(camp?5.8:6.2),h=font*1.46;
+      const box={x:clamp(cx-w/2,left,left+edge-w),y:below(marker),w,h};
+      if(box.y+h<=top+edge&&free(box)){
+        marker.nameplate={...box,text:cell.sub,font,variant};
+        occupied.push(box);
+        continue;
+      }
+    }
+    // Keep the caption upright and outside the masonry, even for diagonal gates.
+    for(const ratio of [1,.83]){
+      const font=Math.min(12*textScale,Math.max(7*textScale,cellSize*.265),cellSize*.44)*ratio;
+      const w=Math.min(cellSize*.92,font*(camp?3.22:2.62)),h=font*1.28;
+      const dx=(body.w+w)/2+gap,dy=(body.h+h)/2+gap;
+      const shifts=[[0,dy],[0,-dy],[dx,0],[-dx,0]];
+      for(const side of [1,-1]){
+        shifts.push([side*w*.35,dy],[side*w*.35,-dy],[0,side*(dy+h*.85)]);
+      }
+      for(const [ox,oy] of shifts){
+        const box={x:clamp(cx+ox-w/2,left,left+edge-w),y:clamp(cy+oy-h/2,top,top+edge-h),w,h};
+        if(!free(box))continue;
+        marker.nameplate={...box,text,font,variant};
+        occupied.push(box);
+        break;
+      }
+      if(marker.nameplate)break;
+    }
+  }
+  if(!detail)return;
+  for(const marker of markers){
+    const {cell,cx,cy}=marker;
+    if(!['outpost','outpost_faction','season7_crystal','market','fort'].includes(cell.poi)||marker.size<20*textScale)continue;
+    const text=POI_BY[cell.poi].short,level=cell.lvl||POI_BY[cell.poi].lvlBase;
+    const font=Math.min(12*textScale,cellSize*(marker.crossing ? .059 : .08)),h=font*1.46;
+    const letters=Array.from(text).reduce((n,c)=>n+(c===' ' ? .32 : 1),0);
+    const w=font*(letters+2.1),x=clamp(cx-w/2,left,left+edge-w);
+    const gate=marker.crossing&&markers.find(m=>m.key===marker.crossing)?.nameplate;
+    const aligned=gate?cx<gate.x?Math.min(x,gate.x-w-gap):Math.max(x,gate.x+gate.w+gap):x;
+    for(const y of [below(marker),cy-marker.size*marker.heightRatio/2-gap-h]){
+      const box={x:clamp(aligned,left,left+edge-w),y,w,h};
+      if(y<top||y+h>top+edge||!free(box))continue;
+      marker.nameplate={...box,text,font,level};
+      occupied.push(box);
+      break;
+    }
+  }
+}
+function drawSeason7Names(target,markers,textScale=1){
   target.save();
   target.textAlign='center';target.textBaseline='middle';
-  for(const {cell,cx,cy,size,nameplate} of markers){
+  for(const {nameplate} of markers){
     if(!nameplate)continue;
-    const w=size*nameplate.widthRatio,h=size*nameplate.heightRatio;
-    if(w<6||h<4.5)continue;
-    const variant=gateVariant(cell.sub||'');
-    const campNumber=season7CampGateNumbers[variant.code];
-    const text=campNumber?(w>=24*textScale?'진영 '+variant.code:'진'+campNumber):
-      w>=15*textScale?season7GateWords[variant.code]||variant.code:variant.code;
-    const x=cx-w/2,y=cy-h/2,rim=Math.min(.7*textScale,h*.12),post=Math.min(1.2*textScale,w*.09);
-    target.fillStyle='#293731';
-    roundRectPath(target,x,y,w,h,Math.min(1.5*textScale,h*.23));target.fill();
-    target.fillStyle=variant.fill;
-    target.fillRect(x+rim,y+rim,w-2*rim,h-2*rim);
-    target.fillStyle=variant.edge;
-    target.fillRect(x+rim,y+rim,post,h-2*rim);
-    target.fillRect(x+w-rim-post,y+rim,post,h-2*rim);
-    const font=Math.min(12*textScale,h-2*rim);
+    const {text,font,variant,level,x,y,w,h}=nameplate;
+    target.fillStyle='#17231ef5';
+    roundRectPath(target,x,y,w,h,h*.24);target.fill();
     target.font='750 '+font+'px "Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif';
-    target.fillStyle='#fff9ea';target.fillText(text,cx,cy,w-2*(rim+post));
+    let inset=0;
+    if(level){
+      inset=font*1.37;
+      target.beginPath();target.moveTo(x,y);target.lineTo(x+inset,y);
+      target.lineTo(x+inset,y+h*.86);target.lineTo(x+inset/2,y+h*1.1);target.lineTo(x,y+h*.86);target.closePath();
+      target.fillStyle='#b66022';target.fill();
+      target.strokeStyle='#ffd67e';target.lineWidth=font*.12;target.stroke();
+      target.fillStyle='#fff4d2';target.fillText(String(level),x+inset/2,y+h*.49,inset*.8);
+    }else{
+      target.strokeStyle=variant.edge;target.lineWidth=Math.min(textScale,h*.08);target.stroke();
+    }
+    target.fillStyle='#fff9ea';target.fillText(text,x+(w+inset)/2,y+h*.51,w-inset-font*.38);
   }
   target.restore();
 }
 function drawSeason7SiteLabels(markers,cellSize){
-  drawSeason7GateNames(ctx,markers);
-  const bounds=markers.map(({cx,cy,size,widthRatio,heightRatio})=>{
-    const stroke=season7MarkerStroke(size),w=size*widthRatio+stroke,h=size*heightRatio+stroke;
-    return {x:cx-w/2,y:cy-h/2,w,h};
-  });
+  drawSeason7Names(ctx,markers);
+  const bounds=markers.map(season7MarkerBox);
+  for(const {nameplate} of markers)if(nameplate)bounds.push(nameplate);
   for(const key of new Set([selKey,hoverKey])){
     const index=markers.findIndex(marker=>marker.key===key);
     if(index<0)continue;
     const {cell,cx,cy,rect}=markers[index],plate=bounds[index],text=siteLabel(cell);
-    if(cell.poi==='gate'||cellSize<=18)continue;
+    if(markers[index].nameplate||cellSize<=18)continue;
     const fontBasis=Math.max(rect.w,rect.h,cellSize);
     ctx.save();ctx.font=\`700 \${Math.max(9,Math.min(12,fontBasis*.20))}px "Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic","Segoe UI",Arial,sans-serif\`;
     const width=ctx.measureText(text).width+9;ctx.restore();
@@ -423,9 +565,9 @@ function season7GateHit(x,y,size,pad){
     replace(/  if\(cs>18\)\{\s*const labelKeys=\[\.\.\.new Set\(\[hoverKey,selKey\]\.filter\(Boolean\)\)\];[\s\S]*?\n  \}(?=\n  \/\/ sel ring)/,
       '  drawSeason7SiteLabels(siteMarkers,cs);');
     replace(/(  \/\/ sel ring\n  if\(selKey\)\{\n)([\s\S]*?)(?=\n  \}\n  document\.getElementById\("nodeCount"\))/, (_match,start,original)=>start+`
-    const gate=siteMarkers.find(marker=>marker.key===selKey&&marker.cell.poi==='gate');
-    if(gate){
-      const {cx,cy,size,widthRatio,heightRatio}=gate,w=size*widthRatio+4,h=size*heightRatio+4;
+    const selected=siteMarkers.find(marker=>marker.key===selKey&&(marker.cell.poi==='gate'||marker.cell.offset||marker.displaced));
+    if(selected){
+      const {cx,cy,size,widthRatio,heightRatio}=selected,w=size*widthRatio+4,h=size*heightRatio+4;
       ctx.save();ctx.strokeStyle=var_gold();ctx.lineWidth=1.25;
       roundRectPath(ctx,cx-w/2,cy-h/2,w,h,2);ctx.stroke();ctx.restore();
     }else{
@@ -440,11 +582,9 @@ ${original}
     const width=visibleOnly?size*along:Math.max(gate?10:rect.w,size*along);
     const height=visibleOnly?size*across:Math.max(gate?10:rect.h,size*across);
     const pad=visibleOnly?Math.min(3,Math.max(1,size*.08)):gate?Math.max(1,size*.08):5;
-    const named=nameplate&&Math.abs(dx)<=size*nameplate.widthRatio/2&&Math.abs(dy)<=size*nameplate.heightRatio/2;
-    if(!named){
-      if(Math.abs(x)>width/2+pad||Math.abs(y)>height/2+pad)continue;
-      if(visibleOnly&&gate&&!season7GateHit(x,y,size,pad))continue;
-    }
+    if(nameplate&&sx>=nameplate.x&&sx<=nameplate.x+nameplate.w&&sy>=nameplate.y&&sy<=nameplate.y+nameplate.h)return key;
+    if(Math.abs(x)>width/2+pad||Math.abs(y)>height/2+pad)continue;
+    if(visibleOnly&&gate&&!season7GateHit(x,y,size,pad))continue;
     const delta=Math.hypot(dx,dy);
     if(delta<distance){best=key;distance=delta;}
   }
@@ -453,7 +593,7 @@ ${original}
     replace(/(drawGateMountainConnectors\(c,T,scale\);)\s*for\(const k in S\.cells\)\{[\s\S]*?\n  \}(?=\n  for\(const a of S\.arrows\)drawWorldArrow\(c,a,T)/,
       '$1\n  const siteMarkers=drawSeason7WorldMarkers(c,T,cs,scale*.65);');
     replace(/drawWorldLabels\(c,T,scale,null\);/,
-      '$&\n  drawSeason7GateNames(c,siteMarkers,scale*.65);');
+      '$&\n  drawSeason7Names(c,siteMarkers,scale*.65);');
     replace(/c\.fillText\("격자 20×20[^"\n]+",18,oc\.height-16\);/,
       'c.fillText("시즌 7 / 213 전략지도 / 20×20 구역",18,oc.height-16);');
   }

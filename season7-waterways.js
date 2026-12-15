@@ -1,4 +1,4 @@
-/* Draw atlas chamfers without changing the editable waterway edges. */
+/* Keep atlas chamfers compatible with older drafts. New diagonals occupy one tile. */
 (() => {
   'use strict';
 
@@ -16,14 +16,56 @@
         const bendNeighbors = [`h,${x1 - 1},${y0}`, `h,${x1},${y0}`, `v,${x1},${y0 - 1}`, `v,${x1},${y0}`]
           .filter(key => !edges.includes(key));
         const spareNeighbors = bendNeighbors.filter(key => walls[key] !== 'mountain');
-        corners.push({start, end, edges, bendNeighbors, spareNeighbors});
+        const tile = [Math.min(x0, x1), Math.min(y0, y1)].join(',');
+        corners.push({start, end, edges, bendNeighbors, spareNeighbors, tile});
       }
     }
     return corners;
   }
 
+  function season7WaterKey(key) {
+    const match = /^([hvrf]),(\d+),(\d+)$/.exec(key);
+    if (!match) return null;
+    const o = match[1], x = +match[2], y = +match[3];
+    if (x >= GRID + (o === 'v' ? 1 : 0) || y >= GRID + (o === 'h' ? 1 : 0)) return null;
+    return {key, o, x, y};
+  }
+
+  function season7ManualCorner(key) {
+    if (!/^[rf],/.test(key)) return null;
+    const wall = season7WaterKey(key);
+    if (!wall) return null;
+    const {x, y, o} = wall, rise = o === 'r' ? 1 : 0;
+    return {start: [x, y + rise], end: [x + 1, y + 1 - rise], edges: [key]};
+  }
+
+  // Eight old atlas edges also describe the bends of the central ring. Mark a
+  // newly drawn straight side there explicitly so two clicks never turn into a bevel.
+  function season7NewWater(key) {
+    return SEASON7_WATERWAY_CORNERS.some(corner => corner.edges.includes(key)) ? 'straight' : 'mountain';
+  }
+
+  function season7KeepStraightEdges(tile) {
+    const corner = SEASON7_WATERWAY_CORNERS.find(item => item.tile === tile);
+    if (!corner) return;
+    for (const key of corner.edges) {
+      if (S.walls[key]) S.walls[key] = season7WaterType('straight', season7IsPass(S.walls[key]));
+    }
+  }
+
+  function season7IsPass(type) {
+    return type === 'pass' || type === 'straight-pass';
+  }
+
+  function season7WaterType(type, pass) {
+    if (type === 'straight' || type === 'straight-pass') return pass ? 'straight-pass' : 'straight';
+    return pass ? 'pass' : 'mountain';
+  }
+
   function season7GateCorner(cell) {
-    if (cell?.poi !== 'gate' || !cell.diagonal) return null;
+    if (cell?.poi !== 'gate') return null;
+    const custom = season7ManualCorner(cell.edge);
+    if (custom || !cell.diagonal) return custom;
     const {start, end} = cell.diagonal;
     if (!Array.isArray(start) || start.length !== 2 || !Array.isArray(end) || end.length !== 2) return null;
     return SEASON7_WATERWAY_CORNERS.find(corner => corner.edges.includes(cell.edge) &&
@@ -40,12 +82,10 @@
     const edges = new Set();
     for (const cell of Object.values(cells)) {
       if (cell?.poi !== 'gate' || typeof cell.edge !== 'string') continue;
-      const match = /^([hv]),(\d+),(\d+)$/.exec(cell.edge);
-      if (!match || +match[2] >= GRID + (match[1] === 'v' ? 1 : 0) ||
-          +match[3] >= GRID + (match[1] === 'h' ? 1 : 0)) continue;
+      if (!season7WaterKey(cell.edge)) continue;
       const corner = season7GateCorner(cell);
       if (corner) {
-        diagonalGates?.add(corner);
+        diagonalGates?.add(corner.edges[0]);
         corner.edges.forEach(key => edges.add(key));
       } else {
         straightGates?.add(cell.edge);
@@ -56,13 +96,19 @@
   }
 
   function season7ActiveWaterwayCorners(walls, gates, diagonalGates) {
-    return SEASON7_WATERWAY_CORNERS.filter(corner => {
-      if (diagonalGates.has(corner)) return true;
-      const {edges, bendNeighbors, spareNeighbors} = corner;
+    const active = SEASON7_WATERWAY_CORNERS.filter(corner => {
+      if (diagonalGates.has(corner.edges[0])) return true;
+      const {edges, bendNeighbors, spareNeighbors, tile} = corner;
+      if (walls['r,' + tile] || walls['f,' + tile] || gates.has('r,' + tile) || gates.has('f,' + tile)) return false;
       return edges.every(key => (walls[key] === 'mountain' || walls[key] === 'pass') && !gates.has(key)) &&
         // A new connection needs its original lattice intersection to remain visible.
         !bendNeighbors.some(key => gates.has(key)) && !spareNeighbors.some(key => walls[key]);
     });
+    for (const key of new Set([...Object.keys(walls), ...diagonalGates])) {
+      const corner = season7ManualCorner(key);
+      if (corner) active.push(corner);
+    }
+    return active;
   }
 
   function season7WaterwayBanks(start, end, dryRanges) {
@@ -87,13 +133,15 @@
       corner.edges.forEach(key => omit.add(key));
       const gaps = [];
       corner.edges.forEach((key, index) => {
-        if (walls[key] === 'pass' && !diagonalGates.has(corner)) gaps.push([(index + .36) / 2, (index + .64) / 2]);
+        if (walls[key] === 'pass' && !diagonalGates.has(corner.edges[0])) {
+          gaps.push([(index + .36) / corner.edges.length, (index + .64) / corner.edges.length]);
+        }
       });
       if (gaps.length) banks.push(...season7WaterwayBanks(corner.start, corner.end, gaps));
       else diagonals.push(corner);
     }
     for (const [key, type] of Object.entries(walls)) {
-      if (type !== 'pass' || omit.has(key) || gates.has(key)) continue;
+      if (!season7IsPass(type) || omit.has(key) || gates.has(key)) continue;
       const [axis, column, row] = key.split(',');
       const x = Number(column), y = Number(row);
       const dx = axis === 'h' ? 1 : 0, dy = 1 - dx;
@@ -103,7 +151,7 @@
   }
 
   function season7WaterwayEdgeAt(sx, sy) {
-    if ((S.wallStyle || 'line') !== 'line' || !Number.isFinite(sx) || !Number.isFinite(sy)) return null;
+    if (!Number.isFinite(sx) || !Number.isFinite(sy)) return null;
     const [wx, wy] = toWorld(sx, sy);
     const limit = Math.min(.22, Math.max(.12, 4 / (CELL * S.view.scale)));
     const diagonalGates = new Set();
@@ -114,9 +162,8 @@
       const position = (x * dx + y * dy) / 2;
       // Keep lattice hit-testing near a junction. Each diagonal half represents one saved edge.
       if (position <= .12 || position >= .88 || Math.abs(x * dy - y * dx) / Math.SQRT2 > limit) continue;
-      const key = edges[position < .5 ? 0 : 1];
-      const [axis, column, row] = key.split(',');
-      return {key, o: axis, x: Number(column), y: Number(row), diagonal: {start: [...start], end: [...end]}};
+      const key = edges[Math.floor(position * edges.length)];
+      return {...season7WaterKey(key), diagonal: {start: [...start], end: [...end]}, edges};
     }
     return null;
   }
@@ -124,6 +171,12 @@
   function adapt(replace, seed) {
     const corners = referenceCorners(seed.waterwayPaths, seed.walls);
     replace(/function mergedWallRuns\(\)\{/, `const SEASON7_WATERWAY_CORNERS=${JSON.stringify(corners)};
+${season7WaterKey.toString()}
+${season7ManualCorner.toString()}
+${season7NewWater.toString()}
+${season7KeepStraightEdges.toString()}
+${season7IsPass.toString()}
+${season7WaterType.toString()}
 ${season7GateCorner.toString()}
 ${season7GateSegment.toString()}
 ${season7WaterwayGates.toString()}
@@ -134,9 +187,9 @@ ${season7WaterwayEdgeAt.toString()}
 function mergedWallRuns(omitted,straightGates=new Set()){`);
     replace(/for\(const key of Object\.keys\(S\.walls\|\|\{\}\)\)\{\n(?=\s*const\[o,xs,ys\]=key\.split)/,
       `for(const key of new Set([...Object.keys(S.walls||{}),...straightGates])){
-    if(omitted?.has(key)||(S.walls[key]==="pass"&&!straightGates.has(key)))continue;
+    if(omitted?.has(key)||(season7IsPass(S.walls[key])&&!straightGates.has(key)))continue;
 `);
-    replace(/const runs=mergedWallRuns\(\);\n  if\(!runs\.length\)return;/, `const {omit,diagonals,banks,straightGates}=style==="line"?season7WaterwayShapes(S):{omit:null,diagonals:[],banks:[]};
+    replace(/const runs=mergedWallRuns\(\);\n  if\(!runs\.length\)return;/, `const {omit,diagonals,banks,straightGates}=season7WaterwayShapes(S);
   const runs=mergedWallRuns(omit,straightGates);
   if(!runs.length&&!diagonals.length&&!banks.length)return;`);
     replace(/(const trace=\(\)=>\{\n\s*target\.beginPath\(\);)(?=\n\s*for\(const r of runs\))/, `$1
@@ -157,18 +210,26 @@ function mergedWallRuns(omitted,straightGates=new Set()){`);
     target.stroke();target.restore();
   };
   target.save();`));
-    replace(/(function drawGateMountainConnectors\(target,T,scale\)\{\n)  const gates=Object\.values\(S\.cells\|\|\{\}\)\.filter\(c=>c\?\.poi==="gate"&&c\.edge\);/,
-      `$1  if((S.wallStyle||"line")==="line")return;
-  const gates=Object.values(S.cells||{}).filter(c=>c?.poi==="gate"&&c.edge&&!season7GateSegment(c));`);
+    // All styles now include straight and diagonal gate crossings in the main stroke.
+    replace(/function drawGateMountainConnectors\(target,T,scale\)\{[\s\S]*?\n\}/,
+      'function drawGateMountainConnectors(){}');
+    replace(/  for\(const key of Object\.keys\(S\.walls\)\)\{\n[\s\S]*?(?=    if\(S\.walls\[key\]==="pass"\))/,
+      '  for(const key of Object.keys(S.walls)){\n    if(!season7WaterKey(key)){delete S.walls[key];continue;}\n');
     replace(/if\(S\.walls\[key\]==="pass"\)delete S\.walls\[key\];else S\.walls\[key\]="mountain";/,
-      'if(S.walls[key]!=="pass")S.walls[key]="mountain";');
+      'S.walls[key]=season7WaterType(S.walls[key],season7IsPass(S.walls[key]));');
     replace(/(function (?:applyTerrain|eraseWall)\(sx,sy\)\{\n  const wall=)wallAt\(sx,sy\)/g,
       '$1season7WaterwayEdgeAt(sx,sy)||wallAt(sx,sy)');
     replace(/(if\(!wall\|\|!S\.walls\[wall\.key\]\)return false;\n)(  delete S\.walls\[wall\.key\];draw\(\);save\(\);return true;)/,
-      '$1  if(season7WaterwayGates(S.cells).has(wall.key))return true;\n$2');
+      `$1  const edges=wall.edges||[wall.key],gates=season7WaterwayGates(S.cells);
+  if(edges.some(key=>gates.has(key)))return true;
+  if(season7IsPass(S.walls[wall.key]))S.walls[wall.key]=season7WaterType(S.walls[wall.key],false);
+  else if(!edges.some(key=>season7IsPass(S.walls[key])))for(const key of edges)delete S.walls[key];
+  draw();save();return true;`);
     replace(/if\(S\.curTerrain==="pass"\)delete S\.walls\[wall\.key\];\n  else if\(!Object\.values\(S\.cells\)\.some\(c=>c\.poi==="gate"&&c\.edge===wall\.key\)\)S\.walls\[wall\.key\]=S\.curTerrain;/,
       `if(!season7WaterwayGates(S.cells).has(wall.key)){
-    if(S.curTerrain!=="pass"||S.walls[wall.key]==="mountain")S.walls[wall.key]=S.curTerrain;
+    const type=S.walls[wall.key];
+    if(!type&&S.curTerrain!=="pass")S.walls[wall.key]=season7NewWater(wall.key);
+    if(type&&S.curTerrain==="pass")S.walls[wall.key]=season7WaterType(type,true);
   }`);
   }
 

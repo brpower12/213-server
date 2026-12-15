@@ -31,8 +31,9 @@ function season7GateHeading(heading){
 function season7GateAngle(cell,fallback){
   return SEASON7_GATE_HEADINGS[season7GateHeading(cell.gateHeading)]??fallback;
 }
+const SEASON7_WATER_TOOLS=new Set(['water','water-rising','water-falling','erase-water','erase-pass']);
 function season7PlacementCommand(data){
-  if(data.poi!=='rotate-gate'&&!Object.hasOwn(SEASON7_PLACEMENT_LEVELS,data.poi)){
+  if(data.poi!=='rotate-gate'&&!SEASON7_WATER_TOOLS.has(data.poi)&&!Object.hasOwn(SEASON7_PLACEMENT_LEVELS,data.poi)){
     setSeason7Brush('',null);return;
   }
   const levels=SEASON7_PLACEMENT_LEVELS[data.poi]||[],level=Number(data.level);
@@ -53,15 +54,12 @@ addEventListener('keydown',event=>{
   if(event.key!=='Escape'||event.defaultPrevented||season7Brush.mode!=='place'||!season7CanMark())return;
   event.preventDefault();season7PlacementFeedback('맵 이동으로 전환했습니다.',true);
 });
-function season7WaterAt(sx,sy){
+function season7WaterAt(sx,sy,limit=Infinity){
   const diagonalGates=new Set(),gates=season7WaterwayGates(S.cells,diagonalGates);
-  const corners=(S.wallStyle||'line')==='line'?season7ActiveWaterwayCorners(S.walls,gates,diagonalGates):[];
+  const corners=season7ActiveWaterwayCorners(S.walls,gates,diagonalGates);
   const diagonalEdges=new Set(corners.flatMap(corner=>corner.edges));
   const cellPixels=CELL*S.view.scale;
-  let best=null,nearest=Math.min(14,cellPixels*.47,Math.max(6,cellPixels*.32));
-  const edgeFor=key=>{
-    const [o,x,y]=key.split(',');return {key,o,x:Number(x),y:Number(y)};
-  };
+  let best=null,nearest=Math.min(limit,14,cellPixels*.47,Math.max(6,cellPixels*.32));
   const consider=(wall,[a,b])=>{
     const distance=seg(sx,sy,a[0],a[1],b[0],b[1]);
     if(distance>nearest||(distance===nearest&&best&&!gates.has(wall.key)))return;
@@ -71,14 +69,68 @@ function season7WaterAt(sx,sy){
     const a=toScreen(start[0]*CELL,start[1]*CELL),b=toScreen(end[0]*CELL,end[1]*CELL);
     const dx=b[0]-a[0],dy=b[1]-a[1];
     const firstHalf=(sx-a[0])*dx+(sy-a[1])*dy<(dx*dx+dy*dy)/2;
-    consider({...edgeFor(edges[firstHalf?0:1]),diagonal:{start:[...start],end:[...end]}},[a,b]);
+    consider({...season7WaterKey(edges[firstHalf?0:edges.length-1]),diagonal:{start:[...start],end:[...end]},edges},[a,b]);
   }
   for(const key of new Set([...Object.keys(S.walls),...gates])){
     if(diagonalEdges.has(key))continue;
-    const wall=edgeFor(key);
-    consider(wall,wallScreenSegment(wall));
+    const wall=season7WaterKey(key);
+    if(wall)consider(wall,wallScreenSegment(wall));
   }
   return best;
+}
+function season7WaterTarget(tool,tile,sx,sy){
+  const px=CELL*S.view.scale,limit=Math.min(px*.27,14,Math.max(6,px*.16));
+  if(tool==='water'){
+    const wall=wallAt(sx,sy);
+    if(!wall)return null;
+    const [a,b]=wallScreenSegment(wall);
+    return seg(sx,sy,...a,...b)<=limit?wall:null;
+  }
+  if(tool==='water-falling'||tool==='water-rising'){
+    if(!tile)return null;
+    const key=(tool==='water-rising'?'r,':'f,')+tile.key;
+    return {...season7WaterKey(key),diagonal:season7ManualCorner(key)};
+  }
+  return season7WaterAt(sx,sy,limit);
+}
+function season7EditWater(tool,tile,sx,sy){
+  if(!season7CanMark()||HOST_POLICY.season7FacilitiesEditable===false)return;
+  const wall=season7WaterTarget(tool,tile,sx,sy);
+  if(!wall)return season7PlacementFeedback(tool==='water'?'칸 사이의 격자선을 눌러 주세요.':'수로 위를 눌러 주세요.');
+  const {key,edges=[key]}=wall,gates=season7WaterwayGates(S.cells);
+  if(edges.some(edge=>gates.has(edge)))return season7PlacementFeedback('관문이 있는 수로입니다. 관문을 먼저 옮기거나 지워 주세요.');
+  let message;
+  if(tool==='erase-pass'){
+    if(!season7IsPass(S.walls[key]))return season7PlacementFeedback('샛길이 있는 부분을 눌러 주세요.');
+    S.walls[key]=season7WaterType(S.walls[key],false);message='샛길을 지우고 수로를 연결했습니다.';
+  }else if(tool==='erase-water'){
+    if(edges.some(edge=>season7IsPass(S.walls[edge])))return season7PlacementFeedback('샛길을 먼저 지워 주세요.');
+    for(const edge of edges)delete S.walls[edge];
+    message='수로 한 구간을 지웠습니다.';
+  }else{
+    if(S.walls[key]){
+      // A legacy diagonal may still occupy two invisible grid edges. Preserve the
+      // diagonal as one independent segment before adding either straight edge.
+      const corner=SEASON7_WATERWAY_CORNERS.find(item=>item.edges.includes(key));
+      if(!corner)return season7PlacementFeedback('이미 수로가 있는 구간입니다.');
+      const [x,y]=corner.tile.split(',').map(Number);
+      const existing=season7WaterwayEdgeAt(...toScreen((x+.5)*CELL,(y+.5)*CELL));
+      if(!existing?.edges.includes(key))return season7PlacementFeedback('이미 수로가 있는 구간입니다.');
+      if(corner.edges.some(edge=>season7IsPass(S.walls[edge])))return season7PlacementFeedback('샛길을 먼저 지워 주세요.');
+      const rise=(corner.end[0]-corner.start[0])*(corner.end[1]-corner.start[1])<0;
+      S.walls[(rise?'r,':'f,')+corner.tile]='mountain';
+      for(const edge of corner.edges)delete S.walls[edge];
+    }
+    if(wall.diagonal){
+      const center=toScreen((tile.gx+.5)*CELL,(tile.gy+.5)*CELL);
+      if(season7WaterwayEdgeAt(...center))return season7PlacementFeedback('이 칸에 이미 대각선 수로가 있습니다.');
+      season7KeepStraightEdges(tile.key);
+    }
+    S.walls[key]=season7NewWater(key);message='수로를 추가했습니다.';
+  }
+  // Each tap is a distinct undo step, even when tracing several edges quickly.
+  historyLastRecordAt=0;commit();historyLastRecordAt=0;
+  season7PlacementFeedback(message);
 }
 function season7GateSlot(wall, reserved){
   const {o,x,y}=wall,dx=o==='h'?1:0,dy=1-dx;
@@ -99,8 +151,8 @@ function removeSeason7Facility(key){
   const entry=S.cells[key];
   if(!entry?.poi)return;
   if(season7FacilityDeletionLocked()){toast('시설 삭제가 잠겨 있습니다.');return;}
-  if(entry.poi==='gate'&&!season7GateSegment(entry)&&/^[hv],\d+,\d+$/.test(entry.edge||'')&&!S.walls[entry.edge]){
-    S.walls[entry.edge]=entry.waterBefore==='pass'?'pass':'mountain';
+  if(entry.poi==='gate'&&season7WaterKey(entry.edge)&&!S.walls[entry.edge]){
+    S.walls[entry.edge]=season7WaterType(entry.waterBefore,season7IsPass(entry.waterBefore));
   }
   const detail=S.tacticalMaps[entry.battleId];
   if(detail?.sourceKey===key)detail.sourceKey=null;
@@ -178,6 +230,7 @@ function season7OverviewPosition(poi,tile,sx,sy,entry){
 }
 function placeSeason7Overview(placement,tile,sx,sy){
   const {poi,sub}=placement;
+  if(SEASON7_WATER_TOOLS.has(poi))return season7EditWater(poi,tile,sx,sy);
   if(poi==='rotate-gate')return rotateSeason7Gate(placement.heading,sx,sy);
   if(poi==='gate'||poi==='pass'){
     const wall=season7WaterAt(sx,sy);
@@ -186,8 +239,8 @@ function placeSeason7Overview(placement,tile,sx,sy){
       return season7PlacementFeedback('이 위치에는 관문이 있습니다.');
     }
     if(poi==='pass'){
-      if(S.walls[wall.key]==='pass')return season7PlacementFeedback('이미 샛길이 있는 위치입니다.');
-      S.walls[wall.key]='pass';commit();
+      if(season7IsPass(S.walls[wall.key]))return season7PlacementFeedback('이미 샛길이 있는 위치입니다.');
+      S.walls[wall.key]=season7WaterType(S.walls[wall.key],true);commit();
       return season7PlacementFeedback('샛길을 표시했습니다.');
     }
     const key=season7GateSlot(wall);
@@ -195,7 +248,7 @@ function placeSeason7Overview(placement,tile,sx,sy){
     const diagonal=wall.diagonal;
     const [x,y]=diagonal?diagonal.start.map((value,index)=>(value+diagonal.end[index])/2):
       wall.o==='h'?[wall.x+.5,wall.y]:[wall.x,wall.y+.5];
-    const entry={poi,sub,edge:wall.key,orientation:wall.o,anchor:'v',ally:null,lvl:0,size:1,
+    const entry={poi,sub,edge:wall.key,orientation:wall.o==='v'?'v':'h',anchor:'v',ally:null,lvl:0,size:1,
       coordX:clamp(Math.round(x/GRID*COORD_MAX),1,COORD_MAX),coordY:clamp(Math.round((1-y/GRID)*COORD_MAX),1,COORD_MAX)};
     if(diagonal)entry.diagonal=diagonal;
     else{entry.waterBefore=S.walls[wall.key];delete S.walls[wall.key];}

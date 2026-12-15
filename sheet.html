@@ -2769,6 +2769,20 @@ body.migration-tab-open footer{display:none!important}
   border:1px solid #64785d;border-radius:8px;background:#202c24;box-shadow:0 6px 20px #0008;
 }
 .season7-facility-panel>:is(aside,p){grid-column:1/-1;margin:0;color:#c8d2be}
+.season7-water-tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.season7-mode-tabs .season7-water-tools button{
+  display:flex;align-items:center;justify-content:center;gap:7px;padding:4px;
+  color:#d9f1ef;background:#213737;border-color:#456b68;white-space:nowrap
+}
+.season7-water-tools button::before{
+  content:"";width:16px;height:6px;background:#83c3bd;border-block:2px solid #43848b;box-sizing:border-box
+}
+.season7-water-tools [data-season7-poi="water-rising"]::before{transform:rotate(-45deg)}
+.season7-water-tools [data-season7-poi="water-falling"]::before{transform:rotate(45deg)}
+.season7-mode-tabs :is(.season7-water-tools,.season7-erase-panel,.season7-gate-types) button[aria-pressed="true"]{
+  border-color:var(--s7-active);background:#393327;color:#f4dca8
+}
+.season7-water-tools small{grid-column:1/-1;font-size:.78rem;line-height:1.35;color:#b9cec8;word-break:keep-all}
 .season7-facility-panel .season7-level-help{padding:2px 3px;font-size:.78rem;line-height:1.45;word-break:keep-all}
 .season7-facility-reference{display:grid;gap:4px}
 .season7-facility-reference summary{padding:8px;min-height:36px;cursor:pointer;color:#e8efdf}
@@ -2784,8 +2798,16 @@ body.migration-tab-open footer{display:none!important}
   background:#161f19;color:#edf3e7;font:inherit;font-size:16px;
 }
 .season7-mode-tabs #season7GateRotate{align-self:end;line-height:1.2;white-space:normal;word-break:keep-all}
+.season7-gate-header{grid-column:1/-1;display:flex;align-items:center;gap:12px}
+.season7-gate-header strong{font-size:.9rem}
+.season7-gate-types{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.season7-mode-tabs .season7-gate-types button{
+  min-width:0;padding:4px 2px;border-top:3px solid var(--gate-accent);word-break:keep-all;line-height:1.2
+}
+.season7-gate-types button:last-child{grid-column:1/-1}
+.season7-mode-tabs #season7FacilityLock{align-self:end;padding-inline:4px;word-break:keep-all;line-height:1.2}
 .season7-facility-choices{
-  grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
 }
 .season7-mode-tabs .season7-facility-choices button{
   display:grid;grid-template-rows:32px auto;justify-items:center;align-content:start;gap:4px;
@@ -2793,6 +2815,11 @@ body.migration-tab-open footer{display:none!important}
   text-align:center;overflow-wrap:anywhere;word-break:keep-all;
 }
 .season7-facility-choices canvas{display:block;width:32px;height:32px}
+.season7-facility-choices [aria-controls="season7GatePanel"]{position:relative}
+.season7-facility-choices [aria-controls="season7GatePanel"]::after{
+  content:"";position:absolute;top:10px;right:10px;width:6px;height:6px;
+  border-right:2px solid #b8c8b6;border-top:2px solid #b8c8b6;transform:rotate(45deg)
+}
 .season7-facility-choices button[aria-pressed="true"]{border-color:#d7b87f;color:#ffdfa4}
 .season7-shared-menu{flex:0 0 auto}
 .season7-shared-menu:not([open])>.season7-shared-panel,.season7-erase-menu:not([open])>.season7-erase-panel{display:none}
@@ -2802,8 +2829,8 @@ body.migration-tab-open footer{display:none!important}
   border:1px solid var(--s7-line);border-radius:8px;background:#202c24;box-shadow:0 6px 20px #0008;
 }
 .season7-shared-panel{width:min(365px,calc(100% - 16px))}
-.season7-erase-panel{width:min(210px,calc(100% - 16px))}
-.season7-mode-tabs .season7-erase-panel button{text-align:left}
+.season7-erase-panel{width:min(294px,calc(100% - 16px));grid-template-columns:repeat(2,minmax(0,1fr))}
+.season7-erase-panel #season7FacilityErase{grid-column:1/-1}
 .season7-shared-panel label{display:block;margin-bottom:3px;font-weight:650}
 .season7-shared-panel :is(select,input){
   width:100%;min-width:0;min-height:44px;font-size:16px;color-scheme:dark;
@@ -2848,7 +2875,6 @@ body.migration-tab-open footer{display:none!important}
   .season7-mode-tabs #season7PaintToggle{width:74px;padding-inline:5px}
   .season7-mode-tabs .season7-facility-menu>summary{width:62px;padding-inline:3px}
   .season7-mode-tabs #season7FacilityFinish{padding-inline:5px}
-  .season7-facility-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:374px){
   .season7-mode-tabs .season7-view-tabs button{width:52px;padding-inline:3px;white-space:normal;word-break:keep-all}
@@ -3764,24 +3790,35 @@ body.mem-modal-open{overflow:hidden}
           <div id="season7FacilityControls" class="season7-facility-controls" hidden>
             <details id="season7FacilityMenu" class="season7-facility-menu">
               <summary>시설 배치</summary>
-              <div class="season7-facility-panel">
-                <label id="season7FacilityGateLabel" for="season7FacilityGate" hidden>관문 종류
-                  <select id="season7FacilityGate"></select>
-                </label>
-                <label for="season7GateDirection">관문 방향
-                  <select id="season7GateDirection"></select>
-                </label>
+              <div id="season7FacilityPanel" class="season7-facility-panel">
+                <div class="season7-water-tools" role="group" aria-label="수로 그리기" aria-describedby="season7WaterHelp">
+                  <button type="button" data-season7-poi="water" title="수로를 그릴 격자선을 누르세요.">격자 수로</button>
+                  <button type="button" data-season7-poi="water-rising" title="왼쪽 아래에서 오른쪽 위로 수로를 그릴 칸을 누르세요.">수로 ↗</button>
+                  <button type="button" data-season7-poi="water-falling" title="왼쪽 위에서 오른쪽 아래로 수로를 그릴 칸을 누르세요.">수로 ↘</button>
+                  <small id="season7WaterHelp">가로와 세로는 격자선 위를, 대각선은 칸 안을 누르세요.</small>
+                </div>
                 <label id="season7FacilityLevelLabel" for="season7FacilityLevel" hidden>다음 배치 레벨
                   <select id="season7FacilityLevel"></select>
                 </label>
-                <button id="season7GateRotate" type="button">기존 관문 방향 바꾸기</button>
+                <button id="season7FacilityLock" type="button" aria-pressed="false">시설 삭제 잠금</button>
                 <div id="season7FacilityChoices" class="season7-facility-choices" role="group" aria-label="배치할 시설"></div>
                 <p class="season7-level-help">배치한 시설은 맵 이동에서 선택한 뒤 오른쪽 위에서 레벨을 바꿀 수 있습니다.</p>
-                <button id="season7FacilityLock" type="button" aria-pressed="false">시설 삭제 잠금</button>
                 <aside class="season7-facility-reference">
                   <details><summary>진영 안내</summary><ul id="season7FactionGuide"></ul></details>
                   <details><summary>시설 역할</summary><dl id="season7FacilityGuide"></dl></details>
                 </aside>
+              </div>
+              <div id="season7GatePanel" class="season7-facility-panel" hidden>
+                <div class="season7-gate-header">
+                  <button id="season7GateBack" type="button">← 시설 목록</button>
+                  <strong id="season7FacilityGateLabel">관문 종류 선택</strong>
+                </div>
+                <div id="season7FacilityGate" class="season7-gate-types" role="group" aria-labelledby="season7FacilityGateLabel"></div>
+                <label for="season7GateDirection">관문 방향
+                  <select id="season7GateDirection"></select>
+                </label>
+                <button id="season7GateRotate" type="button">기존 관문 방향 바꾸기</button>
+                <p class="season7-level-help">방향과 종류를 고른 뒤 수로 위를 누르세요. 맵 이동을 누를 때까지 같은 관문을 계속 배치할 수 있습니다.</p>
               </div>
             </details>
             <button id="season7FacilityFinish" type="button" title="맵 이동 (Esc)" hidden>맵 이동</button>
@@ -3791,8 +3828,10 @@ body.mem-modal-open{overflow:hidden}
             <summary>지우기</summary>
             <div class="season7-erase-panel">
               <button id="season7PaintErase" type="button">영역 지우기</button>
-              <button id="season7FacilityErase" type="button">시설 지우기</button>
               <button id="season7ArrowErase" type="button">화살표 지우기</button>
+              <button id="season7FacilityErase" type="button">시설 지우기</button>
+              <button id="season7WaterErase" type="button" data-season7-poi="erase-water" title="지울 수로 구간을 누르세요.">수로 지우기</button>
+              <button id="season7PassErase" type="button" data-season7-poi="erase-pass" title="샛길을 눌러 수로를 다시 이으세요.">샛길 지우기</button>
             </div>
           </details>
         </div>
@@ -9805,13 +9844,13 @@ init();
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./season7-shared.js?v=20261211-5"></script>
 <script src="./season7-progress.js?v=20261211-5"></script>
-<script src="./season7-tile-detail.js?v=20261215-1"></script>
+<script src="./season7-tile-detail.js?v=20261215-2"></script>
 <script src="./season7-world.js?v=20261209-3"></script>
-<script src="./season7-facility-view.js?v=20261215-1"></script>
-<script src="./season7-waterways.js?v=20261211-3"></script>
-<script src="./season7-overview-placement.js?v=20261215-1"></script>
+<script src="./season7-facility-view.js?v=20261215-2"></script>
+<script src="./season7-waterways.js?v=20261215-2"></script>
+<script src="./season7-overview-placement.js?v=20261215-2"></script>
 <script src="./season7-overview-arrows.js?v=20261211-3"></script>
-<script src="./season7-editor.js?v=20261215-1"></script>
+<script src="./season7-editor.js?v=20261215-2"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

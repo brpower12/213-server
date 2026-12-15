@@ -8,12 +8,14 @@
       .season7-local #tools #btnSeason7LinkedBattle[hidden],
       .season7-local.host-view-only :is(#iEmptyCapture,#btnTactical,#btnBattleNew,.battle-del){display:none!important}
       .season7-local .season7-marker-tools{display:flex;align-items:center;gap:4px;position:absolute;top:42px;right:12px;z-index:8;color:#f2eddc;font-size:12px}
-      .season7-local #season7MarkerLevel{width:auto;min-height:44px;max-width:45vw;padding:0 6px;border:1px solid #ad9063;border-radius:7px;background:#393327;color:#f4dca8;font:inherit;font-size:16px;font-weight:650;cursor:pointer}
-      .season7-local #season7MarkerLevel:focus-visible{outline:2px solid #d8bb82;outline-offset:2px}
+      .season7-local .season7-marker-tools:has(details[open]){z-index:20}
+      .season7-local .season7-marker-tools select{width:auto;min-height:44px;max-width:48vw;padding:0 6px;border:1px solid #ad9063;border-radius:7px;background:#393327;color:#f4dca8;font:inherit;font-size:16px;font-weight:650;cursor:pointer}
+      .season7-local .season7-marker-tools select:focus-visible{outline:2px solid #d8bb82;outline-offset:2px}
       .season7-local .season7-marker-tools [hidden]{display:none!important}
       @media(max-width:760px){
         .season7-local.season7-overview #toast{top:auto;bottom:8px;width:max-content;max-width:90%;padding:6px 10px;font-size:12px}
-        .season7-local.season7-overview .season7-marker-tools:has(#season7MarkerLevel:not([hidden])){top:5px;right:5px}
+        .season7-local.season7-overview .season7-marker-tools:has(:is(#season7MarkerLevel,#season7MarkerGate):not([hidden])){top:5px;right:5px}
+        .season7-local.season7-overview #stage:has(#season7MarkerGate:not([hidden])) #coordread{display:none!important}
         .season7-local.season7-overview #stage:has(#season7MarkerLevel:not([hidden])) #coordread{
           top:6px!important;left:5px!important;right:auto!important;max-width:calc(100% - 216px);
           white-space:normal;overflow-wrap:anywhere;line-height:1.3;padding:5px;letter-spacing:0
@@ -23,32 +25,47 @@
       .season7-local #season7MarkerScale summary{list-style:none}
       .season7-local #season7MarkerScale summary::-webkit-details-marker{display:none}
       .season7-local #season7MarkerScale[open] summary{border-color:#d8bb82}
-      .season7-local .season7-marker-scale-panel{position:absolute;top:calc(100% + 4px);right:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 5ch;align-items:center;gap:6px;padding:7px;width:min(216px,calc(100vw - 26px));border:1px solid #536254;border-radius:8px;background:#222d28}
+      .season7-local .season7-marker-scale-panel{position:absolute;top:calc(100% + 4px);right:0;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 78px;align-items:center;gap:4px 8px;padding:7px;width:min(248px,calc(100vw - 26px));border:1px solid #536254;border-radius:8px;background:#222d28}
       .season7-local #season7MarkerScale:not([open]) .season7-marker-scale-panel{display:none}
       .season7-local #season7MarkerScaleName{grid-column:1/-1;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
       .season7-local #season7MarkerScaleRange{width:100%;min-width:0;min-height:44px;margin:0;accent-color:#d8bb82}
-      .season7-local #season7MarkerScaleOutput{text-align:right;font-variant-numeric:tabular-nums}
-      .season7-local #season7MarkerScaleReset{grid-column:1/-1}
+      .season7-local .season7-scale-value{display:flex;align-items:center;gap:3px;margin:0;color:#d8bb82;font-weight:700}
+      .season7-local #season7MarkerScaleNumber{box-sizing:border-box;width:62px;height:44px;padding:0 3px;border-radius:6px;border:1px solid #86907e;background:#17221d;color:#fff1c8;font-size:16px;text-align:center;font-variant-numeric:tabular-nums}
+      .season7-local #season7MarkerScaleNumber:invalid{border-color:#e99484}
+      .season7-local #season7MarkerScale #season7MarkerScaleApply{border-color:#ad9063;background:#393327;color:#f4dca8}
       .season7-local #season7MarkerScale :is(summary,input,button):focus-visible{outline:2px solid #d8bb82;outline-offset:2px}
+      @media(max-width:760px){
+        .season7-local .season7-marker-scale-panel{
+          grid-template-columns:minmax(0,1fr) 76px auto auto;gap:5px;width:min(355px,calc(100vw - 36px));padding:4px
+        }
+        .season7-local #season7MarkerScaleName{display:none}
+        .season7-local #season7MarkerScale button{min-width:44px;padding-inline:5px;white-space:nowrap}
+        .season7-local #season7MarkerScaleNumber{width:58px}
+      }
     </style></head>`);
     replace(/(<div class="tools" id="tools">)/,
       '$1\n        <button class="tool-button world-only view-button" id="btnSeason7LinkedBattle" type="button" disabled>구역 또는 관문 선택</button>');
     replace(/(<div class="coordread" id="coordread">칸 —<\/div>)/,`$1
         <div class="season7-marker-tools">
           <select id="season7MarkerLevel" aria-label="선택한 시설 레벨" hidden></select>
+          <select id="season7MarkerGate" aria-label="선택한 관문 종류" hidden></select>
           <details id="season7MarkerScale" hidden>
             <summary>표식 크기</summary>
             <div class="season7-marker-scale-panel">
               <label id="season7MarkerScaleName" for="season7MarkerScaleRange"></label>
               <input id="season7MarkerScaleRange" type="range" min="50" max="150" step="1" value="100" aria-label="표식 크기">
-              <output id="season7MarkerScaleOutput" for="season7MarkerScaleRange">100%</output>
+              <label class="season7-scale-value"><input id="season7MarkerScaleNumber" type="number" min="50" max="150" step="1" inputmode="numeric" enterkeyhint="done" required value="100" aria-label="표식 크기 백분율" title="50~150% 정수 입력">%</label>
+              <output id="season7MarkerScaleOutput" for="season7MarkerScaleRange season7MarkerScaleNumber" hidden>100%</output>
               <button id="season7MarkerScaleReset" type="button">기본 크기</button>
+              <button id="season7MarkerScaleApply" type="button">적용</button>
             </div>
           </details>
         </div>`);
 
     replace(/function createBattleMap\(sourceKey=null\)\{/,`let season7WorldViewport=null,season7ReturningToWorld=0;
 const season7MarkerLevel=document.getElementById("season7MarkerLevel");
+const season7MarkerGate=document.getElementById("season7MarkerGate");
+const season7MarkerScaleNumber=document.getElementById("season7MarkerScaleNumber");
 const season7MarkerScaleMenu=document.getElementById("season7MarkerScale");
 const season7MarkerScaleName=document.getElementById("season7MarkerScaleName");
 const season7MarkerScaleRange=document.getElementById("season7MarkerScaleRange");
@@ -101,8 +118,18 @@ season7MarkerLevel.addEventListener("change",()=>{
   season7SetLevel(cell,season7MarkerLevel.value);
   updateSeason7MarkerScale();
 });
+season7MarkerGate.addEventListener("change",()=>{
+  const cell=season7EditableMarker(),sub=season7MarkerGate.value;
+  if(season7MarkerGate.hidden||cell?.poi!=="gate"||season7MarkerScaleTarget?.cell!==cell||
+     season7MarkerScaleTarget.key!==selKey||!POI_BY.gate.sub.includes(sub)||cell.sub===sub)return;
+  cell.sub=sub;
+  historyLastRecordAt=0;commit();historyLastRecordAt=0;
+  renderInspector();renderBattleList();renderPoints();
+  toast(sub+" 적용");
+});
 function season7ShowMarkerScale(percent){
   season7MarkerScaleRange.value=String(percent);
+  season7MarkerScaleNumber.value=String(percent);
   season7MarkerScaleOutput.value=percent+"%";
 }
 function clearSeason7MarkerScalePreview(){
@@ -122,7 +149,12 @@ function updateSeason7MarkerScale(){
   }
   season7MarkerScaleMenu.hidden=!cell;
   season7MarkerLevel.hidden=!cell||!overview||!SEASON7_PLACEMENT_LEVELS[cell.poi]?.length;
+  season7MarkerGate.hidden=!overview||cell?.poi!=="gate";
   if(!cell)return;
+  if(!season7MarkerGate.hidden){
+    if(!season7MarkerGate.options.length)season7MarkerGate.replaceChildren(...POI_BY.gate.sub.map(name=>new Option(name,name)));
+    season7MarkerGate.value=cell.sub||POI_BY.gate.sub[0];
+  }
   if(!season7MarkerLevel.hidden){
     const shortName=cell.poi==="season7_crystal"?"크리스털":POI_BY[cell.poi].short;
     if(season7MarkerLevel.dataset.poi!==cell.poi||Number(season7MarkerLevel.value)!==cell.lvl){
@@ -151,20 +183,46 @@ function saveSeason7MarkerScale(percent){
   if(cell.markerScale===next){if(hadPreview)draw();return;}
   if(next===undefined)delete cell.markerScale;
   else cell.markerScale=next;
-  commit();
+  historyLastRecordAt=0;commit();historyLastRecordAt=0;
+  if(percent>100){
+    const marker=season7WorldMarkers(toScreen,CELL*S.view.scale).find(item=>item.key===selKey);
+    if(marker&&marker.scaleLimited)toast("옆 시설과 겹치지 않는 크기까지만 표시합니다.");
+  }
 }
-season7MarkerScaleRange.addEventListener("input",()=>{
+function previewSeason7MarkerScale(percent){
   if(!activeSeason7MarkerScale())return;
-  const percent=Number(season7MarkerScaleRange.value);
   season7FacilityScalePreview={key:selKey,percent};
-  season7MarkerScaleOutput.value=percent+"%";
+  season7ShowMarkerScale(percent);
   draw();
+}
+function applySeason7ScaleNumber(){
+  const cell=activeSeason7MarkerScale();
+  if(!cell)return;
+  if(!season7MarkerScaleNumber.validity.valid){
+    clearSeason7MarkerScalePreview();
+    season7ShowMarkerScale(season7FacilityScalePercent(cell));
+    toast("50~150 사이의 정수를 입력해 주세요.");
+    return;
+  }
+  saveSeason7MarkerScale(season7MarkerScaleNumber.valueAsNumber);
+}
+season7MarkerScaleNumber.addEventListener("focus",()=>season7MarkerScaleNumber.select());
+season7MarkerScaleNumber.addEventListener("input",()=>{
+  if(season7MarkerScaleNumber.validity.valid)previewSeason7MarkerScale(season7MarkerScaleNumber.valueAsNumber);
+  else clearSeason7MarkerScalePreview();
 });
+season7MarkerScaleNumber.addEventListener("keydown",event=>{
+  if(event.key==="Enter"){event.preventDefault();applySeason7ScaleNumber();season7MarkerScaleNumber.select();}
+});
+season7MarkerScaleNumber.addEventListener("change",applySeason7ScaleNumber);
+document.getElementById("season7MarkerScaleApply").addEventListener("click",applySeason7ScaleNumber);
+season7MarkerScaleRange.addEventListener("input",()=>previewSeason7MarkerScale(season7MarkerScaleRange.valueAsNumber));
 season7MarkerScaleRange.addEventListener("change",()=>saveSeason7MarkerScale(Number(season7MarkerScaleRange.value)));
 document.getElementById("season7MarkerScaleReset").addEventListener("click",()=>saveSeason7MarkerScale(100));
 for(const type of ["pointerdown","pointermove","pointerup","pointercancel","dblclick","wheel","keydown"]){
   season7MarkerScaleMenu.addEventListener(type,event=>event.stopPropagation());
   season7MarkerLevel.addEventListener(type,event=>event.stopPropagation());
+  season7MarkerGate.addEventListener(type,event=>event.stopPropagation());
 }
 season7MarkerScaleRange.addEventListener("pointercancel",()=>{
   clearSeason7MarkerScalePreview();updateSeason7MarkerScale();
@@ -173,7 +231,10 @@ season7MarkerScaleMenu.addEventListener("toggle",()=>{
   if(!season7MarkerScaleMenu.open){clearSeason7MarkerScalePreview();updateSeason7MarkerScale();}
 });
 document.addEventListener("pointerdown",event=>{
-  if(season7MarkerScaleMenu.open&&!season7MarkerScaleMenu.contains(event.target))closeSeason7MarkerScale();
+  if(season7MarkerScaleMenu.open&&!season7MarkerScaleMenu.contains(event.target)){
+    if(document.activeElement===season7MarkerScaleNumber)applySeason7ScaleNumber();
+    closeSeason7MarkerScale();
+  }
 },true);
 document.addEventListener("keydown",event=>{
   if(event.key!=="Escape"||!season7MarkerScaleMenu.open)return;
