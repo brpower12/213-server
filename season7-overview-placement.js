@@ -17,6 +17,7 @@ function season7ChangeFacilityLock(locked){
   }
 }
 function season7CanRestoreHistory(raw){
+  if(!HOST_POLICY.configured||!HOST_POLICY.workspaceCanEdit)return false;
   if(!season7FacilityDeletionLocked())return true;
   const cells=JSON.parse(raw).cells||{};
   if(Object.entries(S.cells).some(([key,cell])=>cell?.poi&&cells[key]?.poi!==cell.poi)){
@@ -35,7 +36,7 @@ function season7PlacementCommand(data){
     setSeason7Brush('',null);return;
   }
   const levels=SEASON7_PLACEMENT_LEVELS[data.poi]||[],level=Number(data.level);
-  const placement={poi:data.poi,level:levels.includes(level)?level:null,sub:null,heading:season7GateHeading(data.heading),requestId:data.requestId};
+  const placement={poi:data.poi,level:levels.includes(level)?level:levels[0]??null,sub:null,heading:season7GateHeading(data.heading),requestId:data.requestId};
   if(data.poi==='gate'){
     if(!POI_BY.gate.sub.includes(data.sub))return;
     placement.sub=data.sub;
@@ -209,6 +210,15 @@ function placeSeason7Overview(placement,tile,sx,sy){
   if(poi==='supreme'&&Object.values(S.cells).some(item=>item?.poi===poi)){
     return season7PlacementFeedback('지도에 방주 코어가 이미 있습니다.');
   }
+  const canLevel=SEASON7_PLACEMENT_LEVELS[poi]?.length>0;
+  if(canLevel){
+    const hit=siteAtScreen(sx,sy,true);
+    if(S.cells[hit]?.poi===poi){
+      selKey=hit;selWorldLabelId=null;
+      season7WorldReadout(tile,sx,sy);renderInspector();draw();
+      return season7PlacementFeedback(definition.name+' 선택 / 오른쪽 위에서 레벨을 바꿀 수 있습니다.');
+    }
+  }
   const entry={poi,sub:null,ally:null,lvl:placement.level??definition.lvlBase,size:1};
   const key=season7OverviewPosition(poi,tile,sx,sy,entry);
   if(!key)return season7PlacementFeedback('이 칸에 시설을 더 놓을 공간이 없습니다.');
@@ -235,7 +245,7 @@ function placeSeason7Overview(placement,tile,sx,sy){
   normalizeFacilityLevel(entry);
   S.cells[key]=entry;selWorldLabelId=null;selKey=key;
   season7WorldReadout(tile,sx,sy);commit();renderInspector();renderBattleList();
-  season7PlacementFeedback(definition.name+' 배치 완료',poi==='supreme');
+  season7PlacementFeedback(definition.name+(canLevel?' Lv.'+entry.lvl:'')+' 배치 완료',poi==='supreme');
 }
 function applySeason7Tile(e){`);
     replace(/function setSeason7Brush\(mode,ally\)\{\s*season7Brush=\{mode,ally\}/,
@@ -275,6 +285,9 @@ function applySeason7Tile(e){`);
   }`);
     replace(/if\(poi==="supreme"\)\{\n    key=/,
       'if(poi==="supreme"){\n    if(season7FacilityDeletionLocked()&&Object.values(S.cells).some(cell=>cell?.poi==="supreme")){toast("시설 삭제가 잠겨 있습니다.");return;}\n    key=');
+    // Each successful load begins an independent history, including blank personal drafts.
+    replace(/(function (?:loadExternalState|resetExternalState)\([^)]*\)\{[\s\S]*?)return integrationSummary\(\);/g,
+      '$1resetHistory();return integrationSummary();');
     const lockedGuard='if(season7FacilityDeletionLocked()){toast("시설 삭제가 잠겨 있습니다.");return;}';
     replace(/if\(!undoStack\.length\)return;\n  const current=/,
       'if(!undoStack.length||!season7CanRestoreHistory(undoStack.at(-1)))return;\n  const current=');

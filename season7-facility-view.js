@@ -103,13 +103,22 @@
         return;
       }
       case 'market':
-        rect('#a2794b', -8, -1, 16, 9);
-        rect('#514335', -5, 1, 10, 5);
-        poly('#3977ad', [[-9,0],[-8,-4],[-5,-7],[-1,-9],[3,-8],[7,-5],[9,0]]);
-        poly('#80bfd8', [[-6,-3],[-4,-6],[-1,-8],[2,-7],[3,-5],[-1,-3]]);
-        rect('#ceae6a', -9, 0, 18, 2);
-        rect('#f9d479', 0, 2, 8, 4);
-        rect('#a4773b', 2, 3, 4, 1.5);
+        // The blue dome and its brass ribs stay visible above the level badge.
+        poly('#182e31', [[-10,2],[-7,-1],[7,-1],[10,2],[10,6],[6,9],[-6,9],[-10,6]]);
+        poly('#997858', [[-9,1],[9,1],[9,5],[5,8],[-5,8],[-9,5]]);
+        rect('#dfc59a', -7.5, .7, 3.3, 5.2);
+        rect('#b59877', 4.2, .7, 3.3, 5.2);
+        rect('#473b30', -3.5, 2, 7, 5);
+        rect('#cf9440', -4.6, 1.4, 9.2, 2);
+        poly('#204965', [[-9.5,0],[-8,-4.8],[-4,-8],[0,-9],[4,-8],[8,-4.8],[9.5,0],[6,2],[-6,2]]);
+        poly('#387da6', [[-8.6,-.5],[-7.2,-4.2],[-3.7,-7],[0,-8],[3.7,-7],[6.7,-4],[7.5,-.5],[4,.8],[-5,.8]]);
+        poly('#84cfe4', [[-8,-1],[-6.4,-4.2],[-3,-6.5],[.6,-7.4],[-2.3,-4.5],[-4.1,-1]]);
+        for (const side of [-1, 1]) {
+          poly(side<0?'#ffdb93':'#bb9258', [[side*1.4,-7.7],[side*2.7,-7.4],[side*5,-3.5],[side*5.9,.5],[side*4.7,.5],[side*4,-3.3]]);
+        }
+        oval('#ba8747', 0, -8, 2.9, 1.6);
+        oval('#ffe5ae', 0, -8.5, 2, .8);
+        poly('#ecc279', [[-9.5,-1],[-5,0],[5,0],[9.5,-1],[9.5,.9],[5,2],[-5,2],[-9.5,.9]]);
         return;
       case 'supreme':
         oval('#46463a', 0, 5.2, 10.1, 4.5);
@@ -158,12 +167,12 @@
   function icon(kind, variant = '') {
     const canvas = document.createElement('canvas');
     canvas.className = 'season7-facility-icon';
-    canvas.width = canvas.height = 28;
+    canvas.width = canvas.height = 64;
     canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.translate(14, 14);
-      ctx.scale(.84, .84);
+      ctx.translate(32, 32);
+      ctx.scale(1.92, 1.92);
       drawSeason7Symbol(ctx, kind, variant);
     }
     return canvas;
@@ -320,16 +329,19 @@ function drawSeason7Node(target,cell,cx,cy,size,rotation){
   const gateColor=cell.poi==='gate'?gateVariant(cell.sub||'').edge:'';
   drawSeason7Symbol(target,cell.poi,cell.sub,owner?.color,gateColor);
   target.restore();
-  if(size>=19&&!natural){
-    const label=markerLevelText(cell);
-    if(label){
-      target.save();
-      const font=Math.max(7,size*.18),baseline=cy+size*.24,maxWidth=size*.84;
-      target.font='800 '+font+'px sans-serif';target.textAlign='center';target.textBaseline='middle';
-      target.lineWidth=Math.max(2,font*.34);target.strokeStyle='#17241e';target.fillStyle='#fff3cc';
-      target.strokeText(label,cx,baseline,maxWidth);target.fillText(label,cx,baseline,maxWidth);
-      target.restore();
-    }
+  if(SEASON7_PLACEMENT_LEVELS[cell.poi]?.length&&size>=14){
+    const compact=size<22;
+    const label=compact?String(cell.lvl):markerLevelText(cell);
+    const font=Math.max(7,Math.min(22,size*(compact ? .43 : .33)));
+    const width=Math.min(size*.73,font*(label.length*.62+.45)),height=font*1.16;
+    const x=cx+(size*(natural ? .38 : .46)-width/2),y=cy+size*(natural ? .39 : .46)-height/2;
+    target.save();
+    target.fillStyle='#18251eef';
+    roundRectPath(target,x-width/2,y-height/2,width,height,height*.22);target.fill();
+    target.font='800 '+font+'px "Pretendard Variable",Pretendard,Arial,sans-serif';
+    target.textAlign='center';target.textBaseline='middle';target.fillStyle='#ffdf99';
+    target.fillText(label,x,y+font*.045,width*.88);
+    target.restore();
   }
 }
 function drawSeason7WorldMarkers(target,transform,cellSize,textScale=1){

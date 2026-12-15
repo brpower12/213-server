@@ -7,8 +7,18 @@
       .season7-local #tools #btnSeason7LinkedBattle:disabled{cursor:default;color:#a5afbb}
       .season7-local #tools #btnSeason7LinkedBattle[hidden],
       .season7-local.host-view-only :is(#iEmptyCapture,#btnTactical,#btnBattleNew,.battle-del){display:none!important}
-      .season7-local #season7MarkerScale{position:absolute;top:42px;right:12px;z-index:8;color:#f2eddc;font-size:12px}
-      .season7-local #season7MarkerScale[hidden]{display:none!important}
+      .season7-local .season7-marker-tools{display:flex;align-items:center;gap:4px;position:absolute;top:42px;right:12px;z-index:8;color:#f2eddc;font-size:12px}
+      .season7-local #season7MarkerLevel{width:auto;min-height:44px;max-width:45vw;padding:0 6px;border:1px solid #ad9063;border-radius:7px;background:#393327;color:#f4dca8;font:inherit;font-size:16px;font-weight:650;cursor:pointer}
+      .season7-local #season7MarkerLevel:focus-visible{outline:2px solid #d8bb82;outline-offset:2px}
+      .season7-local .season7-marker-tools [hidden]{display:none!important}
+      @media(max-width:760px){
+        .season7-local.season7-overview #toast{top:auto;bottom:8px;width:max-content;max-width:90%;padding:6px 10px;font-size:12px}
+        .season7-local.season7-overview .season7-marker-tools:has(#season7MarkerLevel:not([hidden])){top:5px;right:5px}
+        .season7-local.season7-overview #stage:has(#season7MarkerLevel:not([hidden])) #coordread{
+          top:6px!important;left:5px!important;right:auto!important;max-width:calc(100% - 216px);
+          white-space:normal;overflow-wrap:anywhere;line-height:1.3;padding:5px;letter-spacing:0
+        }
+      }
       .season7-local #season7MarkerScale :is(summary,button){display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 9px;border:1px solid #536254;border-radius:7px;background:#2b382f;color:inherit;font:inherit;cursor:pointer}
       .season7-local #season7MarkerScale summary{list-style:none}
       .season7-local #season7MarkerScale summary::-webkit-details-marker{display:none}
@@ -24,17 +34,21 @@
     replace(/(<div class="tools" id="tools">)/,
       '$1\n        <button class="tool-button world-only view-button" id="btnSeason7LinkedBattle" type="button" disabled>구역 또는 관문 선택</button>');
     replace(/(<div class="coordread" id="coordread">칸 —<\/div>)/,`$1
-        <details id="season7MarkerScale" hidden>
-          <summary>표식 크기</summary>
-          <div class="season7-marker-scale-panel">
-            <label id="season7MarkerScaleName" for="season7MarkerScaleRange"></label>
-            <input id="season7MarkerScaleRange" type="range" min="50" max="150" step="1" value="100" aria-label="표식 크기">
-            <output id="season7MarkerScaleOutput" for="season7MarkerScaleRange">100%</output>
-            <button id="season7MarkerScaleReset" type="button">기본 크기</button>
-          </div>
-        </details>`);
+        <div class="season7-marker-tools">
+          <select id="season7MarkerLevel" aria-label="선택한 시설 레벨" hidden></select>
+          <details id="season7MarkerScale" hidden>
+            <summary>표식 크기</summary>
+            <div class="season7-marker-scale-panel">
+              <label id="season7MarkerScaleName" for="season7MarkerScaleRange"></label>
+              <input id="season7MarkerScaleRange" type="range" min="50" max="150" step="1" value="100" aria-label="표식 크기">
+              <output id="season7MarkerScaleOutput" for="season7MarkerScaleRange">100%</output>
+              <button id="season7MarkerScaleReset" type="button">기본 크기</button>
+            </div>
+          </details>
+        </div>`);
 
     replace(/function createBattleMap\(sourceKey=null\)\{/,`let season7WorldViewport=null,season7ReturningToWorld=0;
+const season7MarkerLevel=document.getElementById("season7MarkerLevel");
 const season7MarkerScaleMenu=document.getElementById("season7MarkerScale");
 const season7MarkerScaleName=document.getElementById("season7MarkerScaleName");
 const season7MarkerScaleRange=document.getElementById("season7MarkerScaleRange");
@@ -46,6 +60,47 @@ function season7EditableMarker(){
   const cell=S.cells[selKey];
   return cell?.poi&&POI_BY[cell.poi]?cell:null;
 }
+function season7LevelOptions(poi,current,prefix=""){
+  const levels=SEASON7_PLACEMENT_LEVELS[poi]||[];
+  // Keep older drafts with out-of-range levels readable until an explicit edit.
+  const legacy=Number.isInteger(current)&&!levels.includes(current);
+  return (legacy?[current,...levels]:levels).map(value=>
+    '<option value="'+value+'"'+(value===current?' selected':'')+(levels.includes(value)?'':' disabled')+'>'+
+    prefix+'Lv.'+value+'</option>').join("");
+}
+function season7LevelField(id,poi,current){
+  return '<div class="field"><label for="'+id+'">시설 레벨</label><select id="'+id+'">'+
+    season7LevelOptions(poi,current)+'</select></div>';
+}
+function season7SetLevel(item,value){
+  const poi=item.poi||item.kind,level=Number(value);
+  if(!HOST_POLICY.configured||!HOST_POLICY.workspaceCanEdit||HOST_POLICY.season7FacilitiesEditable===false||
+      !SEASON7_PLACEMENT_LEVELS[poi]?.includes(level)||item.lvl===level)return;
+  if(S.mapMode==="world"){
+    if(item!==season7EditableMarker())return;
+    const map=S.tacticalMaps[item.battleId];
+    const main=map?.sourceKey===selKey&&map.structures?.find(st=>st.main&&st.kind===poi);
+    if(main)main.lvl=level;
+  }else{
+    const map=S.tacticalMaps[S.tacticalKey];
+    if(!HOST_POLICY.canEdit||item.id!==selTacticalId||!map?.structures.includes(item))return;
+    const source=battleParent(map);
+    if(item.main&&source?.poi===poi)source.lvl=level;
+  }
+  item.lvl=level;
+  // A quick correction must undo separately from the placement or next edit.
+  historyLastRecordAt=0;
+  commit();
+  historyLastRecordAt=0;
+  renderPoints();renderInspector();
+  toast(POI_BY[poi].name+" Lv."+level+" 적용");
+}
+season7MarkerLevel.addEventListener("change",()=>{
+  const cell=season7EditableMarker();
+  if(season7MarkerLevel.hidden||!cell||season7MarkerScaleTarget?.cell!==cell||season7MarkerScaleTarget.key!==selKey)return;
+  season7SetLevel(cell,season7MarkerLevel.value);
+  updateSeason7MarkerScale();
+});
 function season7ShowMarkerScale(percent){
   season7MarkerScaleRange.value=String(percent);
   season7MarkerScaleOutput.value=percent+"%";
@@ -66,7 +121,16 @@ function updateSeason7MarkerScale(){
     season7MarkerScaleTarget=cell?{cell,key:selKey,overview}:null;
   }
   season7MarkerScaleMenu.hidden=!cell;
+  season7MarkerLevel.hidden=!cell||!overview||!SEASON7_PLACEMENT_LEVELS[cell.poi]?.length;
   if(!cell)return;
+  if(!season7MarkerLevel.hidden){
+    const shortName=cell.poi==="season7_crystal"?"크리스털":POI_BY[cell.poi].short;
+    if(season7MarkerLevel.dataset.poi!==cell.poi||Number(season7MarkerLevel.value)!==cell.lvl){
+      season7MarkerLevel.dataset.poi=cell.poi;
+      season7MarkerLevel.innerHTML=season7LevelOptions(cell.poi,cell.lvl,shortName+" ");
+      season7MarkerLevel.setAttribute("aria-label","선택한 "+POI_BY[cell.poi].name+" 레벨");
+    }
+  }
   const name=(cell.poi==="gate"&&cell.sub)||POI_BY[cell.poi].name;
   if(season7MarkerScaleName.textContent!==name){
     season7MarkerScaleName.textContent=name;
@@ -100,6 +164,7 @@ season7MarkerScaleRange.addEventListener("change",()=>saveSeason7MarkerScale(Num
 document.getElementById("season7MarkerScaleReset").addEventListener("click",()=>saveSeason7MarkerScale(100));
 for(const type of ["pointerdown","pointermove","pointerup","pointercancel","dblclick","wheel","keydown"]){
   season7MarkerScaleMenu.addEventListener(type,event=>event.stopPropagation());
+  season7MarkerLevel.addEventListener(type,event=>event.stopPropagation());
 }
 season7MarkerScaleRange.addEventListener("pointercancel",()=>{
   clearSeason7MarkerScalePreview();updateSeason7MarkerScale();
@@ -234,6 +299,14 @@ function cellAt(sx,sy){`);
     replace(/if\(cell\)document\.getElementById\("coordread"\)\.textContent=`전체맵 \$\{cell\.gx\+1\}, \$\{cell\.gy\+1\}`;/,
       'if(cell)season7WorldReadout(cell,sx,sy);');
 
+    replace(/  if\(p\.levelMode==="fixed"\)levelHtml=/,
+      '  if(SEASON7_PLACEMENT_LEVELS[c.poi]?.length)levelHtml=season7LevelField("iLvl",c.poi,c.lvl);\n  else if(p.levelMode==="fixed")levelHtml=');
+    replace(/const lvl=g\("iLvl"\);if\(lvl&&!lvl\.disabled\)lvl\.onchange=e=>\{/,
+      '$&\n    if(SEASON7_PLACEMENT_LEVELS[c.poi]?.length){if(HOST_POLICY.canEdit)season7SetLevel(c,e.target.value);return;}');
+    replace(/else if\(sp\?\.sub\)stLevelHtml=/,
+      'else if(SEASON7_PLACEMENT_LEVELS[st.kind]?.length)stLevelHtml=season7LevelField("tLevel",st.kind,st.lvl);\n    $&');
+    replace(/if\(level\)level\.onchange=e=>\{st\.lvl=/,
+      'if(level)level.onchange=e=>{if(SEASON7_PLACEMENT_LEVELS[st.kind]?.length){season7SetLevel(st,e.target.value);return;}st.lvl=');
     replace(/function renderInspector\(\)\{/,`function renderInspector(){
   updateSeason7LinkedBattle();`);
     replace(/window\.dispatchEvent\(new CustomEvent\("nxt-map:host-policy"\)\);/,
@@ -251,7 +324,10 @@ function cellAt(sx,sy){`);
     replace(/selWorldLabelId=worldLabel\.id;selKey=null;worldLabelDrag=\{id:worldLabel\.id,sx,sy,x:worldLabel\.x,y:worldLabel\.y,moved:false\};/,
       'selWorldLabelId=worldLabel.id;selKey=null;if(HOST_POLICY.canEdit)worldLabelDrag={id:worldLabel.id,sx,sy,x:worldLabel.x,y:worldLabel.y,moved:false};');
     replace(/if\(hk&&S\.cells\[hk\]\?\.poi&&S\.cells\[hk\]\.poi!=="supreme"\)/,
-      'if(HOST_POLICY.canEdit&&hk&&S.cells[hk]?.poi&&S.cells[hk].poi!=="supreme")');
+      'if(HOST_POLICY.canEdit&&hk&&S.cells[hk]?.poi&&!["supreme","gate"].includes(S.cells[hk].poi))');
+    // Moving a marker must never detach a water crossing or an existing linked battle.
+    replace(/if\(cell&&src&&cell\.key!==siteDrag\.key&&!\(S\.cells\[cell\.key\]&&S\.cells\[cell\.key\]\.poi\)\)\{/,
+      'if(cell&&cell.key!==siteDrag.key&&S.cells[cell.key]?.battleId){toast("이미 전투맵이 연결된 구역입니다.");}\n      else $&');
     replace(/const moved=\{\.\.\.src\};delete moved\.edge;delete moved\.orientation;/,
       'const moved={...src};delete moved.edge;if(src.poi!=="gate")delete moved.orientation;');
     replace(/delete S\.cells\[siteDrag\.key\];S\.cells\[cell\.key\]=moved;selKey=cell\.key;/,

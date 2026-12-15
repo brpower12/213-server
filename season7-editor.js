@@ -60,6 +60,7 @@
   let session=null, geography=null, snapshotSeq=0, strategyEditing=false;
   let selectedAlliance='NXT', selectionOwner='';
   let paintMode='',paintAlliance='',paintRoster=[],placementKind='',placementRequest=0;
+  const placementLevels=new Map();
 
   async function loadGeography(){
     if(geography)return geography;
@@ -130,7 +131,7 @@
     place.gate.replaceChildren(gatePlaceholder,...gateOrder.map(id=>new Option(names.get(id),names.get(id))));
     gateDirection.replaceChildren(...[['auto','수로에 자동 정렬'],['horizontal','가로 ↔'],['vertical','세로 ↕'],['rising','대각선 ↗'],['falling','대각선 ↘']]
       .map(([value,label])=>new Option(label,value)));
-    place.level.replaceChildren(new Option('시설 기본값',''),...[1,2,3,4,5,6].map(level=>new Option(`Lv.${level}`,String(level))));
+    renderPlacementLevel();
     place.gatelabel.hidden=place.levellabel.hidden=false;
     renderPlacementChoices();
     const guide=document.getElementById('season7FactionGuide');
@@ -479,8 +480,32 @@ function cellAt(sx,sy){`);
     }));
   }
 
+  function renderPlacementLevel(){
+    if(!geography||place.level.dataset.poi===placementKind)return;
+    const choice=geography.placementTools.find(item=>item.poi===placementKind);
+    const levels=choice?.levels||[];
+    // Keep level-first placement available, but never carry a level across different tools.
+    const preset=!place.level.dataset.poi?Number(place.level.value):0;
+    place.level.dataset.poi=placementKind;
+    place.level.disabled=!!placementKind&&!levels.length;
+    const option=level=>new Option(`Lv.${level}`,String(level));
+    if(!placementKind){
+      const all=[...new Set(geography.placementTools.flatMap(item=>item.levels))].sort((a,b)=>a-b);
+      place.level.replaceChildren(new Option('시설 기본값',''),...all.map(option));
+    }else if(levels.length){
+      const level=levels.includes(preset)?preset:placementLevels.get(placementKind)??levels[0];
+      place.level.replaceChildren(...levels.map(option));
+      place.level.value=String(level);
+      placementLevels.set(placementKind,level);
+    }else{
+      const fixed={outpost_faction:1,home:7,supreme:7}[placementKind];
+      place.level.replaceChildren(new Option(fixed?`Lv.${fixed} 고정`:'레벨 없음',''));
+    }
+  }
+
   function renderPlacementControls(){
     place.controls.hidden=!canMarkTerritory()||!!session?.mapView;
+    renderPlacementLevel();
     place.menu.dataset.armed=String(!!placementKind);
     place.finish.hidden=!placementKind;
     if(placementKind!=='gate'&&place.gate.value){
@@ -489,8 +514,9 @@ function cellAt(sx,sy){`);
     }
     const choice=geography?.placementTools.find(item=>item.poi===placementKind);
     const name=placementKind==='rotate-gate'?'관문 방향':placementKind==='gate'?place.gate.value:choice?.name;
-    placementSummary.textContent=placementKind==='season7_crystal'?'크리스털':name||'시설 배치';
-    placementSummary.title=name?`${name} 배치 중`:'시설 배치';
+    const level=choice?.levels.length?` Lv.${place.level.value}`:'';
+    placementSummary.textContent=(placementKind==='season7_crystal'?'크리스털':name||'시설 배치')+level;
+    placementSummary.title=name?`${name}${level} 배치 중`:'시설 배치';
     for(const button of place.choices.children)button.setAttribute('aria-pressed',String(button.dataset.season7Poi===placementKind));
     const locked=facilityDeletionLocked();
     facilityLock.setAttribute('aria-pressed',String(locked));
@@ -510,10 +536,11 @@ function cellAt(sx,sy){`);
       renderPlacementChoices();
     }
     placementKind=poi;
+    renderPlacementLevel();
     if(paintMode)setPaintMode('');
     place.menu.open=eraseMenu.open=false;
     send('territory',{action:'placement',poi,sub:place.gate.value,level:place.level.value,heading:gateDirection.value,requestId:++placementRequest});
-    const name=poi==='gate'?place.gate.value:choice?.name;
+    const name=poi==='gate'?place.gate.value:choice?.levels?.length?`${choice.name} Lv.${place.level.value}`:choice?.name;
     place.status.textContent=poi==='rotate-gate'?'방향을 바꿀 관문 표식을 누르세요.':
       name?`${name} 선택 / ${poi==='pass'||poi==='gate'?'수로':'지도에서 배치할 위치'}를 누르세요.`:'맵 이동으로 전환했습니다.';
     renderPlacementControls();
@@ -1223,11 +1250,21 @@ function cellAt(sx,sy){`);
   for(const menu of overviewMenus)menu.addEventListener('toggle',()=>{
     if(!menu.open)return;
     for(const other of overviewMenus)if(other!==menu)other.open=false;
+    if(menu===place.menu)place.menu.querySelector('.season7-facility-panel').scrollTop=0;
     if(menu===sharedUI.menu&&(!session?.workspace||session.createUnknown||session.progressCreateUnknown))void reloadShared();
   });
   place.choices.addEventListener('click',event=>{
     const poi=event.target.closest('[data-season7-poi]')?.dataset.season7Poi;
     if(poi)setPlacement(poi);
+  });
+  place.level.addEventListener('change',()=>{
+    if(!placementKind||!canMarkTerritory()||session.mapView)return;
+    const choice=geography.placementTools.find(item=>item.poi===placementKind);
+    const level=Number(place.level.value);
+    if(!choice?.levels.includes(level))return;
+    placementLevels.set(placementKind,level);
+    setPlacement(placementKind);
+    placementSummary.focus({preventScroll:true});
   });
   place.gate.addEventListener('change',()=>{
     if(!place.gate.value||!canMarkTerritory()||session.mapView)return;
