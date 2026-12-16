@@ -246,10 +246,14 @@ function season7FacilityScalePercent(cell){
   const scale=cell?.markerScale;
   return Number.isInteger(scale)&&scale>=50&&scale<=150?scale:100;
 }
-function season7FacilitySize(cell,w,h,large){
+function season7FacilitySize(cell,w,h,large,cellSize){
   const base=Math.min(w,h);
   if(cell.poi==='gate')return base*(large ? 1.26 : 1.05);
-  if(cell.poi==='outpost'||cell.poi==='outpost_faction')return Math.max(large?14:12,base*(large ? .72 : .62));
+  // Normalize the painted silhouettes, including the market's outer frame.
+  const symbol=cellSize*(large ? .74 : .64);
+  if(cell.poi==='outpost'||cell.poi==='outpost_faction')return symbol/season7OutpostBounds[1];
+  if(cell.poi==='market')return symbol*.97;
+  if(cell.poi==='season7_crystal')return symbol/.86;
   const wide=cell.poi==='home'||cell.poi==='supreme';
   const ratio=wide?(large ? .92 : .75):(large ? 1 : .89);
   return Math.min(base,Math.max(9,base*ratio));
@@ -338,6 +342,7 @@ function fitSeason7Markers(markers,cellSize){
 // the saved offsets and the water anchor unchanged. Other layouts stay freeform.
 function alignSeason7Crossings(markers,cellSize){
   const sites=new Map();
+  const crystals=markers.filter(m=>m.cell.poi==='season7_crystal'&&m.rect.vertex);
   for(const marker of markers){
     if(marker.rect.vertex||!season7IsPointFacility(marker.cell))continue;
     const tile=marker.key.split(',').slice(0,2).join(',');
@@ -364,6 +369,18 @@ function alignSeason7Crossings(markers,cellSize){
       centered.cy=gate.cy;
       centered.displaced=true;
     }
+    // A free offset can be almost on top of a corner crystal. Keep the
+    // junction anchored and move only the displayed post along its bank.
+    for(const post of pair){
+      if(!['outpost','outpost_faction'].includes(post.cell.poi))continue;
+      if(crystals.some(m=>Math.max(Math.abs(m.cx-post.cx),Math.abs(m.cy-post.cy))<cellSize*.38)){
+        const horizontal=Math.abs(post.cx-gate.cx)>=Math.abs(post.cy-gate.cy);
+        const x=horizontal?post.cx:gate.cx,y=horizontal?gate.cy:post.cy;
+        if(pair.some(other=>other!==post&&Math.hypot(x-other.cx,y-other.cy)<cellSize*.29))continue;
+        post.cx=x;post.cy=y;
+        post.displaced=true;
+      }
+    }
     if(pair.length!==2||pair.some(post=>!['outpost','outpost_faction'].includes(post.cell.poi)||
       Math.abs(post.cy-gate.cy)>cellSize*.23))continue;
     const [a,b]=pair.sort((a,b)=>a.cx-b.cx);
@@ -371,15 +388,10 @@ function alignSeason7Crossings(markers,cellSize){
     a.cy=b.cy=gate.cy;
     for(const m of [a,gate,b]){
       m.crossing=gate.key;
-      m.size=Math.min(m.size,cellSize*.28);
-      m.largeSize=Math.min(m.largeSize,cellSize*.32);
-    }
-    // Leave space for the level shields above a crystal at the junction.
-    for(const m of markers){
-      if(m.cell.poi!=='season7_crystal'||!m.rect.vertex)continue;
-      if(Math.abs(m.cx-gate.cx)>cellSize*.51||Math.abs(m.cy-gate.cy)>cellSize*.51)continue;
-      m.size=Math.min(m.size,cellSize*.31);
-      m.largeSize=Math.min(m.largeSize,cellSize*.36);
+      // Share the row between the gate and two posts. The junction crystal
+      // keeps its normal dimensions until the actual shapes touch.
+      m.size=Math.min(m.size,cellSize*(m===gate ? .28 : .4));
+      m.largeSize=Math.min(m.largeSize,cellSize*(m===gate ? .32 : .44));
     }
   }
 }
@@ -392,8 +404,8 @@ function season7WorldMarkers(transform,cellSize,textScale=1){
     const gate=cell.poi==='gate',outpost=cell.poi==='outpost'||cell.poi==='outpost_faction';
     const angle=gate?rect.rotation||0:0;
     const percent=preview?.key===key?preview.percent:season7FacilityScalePercent(cell);
-    const size=season7FacilitySize(cell,rect.w,rect.h,false);
-    const largeSize=season7LargeFacilities?season7FacilitySize(cell,rect.w,rect.h,true):size;
+    const size=season7FacilitySize(cell,rect.w,rect.h,false,cellSize);
+    const largeSize=season7LargeFacilities?season7FacilitySize(cell,rect.w,rect.h,true,cellSize):size;
     const [widthRatio,heightRatio]=gate?season7GateBounds(angle):outpost?season7OutpostBounds:
       cell.poi==='season7_crystal'?[.86,.86]:[1,1];
     // A manual rotation may turn the long side across a straight waterway.
@@ -426,7 +438,7 @@ function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate){
   if(!nameplate&&(cell.poi==='outpost_faction'||SEASON7_PLACEMENT_LEVELS[cell.poi]?.length)&&size>=8){
     const compact=size<22;
     const label=compact?String(cell.lvl||POI_BY[cell.poi].lvlBase):markerLevelText(cell);
-    const font=Math.max(6,Math.min(22,size*(compact ? .43 : .33)));
+    const font=Math.max(6,Math.min(64,size*(compact ? .43 : .33)));
     const width=Math.min(size*.73,font*(label.length*.62+.45)),height=font*1.16;
     const x=cx+(size*(natural ? .38 : .46)-width/2),y=cy+size*(natural ? .39 : .46)-height/2;
     target.save();
@@ -481,6 +493,7 @@ function arrangeSeason7Names(markers,cellSize,textScale,[left,top]){
   }
   const gap=Math.min(2*textScale,cellSize*.038);
   const free=box=>!occupied.some(other=>season7BoxesOverlap(box,other,gap*.45));
+  const labelRows=new Map();
   for(const marker of markers){
     const {cell,cx,cy}=marker;
     if(!['outpost','outpost_faction','season7_crystal','market','fort'].includes(cell.poi)||marker.size<20*textScale)continue;
@@ -489,11 +502,18 @@ function arrangeSeason7Names(markers,cellSize,textScale,[left,top]){
     const letters=Array.from(text).reduce((n,c)=>n+(c===' ' ? .32 : 1),0);
     const w=font*(letters+2.1),x=clamp(cx-w/2,left,left+edge-w);
     const half=rowHalfHeight.get(marker.crossing)??marker.size*marker.heightRatio/2;
-    for(const y of [cy+half+gap,cy-half-gap-h]){
-      const box={x,y,w,h};
-      if(y<top||y+h>top+edge||!free(box))continue;
-      marker.nameplate={...box,text,font,level};
-      occupied.push(box);
+    const key=marker.crossing||marker.key;
+    if(!labelRows.has(key))labelRows.set(key,[]);
+    labelRows.get(key).push({marker,x,w,h,text,font,level,above:cy-half-gap-h,below:cy+half+gap});
+  }
+  // Select a common clear side for both posts, including a corner crystal.
+  for(const row of labelRows.values()){
+    for(const side of ['below','above']){
+      const boxes=row.map(({x,w,h,text,font,level,...item})=>({x,y:item[side],w,h,text,font,level}));
+      if(boxes.some((box,i)=>box.y<top||box.y+box.h>top+edge||!free(box)||
+        boxes.slice(0,i).some(other=>season7BoxesOverlap(box,other,gap*.45))))continue;
+      row.forEach(({marker},i)=>{marker.nameplate=boxes[i];});
+      occupied.push(...boxes);
       break;
     }
   }

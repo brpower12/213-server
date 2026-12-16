@@ -30,6 +30,7 @@
     key.toLowerCase(),document.getElementById('season7Shared'+key)
   ]));
   const publicOpen=document.getElementById('season7PublicOpen');
+  const savePng=document.getElementById('season7SavePng');
   const publicPublish=document.getElementById('season7PublicPublish');
   const progressUI=Object.fromEntries(['List','Open','Date','CreateRow','Create','Save'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Progress'+key)
@@ -97,6 +98,8 @@
       {no:4,name:'녹색',color:factions.green.fill},
       {no:5,name:'파랑',color:'#4f90d2'},
       {no:6,name:'주황',color:'#e19436'},
+      {no:7,name:'민트',color:'#30c9c3'},
+      {no:8,name:'분홍',color:'#ee76a2'},
     ];
     const allies=palette.map(({no,name,color})=>({id:`season7-faction-${no}`,name,color}));
     const core=landmarks.find(landmark=>landmark.id==='ark');
@@ -183,8 +186,8 @@
       body.season7-local .season7-files summary::-webkit-details-marker{display:none}
       body.season7-local .season7-files-menu{position:absolute;z-index:3;inset:calc(100% + 4px) 0 auto auto;display:grid;gap:4px;width:132px;padding:5px;border:1px solid #465469;border-radius:8px;background:#141e2b}
       body.season7-local .season7-files:not([open]) .season7-files-menu{display:none}
-      body.season7-local .app .topbar-actions .season7-files-menu :is(#btnJson,#btnJsonImport,#btnPng){display:inline-flex!important;grid-area:auto!important;justify-content:center!important;min-width:0!important;width:100%!important;font-size:13px!important}
-      body.season7-local .app .topbar-actions #btnPng::before{content:none!important}
+      body.season7-local .app .topbar-actions .season7-files-menu :is(#btnJson,#btnJsonImport){display:inline-flex!important;grid-area:auto!important;justify-content:center!important;min-width:0!important;width:100%!important;font-size:13px!important}
+      body.season7-local .app .topbar-actions .season7-files-menu #btnPng{display:none!important}
       body.season7-local .app .topbar-actions button{min-height:44px}
       .season7-local #factionPresetGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
       .season7-local #factionPresetGrid .faction-preset{min-height:44px;white-space:normal;word-break:keep-all}
@@ -197,7 +200,7 @@
       }`;
     const policy=`script-src 'nonce-${nonce}'; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'`;
     replace(/<head>/,`<head><meta http-equiv="Content-Security-Policy" content="${policy}">`);
-    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261209-3"></head>`);
+    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261216-1"></head>`);
     replace(/<body>/,'<body class="season7-local season7-overview">');
     replace(/<title>[^<]+<\/title>/,`<title>213 ${alliance} 시즌 7</title>`);
     replace(/COORD_MAX=1000/,'COORD_MAX=1599');
@@ -257,7 +260,7 @@
     replace(/⬆ JSON 불러오기/,'JSON 열기');
     replace(/🖼 이미지 저장/,'PNG 저장');
     replace(/<button class="tb" id="btnJson"[^\n]+\n[^\n]*id="btnJsonImport"[^\n]+\n[^\n]*id="btnPng"[^\n]+/,
-      buttons=>`<details class="season7-files"><summary>파일</summary><div class="season7-files-menu">${buttons}</div></details>`);
+      buttons=>`<details class="season7-files"><summary>백업</summary><div class="season7-files-menu">${buttons}</div></details>`);
     replace(/data-terrain="mountain"><span>⛰️<\/span>산맥/,'data-terrain="mountain"><span aria-hidden="true">≈</span>수로');
     replace(/(<span id="legendTerrain"><i class="terrain"><\/i>)산맥 \/ 통로/,'$1수로 / 통로');
     replace(/산맥만 비우기/,'수로만 비우기');
@@ -275,6 +278,8 @@
     adaptTerritory(replace);
     window.Season7OverviewPlacement.adapt(replace,seed.placementTools);
     window.Season7OverviewArrows.adapt(replace);
+    adaptStrategy(replace);
+    window.Season7Export.adapt(replace,origin);
     replace(/const toWorld=\(sx,sy\)=>[^\n]+/,match=>match+`
 function season7FitScale(width,height){
   const size=Math.min(width,height),pad=Math.max(4,Math.min(10,Math.round(size*.012)));
@@ -314,11 +319,91 @@ function setSeason7Mode(overview,returnWorld){
         state.classList.toggle('ok',event.data.ok);state.classList.toggle('error',!event.data.ok);
       });
       const files=document.querySelector('.season7-files');
+      const narrow=matchMedia('(max-width: 1000px)');
+      const toolbar=document.querySelector('.topbar'),info=document.querySelector('.statusline');
+      const scenario=toolbar.querySelector('.scenario'),left=document.getElementById('panelLeft');
+      function arrangeEditorBar(){
+        if(narrow.matches){
+          toolbar.after(info);
+          left.prepend(scenario);
+        }else{
+          toolbar.prepend(info);
+          toolbar.querySelector('.topbar-actions').before(scenario);
+        }
+      }
+      narrow.addEventListener('change',arrangeEditorBar);arrangeEditorBar();
       document.addEventListener('click',event=>{if(!files.contains(event.target)||event.target.closest('.season7-files-menu button'))files.open=false;});
       files.addEventListener('keydown',event=>{if(event.key==='Escape'&&files.open){files.open=false;files.querySelector('summary').focus();}});`;
     replace(/<script>/,`<script nonce="${nonce}">${bootstrap}\n`);
     replace(/<script src="\.\/tactical-ui\.js\?v=[^"]+">/,`<script nonce="${nonce}" src="./tactical-ui.js?v=20261210-1">`);
     return source;
+  }
+
+  function adaptStrategy(replace){
+    const directions=[['UL','↖'],['U','↑'],['UR','↗'],['L','←'],['R','→'],['DL','↙'],['D','↓'],['DR','↘']];
+    const labels=['좌상단','위','우상단','왼쪽','오른쪽','좌하단','아래','우하단'];
+    replace(/(<div class="route-dir-grid" id="routeDirGrid">)[\s\S]*?<\/div>/,
+      '$1'+directions.map(([dir,icon],i)=>`<button type="button" aria-label="${labels[i]}" data-dir="${dir}">${icon}</button>`).join('')+
+      '</div><select id="season7RouteDirection" aria-label="화살표 방향">'+
+      directions.map(([dir,icon],i)=>`<option value="${dir}">${icon} ${labels[i]}</option>`).join('')+'</select>');
+    replace(/\["L","R","UL","UR","DL","DR"\]/g,JSON.stringify(directions.map(([key])=>key)));
+    replace(/const dirs=\[\["L","←"\].*?\];const edit=/,`const dirs=${JSON.stringify(directions)};const edit=`);
+    replace(/const d=\{L:\[-1,0\],R:\[1,0\],UL:/,'const d={L:[-1,0],R:[1,0],U:[0,-1],D:[0,1],UL:');
+    replace(/6방향 \/ 색상 \/ 화살표 크기/,'8방향 / 색상 / 크기');
+    replace(/<span id="modeStatus">/,`<label class="s7-team-picker" hidden title="새 경로, 작전 표식, 쉘터와 메모에 적용">
+      <i aria-hidden="true"></i><select id="season7BattleAlly" aria-label="작전 연맹"></select>
+    </label>$&`);
+    replace(/function syncTacticalQuickControls\(\)\{/,`
+function season7SelectedTeam(){
+  return S.allies.find(a=>a.id===S.curAlly&&a.id===S.season7BattleAlly);
+}
+function chooseSeason7Team(team){
+  if(!HOST_POLICY.canEdit||S.mapMode!=='tactical'||!team)return;
+  S.season7BattleAlly=S.curAlly=team.id;
+  S.tacticalRouteColor=S.tacticalMarkerColor=team.color;
+  save();syncTacticalQuickControls();renderAllies();
+}
+function syncSeason7Team(){
+  const picker=document.getElementById('season7BattleAlly');
+  picker.parentElement.hidden=S.mapMode!=='tactical'||!HOST_POLICY.canEdit;
+  if(picker.parentElement.hidden)return;
+  const current=season7SelectedTeam();
+  picker.replaceChildren(new Option('연맹 선택',''),...S.allies.map(a=>new Option(a.name,a.id)),new Option('연맹 추가…',':new'));
+  picker.options[0].disabled=true;
+  picker.value=current?.id||'';
+  picker.previousElementSibling.style.backgroundColor=current?.color||'#a4b4b4';
+  picker.onchange=()=>{
+    if(!HOST_POLICY.canEdit||S.mapMode!=='tactical')return;
+    if(picker.value===':new'){
+      const name=prompt('추가할 연맹 이름을 입력하세요. 최대 12자');
+      const previous=S.allies.length;
+      if(name?.trim())addAlly(null,name);
+      if(previous===S.allies.length){syncSeason7Team();return;}
+      chooseSeason7Team(S.allies.at(-1));
+    }else chooseSeason7Team(S.allies.find(a=>a.id===picker.value));
+  };
+}
+$&
+  syncSeason7Team();
+  const direction=document.getElementById('season7RouteDirection');
+  direction.value=S.tacticalRouteDir;
+  direction.onchange=()=>document.querySelector('#routeDirGrid [data-dir="'+direction.value+'"]')?.click();`);
+    replace(/<div class="field"><label>등록 연맹 색상<\/label><div class="alliance-color-palette" id="tRouteAllyColors"><\/div><\/div>/,'');
+    replace(/renderAllianceColorPalette\(document.getElementById\("tRouteAllyColors"\).*?syncTacticalQuickControls\(\);\}\);/,'');
+    replace(/kind,w,h,ally:null,name:kind==="shelter"/,
+      'kind,w,h,ally:kind==="shelter"?season7SelectedTeam()?.id||null:null,name:kind==="shelter"');
+    replace(/color:kind==="shelter"\?"#f4bd55":null/,'color:kind==="shelter"?season7SelectedTeam()?.color||"#f4bd55":null');
+    replace(/hexA\(templeZone\?templeZoneFill:theme.fill,/,'hexA(templeZone?templeZoneFill:(st.color||theme.fill),');
+    replace(/  const source=parent&&map\.sourceKey&&parent\.poi!=="temple"[\s\S]*?(?=  if\(map\.watermark!==false\)drawCreatorWatermark\(ctx)/,'');
+    replace(/,top=52,availW=/,',top=0,availW=');
+    replace(/(<button [^>]*id="btnBackWorld"><span>)[^<]+<\/span>전체맵/,'$1↩</span>지도 편집');
+    // Scroll the toolbar only. scrollIntoView also pans narrow embedded pages.
+    replace(/      if\(window.innerWidth<=1000\)\{try\{b.scrollIntoView[^\n]+/,'');
+    replace(/  if\(window.innerWidth<=1000&&activeTool\?\.scrollIntoView\)[^\n]+/,
+      `  if(window.innerWidth<=1000&&activeTool)requestAnimationFrame(()=>{
+    const bar=document.getElementById('tools'),pos=activeTool.getBoundingClientRect(),bounds=bar.getBoundingClientRect();
+    if(pos.width&&(pos.left<bounds.left||pos.right>bounds.right))bar.scrollLeft+=pos.left-bounds.left+(pos.width-bounds.width)/2;
+  });`);
   }
 
   function adaptTerritory(replace){
@@ -737,6 +822,7 @@ function cellAt(sx,sy){`);
 
   function updateSharedControls(){
     const ready=!!(sessionCurrent()&&session.loaded&&!session.loading),idle=ready&&!session.busy;
+    savePng.disabled=!idle;
     const canCreate=!!(session?.workspace?.canEdit&&!session.project&&!session.mapView);
     const canCreateProgress=!!(session?.workspace?.canEdit&&session.base);
     const canPublish=!!(session?.workspace?.role==='manage'&&session.baseChecked&&!session.mapView);
@@ -1194,6 +1280,9 @@ function cellAt(sx,sy){`);
     if(!authorized()||!active()||(editor&&session?.mapView))return;
     strategyEditing=editor;
     renderMode(focus);
+    if(editor&&matchMedia('(max-height: 700px) and (max-width: 1000px)').matches){
+      requestAnimationFrame(()=>editorPane.scrollIntoView({block:'end',inline:'nearest'}));
+    }
     if(sessionCurrent()&&session.ready)configureMode(session,!editor);
     else void loadEditor();
   }
@@ -1276,6 +1365,11 @@ function cellAt(sx,sy){`);
     status.textContent=sharedStatus();
   }
   const overviewMenus=[sharedUI.menu,paint.menu,place.menu,eraseMenu];
+  savePng.addEventListener('click',()=>{
+    if(!active()||!sessionCurrent()||!session.loaded||session.loading||session.busy)return;
+    for(const menu of overviewMenus)menu.open=false;
+    send('export-png',{date:session.mapView==='progress'?session.progressDate:''});
+  });
   placementSummary.addEventListener('click',()=>{
     if(!place.menu.open)showGateChoices(false);
   });
