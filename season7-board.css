@@ -1,10 +1,12 @@
 /* Season 7 styling for the reused tactical engine. */
 body.season7-local {
-  --s7-base: #151d1b;
-  --s7-panel: #222d28;
-  --s7-tool: #2b382f;
+  --ui-font: "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --tactical-ui-font: var(--ui-font);
+  --s7-base: #14201d;
+  --s7-panel: #1b2b25;
+  --s7-tool: #243831;
   --s7-hover: #35453a;
-  --s7-line: #536254;
+  --s7-line: #445e53;
   --s7-sage: #87977c;
   --s7-sand: #f2eddc;
   --s7-muted: #bdc8b9;
@@ -131,29 +133,86 @@ body.season7-local.season7-overview #tools .zoomctl {
   margin-left: auto;
 }
 
-@media (max-width: 374px) {
-  body.season7-local.season7-overview[data-mapmode="world"] #tools > #btnSeason7LinkedBattle:not([hidden]) {
-    max-width: calc(100% - 193px) !important;
-    padding: 3px !important;
-    white-space: normal !important;
-    word-break: keep-all;
-    line-height: 1.2;
-    font-size: 11px !important;
-  }
+/* One row on narrow displays, two short rows in the empty desktop margin. */
+body.season7-local #s7History { display: none; }
+body.season7-local.season7-overview #s7History:not([hidden]) {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
 }
-
-@media (min-width: 960px) {
+body.season7-local.season7-overview #tools #btnSeason7LinkedBattle {
+  justify-content: center !important;
+  text-align: center;
+  position: static;
+}
+body.season7-local #s7History button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--s7-line);
+  background: var(--s7-tool);
+  color: var(--s7-sand);
+  cursor: pointer;
+}
+body.season7-local #s7History button:disabled { color: #8c9f94; opacity: .66; cursor: default; }
+body.season7-local #tools button:focus-visible { outline: 2px solid #95dec4; outline-offset: 1px; }
+body.season7-local #tools #s7History button:not(:disabled):hover { background: #2e5446; }
+@media (min-width: 960px) and (min-aspect-ratio: 8/5) {
   body.season7-local.season7-overview .mapwrap { position: relative; }
   body.season7-local.season7-overview #tools {
     position: absolute !important;
-    top: 11px;
-    left: 11px;
+    inset: 12px auto auto 12px;
     z-index: 7;
-    width: auto !important;
-    max-width: 34%;
+    width: 206px !important;
+    max-width: none !important;
+    flex-wrap: wrap !important;
+    justify-content: space-between !important;
+    padding: 6px !important;
+    height: auto !important;
+    max-height: none !important;
+    background: #18261ff5 !important;
+    box-shadow: 0 3px 9px #09130c38;
+  }
+  body.season7-local.season7-overview #tools .zoomctl {
+    width: 100%;
+    justify-content: space-between;
+  }
+  body.season7-local.season7-overview[data-mapmode="world"] #tools > #btnSeason7LinkedBattle:not([hidden]) {
+    flex: 1 1 0 !important;
+    white-space: normal !important;
+    word-break: keep-all;
+    line-height: 1.24;
+    padding-inline: 4px !important;
   }
 }
-
+@media (max-width: 480px) {
+  body.season7-local.season7-overview #tools {
+    padding: 2px !important;
+    min-height: 50px !important;
+    margin: 0 !important;
+    gap: 3px !important;
+    justify-content: space-between !important;
+  }
+  body.season7-local.season7-overview[data-mapmode="world"] #tools > #btnSeason7LinkedBattle:not([hidden]) {
+    flex: 1 1 0 !important;
+    padding: 2px !important;
+    white-space: normal !important;
+    word-break: keep-all;
+    line-height: 1.2;
+    font-size: 12px !important;
+  }
+  body.season7-local.season7-overview #tools :is(.zoomctl,#s7History:not([hidden])) { gap: 3px; }
+}
+@media (max-width: 374px) {
+  body.season7-local.season7-overview #tools :is(.zoomctl,#s7History) button {
+    width: 37px !important;
+    min-width: 37px !important;
+    padding-inline: 0 !important;
+  }
+}
 /* The host owns PNG download and the shared save indicator. */
 body.season7-local :is(.tactical-tool-groups, .statusline .right, .statusline .note, #btnResize),
 body.season7-local[data-mapmode="tactical"] .scenario,
@@ -288,7 +347,7 @@ body.season7-local #pngExportDialog .png-export-cancel { min-height: 44px; }
   body.season7-local #pngExportDialog .png-export-head small { display: none; }
   body.season7-local #pngExportDialog .png-export-option { padding: 6px 9px; }
 }
-@media (max-width: 720px) {
+@media (max-width: 1000px) {
   body.season7-local.embedded:not(.season7-overview) .app .topbar {
     display: flex !important;
     flex-flow: row nowrap !important;
@@ -307,4 +366,136 @@ body.season7-local #pngExportDialog .png-export-cancel { min-height: 44px; }
   }
   body.season7-local #season7BattleAlly { min-height: 42px; }
   body.season7-local .statusline #modeStatus { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+}
+
+/* Typography and controls shared by map editing and the linked battlefield. */
+body.season7-local .app :is(button, summary, input, textarea, select, .field, .statusline, .panel) {
+  font-family: var(--ui-font) !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.012em;
+}
+body.season7-local .app :is(button, summary, label, .sub, .field, .statusline, .battle-list) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+body.season7-local .app button { touch-action: manipulation; }
+body.season7-local .s7-glyph {
+  display: block;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+  pointer-events: none;
+}
+body.season7-local .app #tools .tool-button::before { display: none !important; }
+body.season7-local .app #tools .tool-button { font-size: 12px !important; gap: 4px !important; font-weight: 680 !important; }
+body.season7-local .app #tools .tool-button.on {
+  color: #d8fff3 !important;
+  background: #1e4c40 !important;
+  border-color: #81d6bd !important;
+  box-shadow: inset 0 -2px #7fdfc0 !important;
+}
+body.season7-local .app #tools .tool-button .s7-glyph { color: #bed5ca; }
+body.season7-local .app #tools .tool-button.on .s7-glyph { color: #87f0cf; }
+body.season7-local .app #tools [data-ttool=erase] .s7-glyph,
+body.season7-local .app #tools [data-tool=erase] .s7-glyph { color: #f3b8a5; }
+body.season7-local .app .topbar-actions :is(.tb, .season7-files summary),
+body.season7-local .app .topbar :is(#btnLeft,#btnRight) {
+  background: #243730 !important; border-color: var(--s7-line) !important;
+  color: #e8f0e9 !important; font-size: 13px !important; font-weight: 650 !important; justify-content: center;
+}
+body.season7-local .app .topbar-actions #btnSaveSlot {
+  background: #89d6c3 !important; color: #0e3025 !important; border-color: #a4e1d0 !important;
+}
+body.season7-local .app .statusline .pill { font-size: 12px; line-height: 1.35; padding-block: 4px; }
+body.season7-local .app .panel :is(.sub,.field label,.tactical-context-help) { font-size: 12px !important; line-height: 1.48 !important; }
+body.season7-local .app .panel :is(input,select,textarea) { min-width: 0; max-width: 100%; }
+body.season7-local .app #toast {
+  width: max-content; max-width: calc(100% - 22px); line-height: 1.42; font-size: 13px;
+  border-radius: 8px; border: 1px solid #577266; color: #edf5ec; background: #15271ff5;
+  word-break: keep-all; overflow-wrap: anywhere; padding: 8px 12px; pointer-events: none;
+}
+body.season7-local #stage .coordread { line-height: 1.35; max-width: calc(100% - 22px); font-size: 12px; pointer-events: none; }
+body.season7-local #stage .coordread:empty { display: none !important; }
+body.season7-local .mountain-brush-btn .s7-thickness {
+  display: grid;
+  align-items: center;
+  height: 15px;
+  width: min(24px, 90%);
+}
+body.season7-local .s7-thickness::before {
+  content: "";
+  background: currentColor;
+  height: calc(1px + 1.3px * var(--depth));
+  border-radius: 2px;
+}
+body.season7-local .mountain-brush-btn { padding-inline: 1px; }
+body.season7-local .mountain-brush-btn small { font-size: 11px; line-height: 1.25; }
+body.season7-local .mountain-brush-btn.on small { color: inherit; }
+@media (max-width: 1000px) {
+  /* Closed side panels must not become a horizontal scroll target. */
+  body.season7-local .workspace { position: relative; overflow: clip !important; }
+  body.season7-local .workspace .panel:not(.open) { visibility: hidden; pointer-events: none; }
+  body.season7-local #tacticalContextDock[data-tool=mountain] :is(.mountain-brush-title,.mountain-brush-note) { display: none; }
+  body.season7-local .app .tactical-context-head :is(b,span) { font-family: var(--ui-font) !important; }
+  body.season7-local:not(.season7-overview) .app #tools {
+    gap: 4px !important;
+    padding-inline: 4px !important;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 4px;
+    mask-image: none !important;
+  }
+  body.season7-local:not(.season7-overview) .app #tools .tool-button {
+    flex: 1 0 calc((100% + 4px) / var(--s7-slots, 11) - 4px) !important;
+    min-width: 0 !important;
+    width: auto !important;
+    height: 44px !important;
+    padding: 2px 0 !important;
+    font-size: 12px !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    line-height: 1.25 !important;
+    scroll-snap-align: start;
+  }
+  body.season7-local .app #tools .tool-button .s7-glyph { width: 17px; height: 17px; flex-basis: 17px; }
+  body.season7-local:not(.season7-overview) .app #tools #btnSeason7LinkedBattle {
+    white-space: normal !important;
+    word-break: keep-all;
+  }
+  body.season7-local .app .topbar #btnRight { padding-inline: 1px !important; font-size: 12px !important; }
+  body.season7-local .app .panel :is(input,select,textarea) { font-size: 16px !important; }
+  body.season7-local .app #season7BattleAlly { font-size: 16px; }
+}
+@media (max-width: 759px) { body.season7-local #tools { --s7-slots: 8; } }
+@media (max-width: 559px) { body.season7-local #tools { --s7-slots: 6; } }
+@media (max-width: 429px) { body.season7-local #tools { --s7-slots: 5; } }
+@media (max-width: 359px) { body.season7-local #tools { --s7-slots: 4; } }
+@media (min-width: 1001px) {
+  body.season7-local:not(.season7-overview) .app #tools .tool-button {
+    padding-block: 3px !important;
+    gap: 2px !important;
+    justify-content: center !important;
+    line-height: 1.25 !important;
+  }
+}
+@media (min-width: 1001px) and (max-height: 680px) {
+  body.season7-local:not(.season7-overview) .app #tools {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    align-content: start;
+    width: 151px !important;
+    flex: 0 0 151px !important;
+    gap: 5px !important;
+  }
+  body.season7-local:not(.season7-overview) .app #tools .tool-button {
+    width: 100% !important; min-width: 0 !important; min-height: 52px !important;
+    padding-inline: 2px !important; white-space: normal !important;
+  }
+  body.season7-local:not(.season7-overview) .app #tools #btnSeason7LinkedBattle { grid-column: 1/-1; }
 }

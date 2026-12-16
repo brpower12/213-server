@@ -2698,7 +2698,7 @@ body.migration-tab-open footer{display:none!important}
   border:0;
   background:#0b0f15;
 }
-#season7Panel{display:grid;grid-template-rows:auto minmax(0,1fr);font-family:"Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif}
+#season7Panel{display:grid;grid-template-rows:auto minmax(0,1fr)}
 #season7Panel [hidden]{display:none!important}
 .season7-mode-tabs{
   --s7-control:#25322b;--s7-line:#4b5b50;--s7-text:#edf0e7;--s7-muted:#c4cec1;--s7-active:#d7b87f;
@@ -2720,7 +2720,7 @@ body.migration-tab-open footer{display:none!important}
 .season7-note-summary{display:flex;flex:1 1 auto;align-items:center;min-width:0;gap:4px 9px;color:var(--s7-muted);font-size:.78rem;line-height:1.25}
 #season7EditorStatus{min-width:0;max-height:44px;overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin}
 .season7-territory-legend{
-  display:flex;flex-wrap:wrap;align-content:flex-start;gap:2px 10px;min-width:0;max-height:42px;margin:0;
+  display:flex;flex-wrap:wrap;align-content:flex-start;gap:2px 10px;min-width:0;max-height:62px;margin:0;
   padding:0 2px;list-style:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
 }
 .season7-territory-legend li{display:flex;min-width:0;max-width:100%;align-items:baseline;gap:5px;padding:1px 0;color:#e6ebdf;overflow-wrap:anywhere}
@@ -2856,6 +2856,18 @@ body.migration-tab-open footer{display:none!important}
 .season7-progress-fields{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 5px}
 .season7-progress-fields>label{grid-column:1/-1;margin:0}
 .season7-mode-tabs #season7ProgressSave{border-color:var(--s7-active);background:#393327;color:#f4dca8}
+@media(min-width:821px){
+  /* A populated legend gets its own row so the save state and PNG control stay readable. */
+  .season7-mode-tabs{flex-wrap:wrap}
+  .season7-editor-note{display:contents}
+  .season7-note-summary:has(#season7TerritoryLegend:not([hidden])){order:2;flex-basis:100%}
+  .season7-note-summary #season7EditorStatus{flex:0 0 auto;max-width:100%}
+  .season7-note-summary:has(#season7TerritoryLegend:not([hidden])) #season7EditorStatus{max-width:34%}
+  .season7-mode-tabs #season7SavePng{margin-left:auto}
+}
+@media(min-width:821px) and (max-width:950px){
+  .season7-mode-tabs:has(#season7FacilityFinish:not([hidden])) .season7-note-summary{order:2;flex-basis:100%}
+}
 @media(max-width:820px){
   .season7-mode-tabs{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 6px}
   .season7-workspace-picker{justify-self:end}
@@ -2864,7 +2876,7 @@ body.migration-tab-open footer{display:none!important}
   #season7EditorStatus{grid-column:2;grid-row:1;align-self:center;justify-self:end;text-align:right;font-size:.75rem;line-height:1.18;word-break:keep-all}
   .season7-map-tools:not(:has(>:not([hidden])))~.season7-note-summary #season7EditorStatus{grid-column:1/3;justify-self:start;text-align:left}
   #season7SavePng{grid-column:3;grid-row:1}
-  .season7-territory-legend{grid-column:1/-1;max-height:35px;padding-top:2px;font-size:.75rem;line-height:1.18}
+  .season7-territory-legend{grid-column:1/-1;padding-top:2px;font-size:.75rem;line-height:1.18}
 }
 .season7-mode-tabs #season7SavePng{
   display:inline-flex;flex:0 0 auto;gap:6px;align-items:center;justify-content:center;
@@ -2885,7 +2897,7 @@ body.migration-tab-open footer{display:none!important}
 }
 @media(max-height:700px) and (max-width:1000px){
   body.tactical-tab-open:not(.strategy-fullscreen):has(#view-tactical.season7-current .season7-edit-active){overflow-y:auto}
-  body.tactical-tab-open:not(.strategy-fullscreen) #view-tactical.season7-current:has(.season7-edit-active){min-height:550px}
+  body.tactical-tab-open:not(.strategy-fullscreen) #view-tactical.season7-current:has(.season7-edit-active){min-height:510px}
 }
 @media(max-width:640px){
   .season7-paint-team{grid-column:1/-1}
@@ -2895,7 +2907,6 @@ body.migration-tab-open footer{display:none!important}
   .season7-facility-panel,.season7-shared-panel,.season7-erase-panel{max-height:max(9rem,calc(100vh - 26rem));max-height:max(9rem,calc(100dvh - 26rem))}
   .season7-shared-panel{max-height:max(9rem,calc(100vh - 20rem));max-height:max(9rem,calc(100dvh - 20rem))}
 }
-@media(max-width:640px) and (max-height:700px){.season7-territory-legend{max-height:23px}}
 @media(max-width:1000px){
   .season7-paint-panel{grid-template-columns:repeat(2,minmax(0,1fr))}
   .season7-paint-colors{grid-column:1/-1}
@@ -2924,6 +2935,68 @@ body.migration-tab-open footer{display:none!important}
   .season7-mode-tabs .season7-paint-menu>summary{padding-inline:3px}
   .season7-mode-tabs .season7-facility-menu>summary{width:60px;padding-inline:2px}
   .season7-mode-tabs .season7-erase-menu>summary{width:44px;padding-inline:0}
+}
+/* Keep the map controls independent of the other sheet tabs. */
+#season7Panel{
+  font-family:"Pretendard Variable",Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;letter-spacing:-.012em;
+}
+#season7Panel :is(button,summary,select,input){font-family:inherit;letter-spacing:inherit;line-height:1.35}
+#season7Panel :is(summary,button){word-break:keep-all;touch-action:manipulation}
+#season7Panel .season7-mode-tabs{font-size:13px;background:#14241f;--s7-control:#22352f;--s7-line:#425c51}
+#season7Panel .season7-mode-tabs :is(summary,button):not(:disabled):hover{border-color:#96b8aa}
+#season7Panel :is(.season7-view-tabs button[aria-selected=true],#season7PublicOpen[aria-pressed=true]){color:#122e27;background:#94dfca;border-color:#94dfca;font-weight:750}
+#season7Panel #season7QuickArrow{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 9px}
+#season7QuickArrow svg{width:17px;height:17px;stroke:currentColor;stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#season7Panel #season7QuickArrow[aria-pressed=true]{border-color:#e3bf74;background:#413524;color:#ffdea2}
+#season7Panel .season7-facility-panel,#season7Panel .season7-paint-panel{border-color:#526d60;background:#192b25;padding:10px}
+#season7Panel .season7-mode-tabs .season7-territory-legend{font-size:12px;line-height:1.35}
+#season7Panel .season7-facility-choices button{font-size:12px;line-height:1.32;overflow-wrap:anywhere}
+#season7Panel #season7EditorStatus{font-size:12px;line-height:1.3}
+#season7Panel #season7PaintToggle{padding-inline:4px}
+@media(max-width:1190px){
+  #season7Panel #season7QuickArrow span{display:none}
+  #season7Panel .season7-mode-tabs{column-gap:5px}
+  #season7Panel .season7-workspace-picker{font-size:0;gap:0}
+}
+@media(max-width:990px){
+  #season7Panel #season7QuickArrow{display:none}
+}
+@media(max-width:640px){
+  body.tactical-tab-open:has(#view-tactical.season7-current) #appShell header{
+    flex-flow:row nowrap!important;justify-content:space-between;gap:6px!important;padding:3px 8px!important;
+  }
+  body.tactical-tab-open:has(#view-tactical.season7-current) #appShell .header-brand-row{width:auto!important;flex:0 0 auto!important}
+  body.tactical-tab-open:has(#view-tactical.season7-current) .header-brand-row :is(.brand-copy,.staff-badge){display:none!important}
+  body.tactical-tab-open:has(#view-tactical.season7-current) #appShell .editor-chip{flex:0 1 auto!important;min-width:0;padding:1px 4px!important;gap:4px!important}
+  #view-tactical.season7-current .strategy-tool-switch{padding:4px 6px}
+  #view-tactical.season7-current .strategy-tool-tabs{gap:4px;grid-template-columns:1fr 1fr 1.95fr}
+  #view-tactical.season7-current .strategy-tool-tabs button{font-size:13px!important;line-height:1.25;padding-inline:2px!important;white-space:nowrap!important}
+  #season7Panel .season7-mode-tabs{gap:4px;padding:4px 6px}
+  #season7Panel .season7-view-tabs button,#season7Panel .season7-shared-menu>summary{width:auto;padding-inline:6px;white-space:nowrap}
+  #season7Panel .season7-map-tools:has(>:not([hidden])){flex:1 1 auto}
+  #season7Panel .season7-mode-tabs .season7-editor-note{gap:3px}
+  #season7Panel .season7-workspace-picker select{min-width:55px;font-size:16px;padding-inline:1px}
+  #season7Panel #season7PaintToggle{width:74px}
+  #season7Panel :is(.season7-shared-panel,.season7-paint-panel,.season7-facility-panel,.season7-erase-panel){
+    width:calc(100% - 12px);right:6px;max-height:max(10rem,calc(100dvh - var(--tactical-top,116px) - 205px));
+    scrollbar-gutter:stable;
+  }
+  body.strategy-fullscreen #season7Panel :is(.season7-shared-panel,.season7-paint-panel,.season7-facility-panel,.season7-erase-panel){
+    max-height:calc(100dvh - 195px)
+  }
+}
+@media(min-width:380px) and (max-width:480px){
+  #season7Panel #season7QuickArrow{display:flex}
+  #season7Panel .season7-map-tools:has(#season7FacilityFinish:not([hidden])) #season7QuickArrow{display:none}
+}
+@media(max-width:374px){
+  #season7Panel .season7-mode-tabs{font-size:12px;gap:3px}
+  #season7Panel .season7-shared-menu>summary,#season7Panel .season7-view-controls button{padding-inline:4px}
+  #season7Panel #season7PaintToggle{width:59px;padding:0 3px 0 10px}
+  #season7Panel .season7-mode-tabs .season7-facility-menu>summary{width:58px}
+  #season7Panel .season7-mode-tabs :is(.season7-paint-menu>summary,#season7FacilityFinish){padding-inline:3px}
+  #season7Panel .season7-facility-choices button{font-size:11px}
 }
 #migrationFrame{
   overflow:auto;
@@ -3820,6 +3893,9 @@ body.mem-modal-open{overflow:hidden}
                 </div>
               </div>
             </details>
+            <button id="season7QuickArrow" type="button" aria-label="진출 화살표" title="진출 화살표" aria-pressed="false" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 19 4M6 4h13v13"/></svg><span>화살표</span>
+            </button>
             <span id="season7PaintStatus" class="season7-paint-status" role="status"></span>
           </div>
           <div id="season7FacilityControls" class="season7-facility-controls" hidden>
@@ -10165,14 +10241,14 @@ init();
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./season7-shared.js?v=20261211-5"></script>
 <script src="./season7-progress.js?v=20261211-5"></script>
-<script src="./season7-tile-detail.js?v=20261215-2"></script>
+<script src="./season7-tile-detail.js?v=20261217-1"></script>
 <script src="./season7-world.js?v=20261209-3"></script>
-<script src="./season7-facility-view.js?v=20261216-3"></script>
+<script src="./season7-facility-view.js?v=20261217-1"></script>
 <script src="./season7-waterways.js?v=20261215-2"></script>
 <script src="./season7-overview-placement.js?v=20261215-2"></script>
 <script src="./season7-overview-arrows.js?v=20261211-3"></script>
-<script src="./season7-export.js?v=20261216-1"></script>
-<script src="./season7-editor.js?v=20261216-1"></script>
+<script src="./season7-export.js?v=20261217-1"></script>
+<script src="./season7-editor.js?v=20261217-1"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

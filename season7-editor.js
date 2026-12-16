@@ -9,6 +9,7 @@
   const legend=document.getElementById('season7TerritoryLegend');
   const previousPlanButton=document.getElementById('season7PreviousPlanExport');
   const arrowDraw=document.getElementById('season7ArrowDraw');
+  const quickArrow=document.getElementById('season7QuickArrow');
   const arrowErase=document.getElementById('season7ArrowErase');
   const eraseMenu=document.getElementById('season7EraseMenu');
   const facilityErase=document.getElementById('season7FacilityErase');
@@ -200,7 +201,7 @@
       }`;
     const policy=`script-src 'nonce-${nonce}'; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'`;
     replace(/<head>/,`<head><meta http-equiv="Content-Security-Policy" content="${policy}">`);
-    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261216-1"></head>`);
+    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261217-1"></head>`);
     replace(/<body>/,'<body class="season7-local season7-overview">');
     replace(/<title>[^<]+<\/title>/,`<title>213 ${alliance} 시즌 7</title>`);
     replace(/COORD_MAX=1000/,'COORD_MAX=1599');
@@ -280,6 +281,9 @@
     window.Season7OverviewArrows.adapt(replace);
     adaptStrategy(replace);
     window.Season7Export.adapt(replace,origin);
+    adaptBoardControls(replace);
+    replace(/(<div class="coordread" id="coordread">)칸 —/,'$1');
+    replace(/readout\.textContent="칸 —"/g,'readout.textContent=""');
     replace(/const toWorld=\(sx,sy\)=>[^\n]+/,match=>match+`
 function season7FitScale(width,height){
   const size=Math.min(width,height),pad=Math.max(4,Math.min(10,Math.round(size*.012)));
@@ -308,6 +312,19 @@ function setSeason7Mode(overview,returnWorld){
 }`);
     replace(/HOST_POLICY\.configured=true;/,
       'HOST_POLICY.configured=true; HOST_POLICY.season7FacilitiesEditable=event.data.season7FacilitiesEditable!==false; if(typeof event.data.season7Overview==="boolean")setSeason7Mode(event.data.season7Overview,event.data.returnWorld);');
+    replace(/let season7Frame=0;/,`$&
+      // Korean canvas text needs a fresh measurement after the web font arrives.
+      document.fonts?.addEventListener('loadingdone',()=>{
+        season7Layout=null;season7QueueDraw();
+      });
+      document.fonts?.load('800 14px "Pretendard Variable"','진영 관문 분쟁 격전 금지구역 원정 초소 크리스털 상회').catch(()=>{});
+      window.addEventListener('keydown',event=>{
+        if(event.key!=='Escape'||event.defaultPrevented||!season7CanMark()||
+           !season7Brush.mode||season7Brush.mode==='place')return;
+        event.preventDefault();setSeason7Brush('',null);
+        parent.postMessage({type:'season7-editor:finish-brush',channel:${JSON.stringify(nonce)}},${JSON.stringify(origin)});
+      });
+    `);
     const bootstrap=`
       const sendSeason7Draft=value=>parent.postMessage({type:'season7-editor:draft',channel:${JSON.stringify(nonce)},value},${JSON.stringify(origin)});
       const sendSeason7PlacementStatus=(message,requestId,completed)=>parent.postMessage({type:'season7-editor:placement-status',channel:${JSON.stringify(nonce)},message,requestId,completed},${JSON.stringify(origin)});
@@ -338,6 +355,122 @@ function setSeason7Mode(overview,returnWorld){
     replace(/<script src="\.\/tactical-ui\.js\?v=[^"]+">/,`<script nonce="${nonce}" src="./tactical-ui.js?v=20261210-1">`);
     return source;
   }
+
+  // Installed only in the Season 7 copy of the board.
+  function adaptBoardControls(replace){
+    const icons={
+      pan:'M3 12h18M12 3v18M6 9l-3 3 3 3M18 9l3 3-3 3M9 6l3-3 3 3M9 18l3 3 3-3',
+      select:'M5 3l15 10-7 1-4 6zM13 14l5 7',
+      site:'M4 21V5h4v4h3V5h3v4h3V5h3v16zM10 21v-5a2 2 0 0 1 4 0v5',
+      claim:'M5 21V3m0 1c4-4 10 4 15 0v10c-5 4-11-4-15 0',
+      mountain:'M3 17q3-4 6 0t6 0 6 0M3 11q3-4 6 0t6 0 6 0M3 5q3-4 6 0t6 0 6 0',
+      pass:'M2 7h7v10H2M22 7h-7v10h7M12 3v3m0 4v4m0 4v3',
+      paint:'M9 2l9 9L9 20 1 12l9-9M4 10h12M20 15s-2 3-2 4a2 2 0 0 0 4 0c0-1-2-4-2-4',
+      label:'M4 8V5h16v3M12 5v14m-4 0h8',
+      arrow:'M3 18l8-8 4 4 6-9m-7 0h7v7',
+      back:'M10 5l-7 7 7 7M3 12h12q6 0 6 7',
+      shelter:'M3 10l9-7 9 7v10H3zM9 20v-7h6v7',
+      marker:'M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12zM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+      ridge:'M2 19l7-14 5 10 3-6 5 10zM6 11l3 2 3-2',
+      border:'M4 5h5v5H4zM15 14h5v5h-5zM9 7h8v7',
+      text:'M13 5H4v16h16v-9M8 14l10-11 3 3-10 11-4 1z',
+      erase:'M3 14l11-11 7 7-11 11H9zM8 9l7 7M9 21h12',
+      undo:'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
+      redo:'M15 5l6 6-6 6m6-6H10a6 6 0 0 0-6 6v2',
+      map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16'
+    };
+    const svg=key=>'<svg class="s7-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[key]+'"/></svg>';
+    // The narrow inspector cannot fit a run of OS-specific emoji. Show
+    // thickness with a scalable swatch and keep the exact row count.
+    replace(/<span class="mountain-brush-rocks">[^<]*<\/span>/,
+      '<span class="s7-thickness" aria-hidden="true" style="--depth:${n}"></span>');
+    replace(/const TACTICAL_CONTEXT_META=\{[\s\S]*?\n\};/,block=>
+      block.replace(/title:"[^가-힣"]+(?=[가-힣])/g,'title:"'));
+    replace(/<button class="tool-button [^>]*><span[^>]*>.*?<\/span>/g,tag=>{
+      const tool=tag.match(/data-(?:ttool|tool)="([^"]+)"/)?.[1];
+      let key=tool;
+      if(tool==='terrain')key=tag.match(/data-terrain="([^"]+)"/)?.[1];
+      if(tool==='mountain')key='ridge';
+      if(tool==='route')key='arrow';
+      if(tool==='place')key='site';
+      if(tag.includes('btnBackWorld'))key='back';
+      if(tag.includes('btnTactical"')||tag.includes('btnResumeTactical'))key='map';
+      return icons[key]?tag.slice(0,tag.indexOf('<span'))+svg(key):tag;
+    });
+    replace(/(<button [^>]+id="btn(Undo|Redo)"[^>]*>).*?<\/button>/g,(_,start,id)=>start+svg(id.toLowerCase())+'</button>');
+    replace(/(<button [^>]*id="btnSeason7LinkedBattle"[^>]*>[^<]+<\/button>)/,`$1
+      <div id="s7History" hidden>
+        <button id="s7Undo" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)" type="button">${svg('undo')}</button>
+        <button id="s7Redo" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" type="button">${svg('redo')}</button>
+      </div>`);
+    replace(/if\(redo\)redo\.disabled=!redoStack\.length;/,`$&
+  document.getElementById("s7Undo").disabled=!undoStack.length;
+  document.getElementById("s7Redo").disabled=!redoStack.length;`);
+    replace(/document\.getElementById\("btnRedo"\)\.onclick=redo;/,`$&
+document.getElementById('s7Undo').onclick=undo;
+document.getElementById('s7Redo').onclick=redo;
+window.addEventListener('nxt-map:host-policy',()=>{
+  document.getElementById('s7History').hidden=!HOST_POLICY.workspaceCanEdit;
+});`);
+    // Ignore camera-only changes, keep the current viewport, and let fast
+    // consecutive placements be undone one at a time.
+    replace(/function recordHistory\(next\)\{/,`let season7LastEdit='';
+function season7Content(){
+  const maps=Object.entries(S.tacticalMaps||{}).map(([key,{panX,panY,zoom,...map}])=>[key,map]);
+  return JSON.stringify([S.cells,S.walls,S.arrows,S.territory,S.worldLabels,S.allies,S.scenario,S.levelPoints,S.wallStyle,maps]);
+}
+function recordHistory(next){
+  const content=season7Content();
+  if(content===season7LastEdit){historyCurrent=next;return;}
+  season7LastEdit=content;`);
+    replace(/function resetHistory\(\)\{/,'$&season7LastEdit=season7Content();');
+    replace(/function commit\(\)\{save\(\);/,'function commit(){historyLastRecordAt=0;save();');
+    replace(/    const facilityLock=S\.facilityDeletionLocked;/,`$&
+    const {view,mapMode,tacticalKey,tacticalTool}=S,field=S.tacticalMaps?.[tacticalKey];`);
+    replace(/    const normalized=stateSnapshot\(\);historyCurrent=normalized;/,`    S.view=view;
+    if(mapMode==="world")S.mapMode="world";
+    else if(field&&S.tacticalMaps?.[tacticalKey]){
+      S.mapMode=mapMode;S.tacticalKey=tacticalKey;S.tacticalTool=tacticalTool;
+      Object.assign(S.tacticalMaps[tacticalKey],{panX:field.panX,panY:field.panY,zoom:field.zoom});
+    }
+    season7LastEdit=season7Content();
+$&`);
+    replace(/renderAll\(\);resize\(\);if\(S.mapMode==="world"\)fit\(\);else draw\(\);/,'renderAll();resize();');
+    // The Season 7 battlefield has no 52px banner above its centre.
+    replace(/map\.panY=my-\(H\+52\)\/2/,'map.panY=my-H/2');
+    replace(/stage\.addEventListener\("pointermove",e=>\{[\s\S]*?(?=\nfunction endp\(e\))/,block=>{
+      const changed=block.replace('nextHover=siteAtScreen(sx,sy)','nextHover=active?null:siteAtScreen(sx,sy)')
+        .replaceAll('draw();','season7QueueDraw();');
+      return `let season7Frame=0;
+function season7QueueDraw(){
+  if(!season7Frame)season7Frame=requestAnimationFrame(()=>{season7Frame=0;draw();});
+}
+`+changed;
+    });
+    replace(/function draw\(\)\{document\.body\.dataset\.mapmode=S\.mapMode\|\|"world";document\.body\.dataset\.bigmap=S\.bigMap\?"1":"0";/,`function draw(){
+  if(season7Frame){cancelAnimationFrame(season7Frame);season7Frame=0;}
+  const flags=document.body.dataset;
+  if(flags.mapmode!==S.mapMode)flags.mapmode=S.mapMode||"world";
+  if(flags.bigmap!==(S.bigMap?"1":"0"))flags.bigmap=S.bigMap?"1":"0";`);
+    replace(/document\.getElementById\("nodeCount"\)\.textContent=Object.values\(S.cells\).*?;const hc=.*?\.length;/,`const counts=document.getElementById("nodeCount"),hc=document.getElementById("homeCount");
+  const homes=siteMarkers.filter(m=>m.cell.poi==="home").length;
+  if(counts.textContent!==String(siteMarkers.length-homes))counts.textContent=siteMarkers.length-homes;
+  if(hc&&hc.textContent!==String(homes))hc.textContent=homes;`);
+    replace(/document\.getElementById\("nodeCount"\)\.textContent=map.structures.length;/,`const count=document.getElementById("nodeCount");
+  if(count.textContent!==String(map.structures.length))count.textContent=map.structures.length;`);
+    replace(/function zoomBattleAt\(f,mx=W\/2,my=H\/2\)\{[\s\S]*?\n\}/,block=>block.replace('save();draw();','draw();season7QueueViewSave();'));
+    replace(/stage\.addEventListener\("wheel",e=>\{[\s\S]*?\},\{passive:false\}\);/,block=>`let season7SaveTimer;
+function season7QueueViewSave(){
+  clearTimeout(season7SaveTimer);
+  const current=S;
+  season7SaveTimer=setTimeout(()=>{if(S===current)save();},125);
+}
+`+block.replace('draw();save();','season7QueueDraw();season7QueueViewSave();'));
+    replace(/function save\(\)\{\n  try\{/,'function save(){\n  clearTimeout(season7SaveTimer);\n  try{');
+    replace(/stage\.addEventListener\("pointerdown",e=>\{/,`$&
+  if(!ptrs.size)historyLastRecordAt=0;`);
+  }
+
 
   function adaptStrategy(replace){
     const directions=[['UL','↖'],['U','↑'],['UR','↗'],['L','←'],['R','→'],['DL','↙'],['D','↓'],['DR','↘']];
@@ -396,6 +529,7 @@ $&
     replace(/hexA\(templeZone\?templeZoneFill:theme.fill,/,'hexA(templeZone?templeZoneFill:(st.color||theme.fill),');
     replace(/  const source=parent&&map\.sourceKey&&parent\.poi!=="temple"[\s\S]*?(?=  if\(map\.watermark!==false\)drawCreatorWatermark\(ctx)/,'');
     replace(/,top=52,availW=/,',top=0,availW=');
+    replace(/rr\(x,y,bw,bh,Math\.min\(12,tc\*2\)\)/,'ctx.beginPath();ctx.rect(x,y,bw,bh)');
     replace(/(<button [^>]*id="btnBackWorld"><span>)[^<]+<\/span>전체맵/,'$1↩</span>지도 편집');
     // Scroll the toolbar only. scrollIntoView also pans narrow embedded pages.
     replace(/      if\(window.innerWidth<=1000\)\{try\{b.scrollIntoView[^\n]+/,'');
@@ -689,7 +823,9 @@ function cellAt(sx,sy){`);
     }
     paint.color.value=geography?.palette.some(item=>item.color===swatch)?swatch:'';
     paint.color.disabled=paint.name.disabled=!current;
-    arrowDraw.disabled=!current;
+    arrowDraw.disabled=quickArrow.disabled=!current;
+    quickArrow.setAttribute('aria-pressed',String(paintMode==='arrow'));
+    quickArrow.title=(paintMode==='arrow'?'화살표 완료':'진출 화살표')+(name?' / '+name:'');
     paint.rename.disabled=!current||!paint.name.value.trim()||paint.name.value.trim()===current.name;
     paint.toggle.setAttribute('aria-pressed',String(!!paintMode));
     paint.toggletext.textContent=paintMode.startsWith('erase')?'지우기 완료':paintMode==='arrow'?'화살표 완료':paintMode?'색칠 완료':'영역 색칠';
@@ -1199,6 +1335,8 @@ function cellAt(sx,sy){`);
     const data=event.data;
     if(data?.type==='nxt-tactical-map:ready'&&!session.ready){
       session.ready=true;
+      // The compact mobile header has settled by the time the board is ready.
+      window.syncTacticalViewport?.();
       configureMode(session);
       displaySnapshot(session.snapshot,'season7-local');
     }
@@ -1221,6 +1359,7 @@ function cellAt(sx,sy){`);
       send('open-selection',{key:data.key});
       return;
     }
+    if(data?.type==='season7-editor:finish-brush'&&data.channel===session.nonce&&paintMode)setPaintMode('');
     if(data?.type==='season7-editor:placement-status'&&data.channel===session.nonce&&placementKind&&
         data.requestId===placementRequest&&typeof data.message==='string'){
       place.status.textContent=data.message;
@@ -1410,8 +1549,8 @@ function cellAt(sx,sy){`);
     if(place.menu.open&&!gatePanel.hidden){
       event.preventDefault();showGateChoices(false,true);return;
     }
-    if(!placementKind)return;
-    event.preventDefault();setPlacement('');
+    if(placementKind){event.preventDefault();setPlacement('');}
+    else if(paintMode){event.preventDefault();setPaintMode('');}
   });
   facilityLock.addEventListener('click',()=>{
     if(!canMarkTerritory()||!canChangeFacilityLock())return;
@@ -1435,6 +1574,7 @@ function cellAt(sx,sy){`);
   paint.erase.addEventListener('click',()=>setPaintMode('erase'));
   facilityErase.addEventListener('click',()=>setPaintMode('erase-facility'));
   arrowDraw.addEventListener('click',()=>setPaintMode('arrow'));
+  quickArrow.addEventListener('click',()=>setPaintMode(paintMode==='arrow'?'':'arrow'));
   arrowErase.addEventListener('click',()=>setPaintMode('erase-arrow'));
   sharedUI.projects.addEventListener('change',updateSharedControls);
   sharedUI.name.addEventListener('input',updateSharedControls);

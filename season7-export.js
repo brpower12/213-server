@@ -61,17 +61,20 @@
   function season7GateOnField(target,map,parent,x,y,cell){
     if(parent?.poi!=='gate')return;
     const cx=x+map.cols*cell/2,cy=y+map.rows*cell/2;
-    const angle=season7GateOverviewGeometry(parent,cell,(a,b)=>[a,b])?.rotation??
-      season7GateAngle(parent,parent.orientation==='v'?Math.PI/2:0);
+    // Turning a sign or bridge must leave the underlying waterway in place.
+    const vertical=typeof parent.edge==='string'?parent.edge.startsWith('v,'):parent.orientation==='v';
+    const waterAngle=season7GateOverviewGeometry({...parent,gateHeading:null},cell,(a,b)=>[a,b])?.rotation??
+      (vertical?Math.PI/2:0);
+    const angle=season7GateAngle(parent,waterAngle);
     const length=cell*Math.hypot(map.cols,map.rows);
     target.save();
     target.beginPath();target.rect(x,y,map.cols*cell,map.rows*cell);target.clip();
-    target.save();target.translate(cx,cy);target.rotate(angle);
+    target.save();target.translate(cx,cy);target.rotate(waterAngle);
     for(const [width,color] of [[1.2,'#455e4e'],[.88,'#34747c'],[.38,'#80b8b2']]){
       target.fillStyle=color;target.fillRect(-length/2,-cell*width/2,length,cell*width);
     }
     target.restore();
-    const size=Math.max(14,cell*3.2);
+    const size=Math.max(21,cell*3.2);
     drawSeason7Node(target,parent,cx,cy,size,angle,null);
     target.textAlign='center';target.textBaseline='middle';
     drawSeason7GateInscription(target,{cell:parent,cx,cy,size,angle},Math.max(.8,cell/16));
@@ -182,7 +185,7 @@
   const markers=season7WorldMarkers(atOrigin,cs,scale*.65);
   let edge=0;
   for(const marker of markers){
-    for(const box of [season7MarkerBox(marker),marker.nameplate]){
+    for(const box of [season7MarkerBox(marker),marker.nameplate,marker.gateTag]){
       if(box)edge=Math.max(edge,-box.x,-box.y,box.x+box.w-bw,box.y+box.h-bw);
     }
   }

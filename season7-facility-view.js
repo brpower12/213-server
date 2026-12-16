@@ -254,9 +254,9 @@ function season7FacilitySize(cell,w,h,large,cellSize){
   const base=Math.min(w,h);
   if(cell.poi==='gate')return base*(large ? 1.36 : 1.22);
   // Normalize the painted silhouettes, including the market's outer frame.
-  const symbol=cellSize*(large ? .74 : .64);
+  const symbol=cellSize*(large ? .79 : .69);
   if(cell.poi==='outpost'||cell.poi==='outpost_faction')return symbol/season7OutpostBounds[1];
-  if(cell.poi==='market')return symbol*.97;
+  if(cell.poi==='market')return symbol*.92;
   if(cell.poi==='season7_crystal')return symbol/.86;
   const wide=cell.poi==='home'||cell.poi==='supreme';
   const ratio=wide?(large ? .92 : .75):(large ? 1 : .89);
@@ -277,7 +277,7 @@ function season7GateBounds(angle){
 }
 function season7MarkerBoundsInAxes(marker,angle){
   const cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
-  if(marker.cell.poi==='gate')return season7GateBounds(marker.angle-angle);
+  if(marker.cell.poi==='gate'&&!marker.stretch)return season7GateBounds(marker.angle-angle);
   return [marker.widthRatio*cosine+marker.heightRatio*sine,marker.widthRatio*sine+marker.heightRatio*cosine];
 }
 function season7MarkerPairFit(a,b,dx,dy,margin,sizeA,sizeB){
@@ -315,10 +315,11 @@ function fitSeason7Markers(markers,cellSize){
       // Give matching waterway gates a consistent span. A centered single-tile
       // building fits in the remaining space on its bank. Free placements and
       // rotated crossings still share the space using their projected shapes.
+      const distance=Math.abs(horizontal?dy:dx);
+      const room=2*distance-gate.size*depth-2*margin;
       if(fit<1&&gate.rect.edgeDir&&Math.abs(depth-season7GateAcross)<.001&&
-        !site.rect.vertex&&season7IsPointFacility(site.cell)&&
-        Math.abs(horizontal?dx:dy)<.01&&Math.abs(Math.abs(horizontal?dy:dx)-cellSize/2)<.01){
-        const room=cellSize-gate.size*depth-2*margin;
+        !site.rect.vertex&&season7IsPointFacility(site.cell)&&room>=Math.min(16,cellSize*.58)&&
+        Math.abs(horizontal?dx:dy)<.01&&(site.bank===gate.key||Math.abs(distance-cellSize/2)<.01)){
         const extent=site.size*(horizontal?site.heightRatio:site.widthRatio);
         gate.limit=Math.min(gate.limit,1);
         site.limit=Math.min(site.limit,room/extent);
@@ -342,12 +343,124 @@ function fitSeason7Markers(markers,cellSize){
     marker.size=base*Math.min(limit,requested);
   }
 }
-// A diagonal crossing with two flanking outposts reads as a single row. Keep
-// the saved offsets and the water anchor unchanged. Other layouts stay freeform.
-function alignSeason7Crossings(markers,cellSize,textScale){
+// A small-scale diagram needs room for two distinct banks. Try nearby
+// positions on the same side of the water, keeping the gate fixed.
+// Use nominal sizes so adjusting one facility never moves its neighbours.
+function season7OverviewPosts(markers,gate,pair,cs,overview,origin){
+  const slope=Math.sign(Math.sin(2*gate.angle))||1;
+  const posts=pair.filter(p=>p.cell.poi==='outpost'||p.cell.poi==='outpost_faction');
+  if(!posts.length||posts.length>2)return false;
+  const axis=p=>(p.cx-gate.cx)-slope*(p.cy-gate.cy);
+  posts.sort((a,b)=>axis(a)-axis(b));
+  if(posts.length===2&&axis(posts[0])*axis(posts[1])>0)return false;
+  const nearby=markers.filter(m=>!posts.includes(m)&&Math.abs(m.cx-gate.cx)<cs*3&&Math.abs(m.cy-gate.cy)<cs*3);
+  const small=Math.min(1,Math.max(0,(32-overview)/16));
+  const desired=cs*(.75+small*.20);
+  // Rank candidates in cell units and keep the first symmetric solution
+  // when browser rounding produces near-identical scores during zooming.
+  const gap=cs*.035;
+  // Keep the local crest legible at phone scale, without changing the water.
+  gate.size=cs*(.72+small*.39);
+  gate.largeSize=gate.size*1.06;
+  // At a junction the crystal can touch the middle of the bridge. Give its
+  // glyph room along the same bank, but never cover another fixed symbol.
+  for(const crystal of nearby){
+    if(!crystal.rect.vertex||crystal.cell.poi!=='season7_crystal')continue;
+    const dx=crystal.cx-gate.cx,dy=crystal.cy-gate.cy;
+    if(Math.abs(Math.abs(dx)-cs/2)>.01||Math.abs(Math.abs(dy)-cs/2)>.01)continue;
+    const originX=crystal.cx,originY=crystal.cy;
+    let score=-Infinity;
+    const step=.22+small*.16;
+    for(const [sx,sy] of [[0,0],[0,step],[step,0],[step*.64,step*.64],[-step*.5,step],[step,-step*.5],
+      [step*1.25,0],[0,step*1.25],[step*.85,step*.85]]){
+      const x=originX+sx*Math.sign(dx)*cs,y=originY+sy*Math.sign(dy)*cs;
+      if(Math.min(x-origin[0],y-origin[1],origin[0]+cs*GRID-x,origin[1]+cs*GRID-y)<cs*.4)continue;
+      let fit=1;
+      for(const m of nearby){
+        if(m===crystal)continue;
+        fit=Math.min(fit,season7MarkerPairFit(crystal,m,m.cx-x,m.cy-y,gap*2,crystal.size,m.size));
+      }
+      const value=fit-.18*Math.hypot(sx,sy);
+      if(value>score+1e-6){score=value;crystal.cx=x;crystal.cy=y;}
+    }
+    crystal.displaced=crystal.cx!==originX||crystal.cy!==originY;
+  }
+  const choices=[[.60,.40],[.72,.30],[.84,.17],[.96,.05],[.48,.53],[.36,.67],[.18,.86],
+    [1.12,0],[1.04,.29],[.24,1.02],[.52,.22],[.32,.43],[.45,.13],[.32,.24],[.08,1.12]];
+  for(const post of posts){
+    const dir=posts.length===1?(Math.sign(axis(post))||1):(post===posts[0]?-1:1);
+    let best=-Infinity,point=null;
+    for(const [dx,dy] of choices){
+      const x=gate.cx+dir*cs*(dx+small*.14),y=gate.cy-dir*slope*cs*(dy+small*.11);
+      const edge=Math.min(x-origin[0],y-origin[1],origin[0]+cs*GRID-x,origin[1]+cs*GRID-y);
+      let fit=Math.min(1,edge*2/desired);
+      for(const m of nearby){
+        const margin=gap+.03*(desired+m.size);
+        fit=Math.min(fit,season7MarkerPairFit(post,m,m.cx-x,m.cy-y,margin,desired,m.size));
+      }
+      const score=fit-.13*Math.hypot(x-post.cx,y-post.cy)/cs;
+      if(score>best+1e-6){best=score;point=[x,y];}
+    }
+    [post.cx,post.cy]=point;
+    post.displaced=true;
+    post.size=desired;
+    post.largeSize=desired*1.12;
+    post.crossing=gate.crossing=gate.key;
+    nearby.push(post);
+  }
+  return true;
+}
+function season7BankClearance(markers,cellSize,origin){
+  // Make room for a building directly against a straight gate, only when
+  // the clear part of its own tile can take the entire symbol.
+  for(const gate of markers){
+    if(!gate.rect.edgeDir)continue;
+    const horizontal=gate.rect.edgeDir==='h';
+    const depth=horizontal?gate.heightRatio:gate.widthRatio;
+    if(Math.abs(depth-season7GateAcross)>.001)continue;
+    for(const post of markers){
+      if(post.rect.vertex||!season7IsPointFacility(post.cell))continue;
+      const dx=post.cx-gate.cx,dy=post.cy-gate.cy;
+      if(Math.abs(horizontal?dx:dy)>.01||Math.abs(Math.abs(horizontal?dy:dx)-cellSize/2)>.01)continue;
+      // If there is room along the canal, retain a readable span even when
+      // both banks are occupied. The same transform is used for hit testing.
+      if(horizontal&&!gate.stretch&&cellSize<24&&
+        Math.min(gate.cx-origin[0],origin[0]+cellSize*GRID-gate.cx)>cellSize*1.2&&
+        !markers.some(m=>m!==gate&&Math.abs(m.cx-gate.cx)<cellSize*1.55&&Math.abs(m.cy-gate.cy)<cellSize*.48)){
+        gate.stretch=Math.min(1.5,24/cellSize);
+        gate.along*=gate.stretch;gate.widthRatio*=gate.stretch;
+      }
+      // A second post in the next row can block the first candidate on
+      // narrow screens. Try smaller steps before reducing either symbol.
+      for(const step of [.38,.30,.22,.14]){
+        const x=post.cx+dx*step,y=post.cy+dy*step;
+        const proposed=season7MarkerBox({...post,cx:x,cy:y});
+        if(proposed.x<origin[0]||proposed.y<origin[1]||proposed.x+proposed.w>origin[0]+cellSize*GRID||
+            proposed.y+proposed.h>origin[1]+cellSize*GRID)continue;
+        if(markers.some(m=>m!==gate&&m!==post&&season7BoxesOverlap(proposed,season7MarkerBox(m),cellSize*.015)))continue;
+        post.cx=x;post.cy=y;post.displaced=true;post.bank=gate.key;
+        break;
+      }
+    }
+  }
+}
+function alignSeason7Crossings(markers,cellSize,overview,origin,compact){
   const sites=new Map();
-  const overview=textScale===1?cellSize:768/GRID;
-  const compact=overview<84;
+  if(compact)season7BankClearance(markers,cellSize,origin);
+  if(overview<30){
+    // Allow the end towers of a pair of adjacent gates to extend into clear
+    // water. Keep the label centre over the same grid edge.
+    const gaps=markers.filter(m=>m.rect.edgeDir==='h'&&!m.angle);
+    for(const a of gaps){
+      const b=gaps.find(m=>Math.abs(m.cy-a.cy)<.01&&Math.abs(m.cx-a.cx-cellSize)<.01);
+      if(!b||a.displaced||b.displaced)continue;
+      const shift=cellSize*Math.min(.26,(30-overview)*.02);
+      if(a.cx-origin[0]<cellSize||b.cx+cellSize>origin[0]+cellSize*GRID)continue;
+      if(markers.some(m=>m!==a&&m!==b&&Math.abs(m.cy-a.cy)<cellSize*.8&&
+        m.cx>a.cx-cellSize*1.52&&m.cx<b.cx+cellSize*1.52))continue;
+      a.cx-=shift;b.cx+=shift;a.displaced=b.displaced=true;
+    }
+  }
   const crystals=markers.filter(m=>m.cell.poi==='season7_crystal'&&m.rect.vertex);
   for(const marker of markers){
     if(marker.rect.vertex||!season7IsPointFacility(marker.cell))continue;
@@ -363,6 +476,7 @@ function alignSeason7Crossings(markers,cellSize,textScale){
     const tile=Math.min(start[0],end[0])+','+Math.min(start[1],end[1]);
     const pair=sites.get(tile);
     if(!pair)continue;
+    if(compact&&season7OverviewPosts(markers,gate,pair,cellSize,overview,origin))continue;
     // Adding a diagonal after a building would put the gate on its exact center.
     // Use the clearer bank for the symbol only, without changing the draft.
     const centered=pair.find(m=>Math.hypot(m.cx-gate.cx,m.cy-gate.cy)<cellSize*.1);
@@ -393,54 +507,61 @@ function alignSeason7Crossings(markers,cellSize,textScale){
     const bank=cellSize*.27;
     if(a.cx>gate.cx-bank||b.cx<gate.cx+bank)continue;
     a.cy=b.cy=gate.cy;
-    if(compact){
-      // Keep both posts on their own banks and the whole gate in the middle.
-      const side=cellSize*Math.min(.47,.36+(84-overview)*.003);
-      a.cx=Math.min(a.cx,gate.cx-side);b.cx=Math.max(b.cx,gate.cx+side);
-      a.displaced=b.displaced=true;
-      // At phone scale a crossing can be narrower than two letters. Spread
-      // the miniatures by a few display pixels only if the banks are empty.
-      if(overview<30){
-        const corners=crystals.filter(c=>Math.abs(Math.abs(c.cx-gate.cx)-cellSize/2)<.01&&
-          Math.abs(Math.abs(c.cy-gate.cy)-cellSize/2)<.01);
-        const spread=Math.max(side,10+cellSize*.14);
-        const positions=[[a,gate.cx-spread,gate.cy],[b,gate.cx+spread,gate.cy]];
-        for(const c of corners){
-          const margin=7+c.largeSize*c.heightRatio*.5;
-          positions.push([c,c.cx,gate.cy+Math.sign(c.cy-gate.cy)*Math.max(cellSize/2,margin)]);
-        }
-        const clear=positions.every(([item,x,y])=>{
-          const size=item.rect.vertex?item.largeSize:cellSize*.29;
-          const proposed=season7MarkerBox({...item,cx:x,cy:y,size});
-          return markers.every(m=>m===gate||pair.includes(m)||corners.includes(m)||
-            !season7BoxesOverlap(proposed,season7MarkerBox({...m,size:m.largeSize*1.5}),1));
-        });
-        if(clear)for(const [item,x,y] of positions){
-          item.cx=x;item.cy=y;item.displaced=true;
-        }
-      }
-    }
     for(const m of [a,gate,b]){
       m.crossing=gate.key;
       // Share the row between the gate and two posts. The junction crystal
       // keeps its normal dimensions until the actual shapes touch.
       const isGate=m===gate;
-      m.size=Math.min(m.size,cellSize*(isGate ? (compact ? .44 : .28) : (compact ? .28 : .4)));
-      m.largeSize=Math.min(m.largeSize,cellSize*(isGate ? (compact ? .46 : .32) : (compact ? .29 : .44)));
+      m.size=Math.min(m.size,cellSize*(isGate ? .31 : .42));
+      m.largeSize=Math.min(m.largeSize,cellSize*(isGate ? .34 : .45));
     }
   }
 }
-function season7WorldMarkers(transform,cellSize,textScale=1,withGateTags=true){
+// Return the symbols to their detailed locations progressively. A single
+// zoom step should not flip a crossing between two unrelated layouts.
+function season7PositionSites(markers,cellSize,textScale,origin){
+  const overview=textScale===1?cellSize:768/GRID;
+  const blend=clamp((overview-46)/64,0,1);
+  const detail=blend>0&&blend<1?markers.map(m=>({...m})):null;
+  alignSeason7Crossings(markers,cellSize,overview,origin,blend<1);
+  if(!detail)return;
+  alignSeason7Crossings(detail,cellSize,overview,origin,false);
+  markers.forEach((m,i)=>{
+    for(const field of ['cx','cy','size','largeSize'])m[field]+=(detail[i][field]-m[field])*blend;
+    if(detail[i].displaced)m.displaced=true;
+  });
+}
+// Reuse collision layout across panning, hover and hit tests. Export has
+// its own origin and scale. Cell edits and size previews invalidate the layout.
+let season7Layout=null;
+function season7WorldMarkers(transform,cellSize,textScale=1){
+  const screen=transform===toScreen&&textScale===1;
+  const preview=screen?season7FacilityScalePreview:null;
+  const [left,top]=transform(0,0);
+  const signature=screen?JSON.stringify([cellSize,season7LargeFacilities,preview,S.cells]):null;
+  if(screen&&season7Layout?.signature===signature){
+    const {markers,x,y}=season7Layout;
+    const dx=left-x,dy=top-y;
+    for(const m of markers){
+      m.cell=S.cells[m.key];
+      if(!dx&&!dy)continue;
+      m.cx+=dx;m.cy+=dy;m.rect.x+=dx;m.rect.y+=dy;
+      const label=m.gateTag||m.nameplate;
+      if(label){label.x+=dx;label.y+=dy;}
+    }
+    season7Layout.x=left;season7Layout.y=top;
+    return markers;
+  }
   const markers=[];
-  const preview=textScale===1?season7FacilityScalePreview:null;
   for(const [key,cell] of Object.entries(S.cells)){
     if(!cell.poi)continue;
     const [gx,gy]=key.split(',').map(Number),rect=nodeRect(cell,gx,gy,cellSize,transform);
     const gate=cell.poi==='gate',outpost=cell.poi==='outpost'||cell.poi==='outpost_faction';
     const angle=gate?rect.rotation||0:0;
     const percent=preview?.key===key?preview.percent:season7FacilityScalePercent(cell);
-    const size=season7FacilitySize(cell,rect.w,rect.h,false,cellSize);
-    const largeSize=season7LargeFacilities?season7FacilitySize(cell,rect.w,rect.h,true,cellSize):size;
+    const minimum=gate?Math.min(17,cellSize*.88):outpost?Math.min(16,cellSize):0;
+    const size=Math.max(minimum,season7FacilitySize(cell,rect.w,rect.h,false,cellSize));
+    const largeSize=season7LargeFacilities?Math.max(size,season7FacilitySize(cell,rect.w,rect.h,true,cellSize)):size;
     const [widthRatio,heightRatio]=gate?season7GateBounds(angle):outpost?season7OutpostBounds:
       cell.poi==='season7_crystal'?[.86,.86]:[1,1];
     // A manual rotation may turn the long side across a straight waterway.
@@ -451,13 +572,14 @@ function season7WorldMarkers(transform,cellSize,textScale=1,withGateTags=true){
       limit:Math.min(1.5,maxSize/size),largeLimit:Math.min(1.5,maxSize/largeSize),angle,along:gate?season7GateAlong:widthRatio,
       across:gate?season7GateAcross:heightRatio,widthRatio,heightRatio});
   }
-  alignSeason7Crossings(markers,cellSize,textScale);
+  season7PositionSites(markers,cellSize,textScale,[left,top]);
   fitSeason7Markers(markers,cellSize);
   arrangeSeason7Names(markers,cellSize,textScale,transform(0,0));
-  if(withGateTags)arrangeSeason7Gates(markers,cellSize,textScale);
+  arrangeSeason7Gates(markers,cellSize,textScale);
+  if(screen)season7Layout={markers,x:left,y:top,signature};
   return markers;
 }
-function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate){
+function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate,stretch=1){
   const owner=S.allies.find(a=>a.id===cell.ally);
   const natural=['gate','outpost','outpost_faction','supreme','season7_crystal'].includes(cell.poi);
   target.save();
@@ -467,16 +589,20 @@ function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate){
     roundRectPath(target,-size/2,-size/2,size,size,size*.13);target.fill();target.stroke();
   }
   target.rotate(rotation);
-  target.scale(size/23,size/23);
+  target.scale(size*stretch/23,size/23);
   const gateColor=cell.poi==='gate'?gateVariant(cell.sub||'').edge:'';
   drawSeason7Symbol(target,cell.poi,cell.sub,owner?.color,gateColor);
   target.restore();
+  drawSeason7Level(target,cell,cx,cy,size,nameplate);
+}
+function drawSeason7Level(target,cell,cx,cy,size,nameplate){
   if(!nameplate&&(cell.poi==='outpost_faction'||SEASON7_PLACEMENT_LEVELS[cell.poi]?.length)&&size>=8){
-    const compact=size<22;
+    const natural=['outpost','outpost_faction','season7_crystal'].includes(cell.poi);
+    const compact=size<29;
     const label=compact?String(cell.lvl||POI_BY[cell.poi].lvlBase):markerLevelText(cell);
-    const font=Math.max(6,Math.min(64,size*(compact ? .43 : .33)));
-    const width=Math.min(size*.73,font*(label.length*.62+.45)),height=font*1.16;
-    const x=cx+(size*(natural ? .38 : .46)-width/2),y=cy+size*(natural ? .39 : .46)-height/2;
+    const font=Math.max(6,Math.min(64,size*(compact ? .39 : .33)));
+    const width=Math.min(size*.73,font*(label.length*.62+.36)),height=font*1.16;
+    const x=cx+size*(natural ? .43 : .46)-width/2,y=cy+size*(natural ? .45 : .46)-height/2;
     target.save();
     target.fillStyle='#18251eef';
     roundRectPath(target,x-width/2,y-height/2,width,height,height*.22);target.fill();
@@ -486,10 +612,43 @@ function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate){
     target.restore();
   }
 }
+// Rasterize repeated artwork once. Keep level badges and gate names sharp
+// at the current zoom, and render original paths for large icons and PNGs.
+const season7Sprites=new Map();
+function drawSeason7ScreenIcon(marker){
+  const {cell,cx,cy,size,nameplate}=marker;
+  const owner=S.allies.find(a=>a.id===cell.ally);
+  const key=[cell.poi,cell.sub,owner?.color].join('/');
+  let sprite=season7Sprites.get(key);
+  if(!sprite){
+    if(season7Sprites.size>=96)season7Sprites.clear();
+    sprite=document.createElement('canvas');
+    sprite.width=sprite.height=144;
+    drawSeason7Node(sprite.getContext('2d'),cell,72,72,128,0,true);
+    season7Sprites.set(key,sprite);
+  }
+  const side=size*144/128;
+  ctx.drawImage(sprite,cx-side/2,cy-side/2,side,side);
+  drawSeason7Level(ctx,cell,cx,cy,size,nameplate);
+}
 function drawSeason7WorldMarkers(target,transform,cellSize,textScale=1){
   const markers=season7WorldMarkers(transform,cellSize,textScale);
-  for(const {cell,rect} of markers)drawFootprintGuide(target,cell,rect.x,rect.y,rect.w,rect.h);
-  for(const {cell,rect,cx,cy,size,nameplate} of markers)drawSeason7Node(target,cell,cx,cy,size,rect.rotation,nameplate);
+  const visible=target!==ctx?markers:markers.filter(m=>{
+    const pad=Math.max(m.size,m.rect.w,m.rect.h)+6;
+    return m.cx+pad>=0&&m.cy+pad>=0&&m.cx-pad<=W&&m.cy-pad<=H;
+  });
+  for(const {cell,rect} of visible){
+    if(rect.footprintW>1||rect.footprintH>1)drawFootprintGuide(target,cell,rect.x,rect.y,rect.w,rect.h);
+  }
+  const smoothing=target.imageSmoothingQuality;
+  if(target===ctx)target.imageSmoothingQuality='high';
+  for(const marker of visible){
+    const {cell,rect,cx,cy,size,nameplate}=marker;
+    if(target===ctx&&size<=64&&['outpost','outpost_faction','market','season7_crystal'].includes(cell.poi)){
+      drawSeason7ScreenIcon(marker);
+    }else drawSeason7Node(target,cell,cx,cy,size,rect.rotation,nameplate,marker.stretch);
+  }
+  if(target===ctx)target.imageSmoothingQuality=smoothing;
   return markers;
 }
 function season7BoxesOverlap(a,b,padding){
@@ -503,21 +662,22 @@ function season7MarkerBox({cx,cy,size,widthRatio,heightRatio}){
 function season7GateFont(px){
   return '800 '+px+'px "Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic",Arial,sans-serif';
 }
-// The central face is part of the gate. It stays horizontal even on a
-// rotated bridge. Constrain its width and height, never offset the text.
+// Lay out the plaque in bridge coordinates. Screen bounds are kept separately
+// for selection and surrounding labels. Both slopes always read left-to-right.
 function season7GateFace(marker,unit,large){
   const {cell,size,angle}=marker;
   const variant=gateVariant(cell.sub||'');
   const camp=['I','II','III'].includes(variant.code);
   const short=camp?'진영 '+variant.code:season7GateWords[variant.code]||'관문';
-  const diagonal=Math.abs(Math.sin(2*angle))>.5,vertical=Math.abs(Math.sin(angle))>.99;
+  const slope=Math.sin(2*angle),vertical=Math.abs(Math.sin(angle))>.99;
+  const tilt=Math.abs(slope)>.5?Math.sign(slope)*Math.PI/4:0;
   const font=(large?16:14)*unit;
-  const span=size*(diagonal?1.42:vertical?1.6:1.30);
+  const span=size*(vertical?1.54:1.33)*(marker.stretch||1);
   const full=cell.sub&&size>80*unit&&ctx.measureText(cell.sub).width+6*unit<=span;
   const text=full?cell.sub:short;
-  const w=Math.min(Math.max(span,25*unit),ctx.measureText(text).width+5*unit);
-  const h=Math.min(font+2*unit,Math.max(14*unit,size*(vertical||diagonal?1.35:.83)));
-  return {text,font,unit,variant,w,h};
+  const w=Math.min(span,ctx.measureText(text).width+5*unit);
+  const h=Math.min(font+2*unit,size*(vertical ? .95 : tilt ? .69 : .81));
+  return {text,font,unit,variant,w,h,tilt};
 }
 function arrangeSeason7Gates(markers,cellSize,textScale){
   const gates=markers.filter(m=>m.cell.poi==='gate');
@@ -528,26 +688,22 @@ function arrangeSeason7Gates(markers,cellSize,textScale){
   ctx.save();ctx.font=season7GateFont((large?16:14)*unit);
   for(const gate of gates){
     const {cx,cy}=gate,tag=season7GateFace(gate,unit,large);
-    const box=season7MarkerBox(gate);
-    // Leave the two towers exposed at overview scale. The narrow center of
-    // vertical gates can widen into a crosspiece, only within the free span.
-    const gap=Math.min(unit,cellSize*.03);
-    let w=Math.min(tag.w,Math.max(25*unit,cellSize*.84));
-    let h=Math.min(tag.h,Math.max(14*unit,cellSize*.78));
-    for(let i=0;i<markers.length;i++){
-      const other=markers[i];
-      if(other===gate)continue;
-      const b=bounds[i],dx=Math.abs(other.cx-cx),dy=Math.abs(other.cy-cy);
-      const adjacent=other.cell.poi==='gate';
-      const freeX=2*(dx-gap)-Math.max(b.w,adjacent?dx:0);
-      const freeY=2*(dy-gap)-Math.max(b.h,adjacent?dy:0);
-      if(freeX>=w||freeY>=h)continue;
-      if(freeY<=0||freeX>freeY*1.8)w=Math.min(w,Math.max(0,freeX));
-      else h=Math.min(h,Math.max(0,freeY));
+    let faceW=tag.w,faceH=tag.h;
+    // The diagonal plaque fits within the armour. The upright crossing has
+    // a horizontal lintel, so limit that crosspiece to the clear gap.
+    if(!tag.tilt&&Math.abs(Math.sin(gate.angle))>.99){
+      const gap=Math.min(unit,cellSize*.03);
+      for(let i=0;i<markers.length;i++){
+        if(markers[i]===gate)continue;
+        const b=bounds[i],dx=Math.abs(markers[i].cx-cx),dy=Math.abs(markers[i].cy-cy);
+        if(2*(dy-gap)>b.h+faceH)continue;
+        const free=2*(dx-gap)-b.w;
+        faceW=Math.min(faceW,Math.max(gate.size*.8,free));
+      }
     }
-    w=Math.max(w,Math.min(tag.w,box.w*.60));
-    h=Math.max(h,Math.min(tag.h,box.h*.64));
-    gate.gateTag={...tag,x:cx-w/2,y:cy-h/2,w,h};
+    const w=tag.tilt?(faceW+faceH)*Math.SQRT1_2:faceW;
+    const h=tag.tilt?w:faceH;
+    gate.gateTag={...tag,x:cx-w/2,y:cy-h/2,w,h,faceW,faceH};
   }
   ctx.restore();
 }
@@ -555,23 +711,24 @@ function drawSeason7GateInscription(target,marker,textScale){
   const {cx,cy}=marker;
   let tag=marker.gateTag;
   if(!tag){
-    // Linked tactical view has a single gate.
     const unit=Math.max(.85,textScale);
     ctx.save();ctx.font=season7GateFont(14*unit);
     tag=season7GateFace(marker,unit,false);
     ctx.restore();
   }
-  const {text,unit,variant,w,h}=tag;
-  const font=Math.min(tag.font,h,Math.max(12*unit,h*.94));
-  const rim=Math.min(unit,h*.08,w*.07);
+  const {text,unit,variant,tilt,faceW:w=tag.w,faceH:h=tag.h}=tag;
+  const font=Math.min(tag.font,h*.94);
+  const rim=Math.min(unit,h*.071,w*.04);
   target.save();
-  roundRectPath(target,cx-w/2,cy-h/2,w,h,Math.min(2*unit,h*.18));
+  target.translate(cx,cy);
+  if(tilt)target.rotate(tilt);
+  roundRectPath(target,-w/2,-h/2,w,h,Math.min(2*unit,h*.16));
   target.fillStyle='#101d1b';target.fill();
-  target.fillStyle=variant.fill;target.globalAlpha=.45;target.fill();target.globalAlpha=1;
+  target.fillStyle=variant.fill;target.globalAlpha=.36;target.fill();target.globalAlpha=1;
   target.lineWidth=rim;target.strokeStyle=variant.edge;target.stroke();
   target.font=season7GateFont(font);
-  target.fillStyle='#fffdf4';
-  target.fillText(text,cx,cy+font*.03,w-rim*2);
+  target.textAlign='center';target.textBaseline='middle';target.fillStyle='#fffdf4';
+  target.fillText(text,0,font*.035,w-rim*2.6);
   target.restore();
 }
 function arrangeSeason7Names(markers,cellSize,textScale,[left,top]){
@@ -588,7 +745,7 @@ function arrangeSeason7Names(markers,cellSize,textScale,[left,top]){
     const {cell,cx,cy}=marker;
     if(!['outpost','outpost_faction','season7_crystal','market','fort'].includes(cell.poi)||marker.size<20*textScale)continue;
     const text=POI_BY[cell.poi].short,level=cell.lvl||POI_BY[cell.poi].lvlBase;
-    const font=Math.min(12*textScale,cellSize*(marker.crossing ? .059 : .08)),h=font*1.46;
+    const font=Math.min(12*textScale,cellSize*(marker.crossing ? .076 : .085)),h=font*1.46;
     const letters=Array.from(text).reduce((n,c)=>n+(c===' ' ? .32 : 1),0);
     const w=font*(letters+2.1),x=clamp(cx-w/2,left,left+edge-w);
     const half=rowHalfHeight.get(marker.crossing)??marker.size*marker.heightRatio/2;
@@ -613,6 +770,7 @@ function drawSeason7Names(target,markers,textScale=1){
   target.textAlign='center';target.textBaseline='middle';
   for(const marker of markers){
     if(marker.cell.poi==='gate'){
+      if(target===ctx&&(marker.cx+marker.size<0||marker.cy+marker.size<0||marker.cx-marker.size>W||marker.cy-marker.size>H))continue;
       drawSeason7GateInscription(target,marker,textScale);
       continue;
     }
@@ -633,6 +791,7 @@ function drawSeason7Names(target,markers,textScale=1){
 }
 function drawSeason7SiteLabels(markers,cellSize){
   drawSeason7Names(ctx,markers);
+  if(!selKey&&!hoverKey)return;
   const bounds=markers.map(season7MarkerBox);
   for(const {nameplate,gateTag} of markers)if(nameplate||gateTag)bounds.push(nameplate||gateTag);
   for(const key of new Set([selKey,hoverKey])){
@@ -677,7 +836,13 @@ function season7GateHit(x,y,size,pad){
       const {cx,cy,size,widthRatio,heightRatio,gateTag}=selected;
       const w=Math.max(size*widthRatio,gateTag?.w||0)+4,h=Math.max(size*heightRatio,gateTag?.h||0)+4;
       ctx.save();ctx.strokeStyle=var_gold();ctx.lineWidth=1.25;
-      roundRectPath(ctx,cx-w/2,cy-h/2,w,h,2);ctx.stroke();ctx.restore();
+      ctx.translate(cx,cy);
+      if(gateTag?.tilt){
+        ctx.rotate(gateTag.tilt);
+        const sw=selected.along*size+4,sh=selected.across*size+4;
+        roundRectPath(ctx,-sw/2,-sh/2,sw,sh,3);
+      }else roundRectPath(ctx,-w/2,-h/2,w,h,2);
+      ctx.stroke();ctx.restore();
     }else{
 ${original}
     }`);
@@ -687,14 +852,15 @@ ${original}
     replace(/function siteAtScreen\(sx,sy\)\{[\s\S]*?\n\}(?=\nfunction placePoiAt)/, `function siteAtScreen(sx,sy,visibleOnly=false,selectTags=false){
   let best=null,distance=Infinity;
   const cellSize=CELL*S.view.scale;
-  const markers=season7WorldMarkers(toScreen,cellSize,1,selectTags);
+  const markers=season7WorldMarkers(toScreen,cellSize);
   if(selectTags){
     for(const {key,gateTag:t,rect,cx,cy} of markers){
       if(!t||rect.edgeDir&&Math.abs(rect.edgeDir==='h'?sy-cy:sx-cx)>cellSize*.43)continue;
-      if(sx>=t.x&&sx<=t.x+t.w&&sy>=t.y&&sy<=t.y+t.h)return key;
+      const dx=sx-cx,dy=sy-cy,co=Math.cos(t.tilt),si=Math.sin(t.tilt);
+      if(Math.abs(dx*co+dy*si)<=t.faceW/2&&Math.abs(dy*co-dx*si)<=t.faceH/2)return key;
     }
   }
-  for(const {key,cell,rect,cx,cy,size,angle,along,across,nameplate} of markers){
+  for(const {key,cell,rect,cx,cy,size,angle,along,across,nameplate,stretch=1} of markers){
     const gate=cell.poi==='gate';
     const dx=sx-cx,dy=sy-cy,cosine=Math.cos(angle),sine=Math.sin(angle);
     if(gate&&rect.edgeDir&&Math.abs(rect.edgeDir==='h'?dy:dx)>cellSize*.43)continue;
@@ -704,7 +870,7 @@ ${original}
     const pad=visibleOnly?Math.min(3,Math.max(1,size*.08)):gate?Math.max(1,size*.08):5;
     if(nameplate&&sx>=nameplate.x&&sx<=nameplate.x+nameplate.w&&sy>=nameplate.y&&sy<=nameplate.y+nameplate.h)return key;
     if(Math.abs(x)>width/2+pad||Math.abs(y)>height/2+pad)continue;
-    if(gate&&!season7GateHit(x,y,size,pad))continue;
+    if(gate&&!season7GateHit(x/stretch,y,size,pad))continue;
     const delta=Math.hypot(dx,dy);
     if(delta<distance){best=key;distance=delta;}
   }

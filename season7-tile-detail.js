@@ -44,7 +44,7 @@
       }
     </style></head>`);
     replace(/(<div class="tools" id="tools">)/,
-      '$1\n        <button class="tool-button world-only view-button" id="btnSeason7LinkedBattle" type="button" disabled>구역 또는 관문 선택</button>');
+      '$1\n        <button class="tool-button world-only view-button" id="btnSeason7LinkedBattle" type="button" disabled>구역 선택</button>');
     replace(/(<div class="coordread" id="coordread">칸 —<\/div>)/,`$1
         <div class="season7-marker-tools">
           <select id="season7MarkerLevel" aria-label="선택한 시설 레벨" hidden></select>
@@ -263,7 +263,7 @@ function updateSeason7LinkedBattle(){
   const overviewEditor=HOST_POLICY.configured&&HOST_POLICY.workspaceCanEdit&&HOST_POLICY.season7FacilitiesEditable!==false&&document.body.classList.contains("season7-overview");
   button.hidden=S.mapMode!=="world";
   button.disabled=!key||(!linked&&!HOST_POLICY.canEdit&&!overviewEditor);
-  button.textContent=!key?"구역 또는 관문 선택":overviewEditor?"이 구역 전략 편집":linked?"전투맵 열기":HOST_POLICY.canEdit?"전투맵 만들기":"연결된 전투맵 없음";
+  button.textContent=!key?"구역 선택":overviewEditor?"전략 편집":linked?"전투맵 열기":HOST_POLICY.canEdit?"전투맵 만들기":"연결된 전투맵 없음";
   button.onclick=()=>{
     if(button.disabled)return;
     if(overviewEditor)sendSeason7StrategyRequest(key);
