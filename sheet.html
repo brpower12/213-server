@@ -259,12 +259,15 @@ h2{font-size:1rem;font-weight:700;margin-bottom:12px}
 .sub-card .vals b{color:var(--text)}
 .sub-card .acts{display:flex;gap:8px;margin-top:10px}
 .sub-card.done{opacity:.55}
-#uidRosterDialog{margin:auto;width:min(416px,calc(100vw - 28px));color:var(--text);padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 18px 60px #0006}
+#uidRosterDialog{margin:auto;width:min(432px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;color:var(--text);padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 18px 60px #0006}
 #uidRosterDialog::backdrop{background:#040912bb}
 #uidRosterDialog h3{margin:0 0 12px;font-size:1.1rem}
 #uidRosterDialog :is(b,p){word-break:keep-all;overflow-wrap:anywhere}
-#uidRosterDialog p{margin:8px 0 16px;color:var(--muted);line-height:1.55}
-#uidRosterSource{display:block;white-space:pre-line;font-variant-numeric:tabular-nums}
+#uidRosterDialog p{margin:0 0 16px;color:var(--muted);line-height:1.5;font-size:.9rem;white-space:pre-line}
+#uidRosterSource{display:block;white-space:pre-line;font-variant-numeric:tabular-nums;line-height:1.5}
+#uidRosterStats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.84rem;color:var(--muted);margin:8px 0 16px;font-variant-numeric:tabular-nums}
+#uidRosterStats span{white-space:nowrap}
+#uidRosterStats b{color:var(--text)}
 #uidRosterDialog label{font-size:.9rem;font-weight:700}
 #uidRosterDialog select{width:100%;min-height:44px;font-size:16px;margin:8px 0 18px}
 #uidRosterDialog .acts{display:flex;justify-content:flex-end;gap:8px}
@@ -4120,14 +4123,17 @@ body.mem-modal-open{overflow:hidden}
   <div id="subList"><div class="empty">불러오는 중...</div></div>
   <dialog id="uidRosterDialog" aria-labelledby="uidRosterTitle">
     <form method="dialog">
-      <h3 id="uidRosterTitle">명단에 UID 연결</h3>
+      <h3 id="uidRosterTitle">전투력 반영</h3>
       <b id="uidRosterSource"></b>
-      <p>이 UID와 연결된 인원이 없습니다. 게임에서 UID를 확인한 뒤 같은 사람의 기존 이름을 선택하세요.</p>
-      <label for="uidRosterChoice">연맹 명단에서 선택</label>
+      <div id="uidRosterStats"></div>
+      <label for="uidRosterAlliance">반영할 연맹</label>
+      <select id="uidRosterAlliance" required></select>
+      <label for="uidRosterChoice">반영할 인원</label>
       <select id="uidRosterChoice" required></select>
+      <p id="uidRosterHint" aria-live="polite"></p>
       <div class="acts">
         <button type="submit" class="btn" value="cancel" formnovalidate>취소</button>
-        <button type="submit" class="btn primary" value="review">기록 확인</button>
+        <button type="submit" class="btn primary" id="uidRosterAction" value="review">기록 확인</button>
       </div>
     </form>
   </dialog>
@@ -7420,7 +7426,7 @@ function renderSubs(){
       :'';
     const vals=[['1편대',s.squad1],['2편대',s.squad2],['3편대',s.squad3],['4편대',s.squad4]]
       .filter(([,v])=>v!=null).map(([l,v])=>`<span class="vchip">${l} <b>${fmtG(+v)}</b></span>`)
-      .concat(s.kills!=null?[`<span class="vchip">킬수 <b>${fmtKills(+s.kills)}</b></span>`]:[]).join('');
+      .concat(s.kills!=null?[`<span class="vchip">킬수 <b>${fmtKills(+s.kills)||'0'}</b></span>`]:[]).join('');
     const extra=[s.troop_type,s.shelter?'산업'+esc(s.shelter):null].filter(Boolean).join(' / ');
     const stale=isPend&&(Date.now()-new Date(s.submitted_at).getTime()>86400000);
     return `<div class="sub-card ${isPend?'pending':'done'}">
@@ -7488,7 +7494,9 @@ async function loadSubs(){
 const uidApprovalsInFlight=new Set();
 function uidApprovalMessage(status){
   return ({
-    conflict:'UID가 다른 인원에게 연결되어 있습니다. 공식 명단과 UID를 확인해 주세요.',
+    conflict:'기존 UID 연결과 일치하지 않거나 비활성 인원입니다. 제출 UID와 명단을 확인하세요.',
+    matched:'다른 운영자가 이 UID를 연결했습니다. 다시 확인하세요.',
+    link_candidate:'검토 중에 명단이나 전투력 기록이 바뀌었습니다. 다시 확인하세요.',
     stale:'검토 중에 연결 정보나 전투력 기록이 바뀌었습니다. 다시 확인해 주세요.',
     already_processed:'이미 처리된 제출입니다. 목록을 새로고침해 주세요.',
     forbidden:'승인된 기기와 제출 반영 권한을 확인해 주세요.'
@@ -7497,26 +7505,101 @@ function uidApprovalMessage(status){
 function uidName(value){
   return String(value??'').trim().normalize('NFC');
 }
-async function chooseUidMember(submission,candidates){
-  const roster=candidates.filter(row=>row?.id!=null&&uidName(row.nickname));
-  if(!roster.length){
-    alert('이 연맹 명단에 연결 가능한 인원이 없습니다. 제출 연맹과 UID, 기존 명단 등록 여부를 확인하세요.');
-    return null;
+function uidNameKey(value){
+  // Keep punctuation significant. Similar-looking names never justify a merge.
+  return uidName(value).normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').trim().toLocaleLowerCase('ko');
+}
+function uidAllianceKey(value){return String(value??'').trim().toUpperCase();}
+async function loadUidRoster(submission){
+  // The review RPC lists only unlinked members of the submitted alliance.
+  // Read the same active rows as the entry table, including other 213 alliances.
+  const groups=get213Alliances();
+  if(!groups.length||String(get213Server()?.name).trim()!=='213')throw new Error('Missing 213 roster');
+  const byId=new Map(groups.map(a=>[String(a.id),a]));
+  const [rows,history]=await Promise.all([
+    readAllRows(()=>sb.from('members').select('id,alliance_id,nickname').eq('is_active',true)
+      .in('alliance_id',groups.map(a=>a.id)).order('id')),
+    sb.from('submissions').select('applied_member_id').eq('server_name','213')
+      .eq('status','applied').eq('game_uid',submission.game_uid).not('applied_member_id','is',null)
+      .order('id',{ascending:false})
+  ]);
+  if(rows.error||history.error||!Array.isArray(history.data))throw new Error('Roster lookup failed');
+  const members=rows.data.map(m=>({...m,alliance_name:byId.get(String(m.alliance_id)).name}));
+  const ids=new Set(history.data.map(s=>String(s.applied_member_id)));
+  if(ids.size){
+    const previous=members.find(m=>ids.has(String(m.id)));
+    if(ids.size!==1||!previous){
+      throw new Error('UID history conflict');
+    }
+    return {groups,members,matches:[previous]};
   }
-  // Only the server can say who is eligible. Do not use the legacy fuzzy matcher.
-  const matches=roster.filter(row=>uidName(row.nickname)===uidName(submission.nickname));
-  if(matches.length===1)return String(matches[0].id);
-  const dialog=$('uidRosterDialog'),select=$('uidRosterChoice');
+  const names=members.filter(m=>uidNameKey(m.nickname)===uidNameKey(submission.nickname));
+  const local=names.filter(m=>uidAllianceKey(m.alliance_name)===uidAllianceKey(submission.alliance_name));
+  return {groups,members,matches:local.length?local:names};
+}
+async function chooseUidMember(submission,roster,candidates){
+  const {groups,members,matches}=roster;
+  const choice=m=>({member:m,alliance:groups.find(a=>String(a.id)===String(m.alliance_id))});
+  if(matches.length===1)return choice(matches[0]);
+
+  const dialog=$('uidRosterDialog'),alliance=$('uidRosterAlliance'),select=$('uidRosterChoice');
   if(dialog.open)return null;
+  const action=$('uidRosterAction'),hint=$('uidRosterHint');
+  const duplicate=matches.length>1;
+  const eligible=new Set(candidates.map(m=>String(m.id)));
+  const submitted=uidAllianceKey(submission.alliance_name);
+  const options=duplicate?groups.filter(a=>matches.some(m=>String(a.id)===String(m.alliance_id))):groups;
+  const exact=options.filter(a=>uidAllianceKey(a.name)===submitted);
   $('uidRosterSource').textContent=`${submission.alliance_name} / ${submission.nickname}\nUID ${submission.game_uid}`;
-  select.replaceChildren(new Option('기존 인원 선택',''));
-  for(const row of roster){
-    select.add(new Option(row.nickname+' / 명단 번호 '+row.id,String(row.id)));
+  const stats=$('uidRosterStats');
+  stats.replaceChildren();
+  for(const value of [submission.troop_type,submission.shelter&&'산업 '+submission.shelter]){
+    if(!value)continue;
+    const item=document.createElement('span');
+    item.textContent=value;stats.append(item);
   }
+  for(const [key,title] of [['squad1','1편대'],['squad2','2편대'],['squad3','3편대'],['squad4','4편대'],['kills','킬수']]){
+    if(submission[key]==null)continue;
+    const field=document.createElement('span'),amount=document.createElement('b');
+    amount.textContent=key==='kills'?(fmtKills(+submission[key])||'0'):fmtG(+submission[key]);
+    field.append(title+' ',amount);stats.append(field);
+  }
+  alliance.replaceChildren(new Option('213서버 연맹 선택',''),...options.map(a=>new Option(a.name,String(a.id))));
+  alliance.value=exact.length===1?String(exact[0].id):options.length===1?String(options[0].id):'';
+  const selectedAlliance=()=>options.find(a=>String(a.id)===alliance.value);
+  function updateChoice(){
+    const group=selectedAlliance(),create=select.value==='new';
+    const correction=group&&uidAllianceKey(group.name)!==submitted;
+    $('uidRosterTitle').textContent=duplicate?'동명이인 확인':create?'신규 인원 등록':'전투력 반영 대상';
+    action.disabled=!group||!select.value;
+    action.textContent=create?'등록 후 반영':'기록 확인';
+    const note=!group?'제출한 연맹명을 확인할 수 없습니다. 소속 연맹을 선택하세요.':
+      duplicate?'같은 닉네임이 여러 명입니다. 인원을 선택하고 기존 전투력을 확인하세요.':
+      create?'제출한 이름으로 UID와 전투력을 등록합니다. 닉네임이 바뀐 기존 인원은 위 목록에서 선택하세요.':
+      '선택한 인원의 기존 기록에 이번 제출을 연결합니다.';
+    hint.textContent=(correction?`제출 연맹 정정 / ${submission.alliance_name} → ${group.name}\n`:'')+note;
+  }
+  function fillChoices(){
+    const group=selectedAlliance();
+    select.disabled=!group;
+    const rows=(duplicate?matches:members).filter(m=>String(m.alliance_id)===alliance.value&&
+      (duplicate||!eligible.size||uidAllianceKey(group.name)!==submitted||eligible.has(String(m.id))));
+    rows.sort((a,b)=>uidName(a.nickname).localeCompare(uidName(b.nickname),'ko'));
+    select.replaceChildren(duplicate||!group?new Option('기존 인원 선택',''):
+      new Option('신규 등록 / '+submission.nickname,'new'));
+    for(const m of rows)select.add(new Option(m.nickname+' / 명단 ID '+m.id,String(m.id)));
+    updateChoice();
+  }
+  alliance.onchange=fillChoices;select.onchange=updateChoice;fillChoices();
   dialog.returnValue='';
   dialog.showModal();
   await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
-  return dialog.returnValue==='review'&&select.value?select.value:null;
+  const group=selectedAlliance();
+  const member=(duplicate?matches:members).find(m=>String(m.id)===select.value&&String(m.alliance_id)===alliance.value);
+  const create=!duplicate&&select.value==='new';
+  alliance.onchange=select.onchange=null;
+  $('uidRosterSource').textContent='';stats.replaceChildren();select.replaceChildren();
+  return dialog.returnValue==='review'&&group&&(member||create)?{member,alliance:group}:null;
 }
 async function uidNameConflict(member,next){
   const result=await sb.from('members').select('id')
@@ -7563,75 +7646,175 @@ async function finishUidRename(submission,member,editor){
   action.textContent=result?'확인':'닉네임만 재시도';
   action.onclick=async()=>{
     action.disabled=true;
-    if(!result)await finishUidRename(submission,member,editor);
+    if(!result){
+      await finishUidRename(submission,member,editor);
+      await refreshUidEntry(member).catch(()=>toast('전투력 입력 화면을 다시 불러와 주세요.'));
+    }
     item.remove();
   };
   item.append(action);
   $('uidRenameIssues').prepend(item);
 }
+// Review an alliance correction without changing the pending submission.
+// The UID approval RPC accepts a first link only within the named alliance.
+async function uidCorrectionPreview(submission,member){
+  const [history,latest]=await Promise.all([
+    sb.from('submissions').select('id').eq('server_name','213').eq('status','applied')
+      .eq('applied_member_id',member.id).neq('game_uid',submission.game_uid).limit(1),
+    sb.from('power_records').select('id,squad1,squad2,squad3,squad4,kills')
+      .eq('member_id',member.id).order('recorded_at',{ascending:false,nullsFirst:false})
+      .order('id',{ascending:false}).limit(1)
+  ]);
+  if(history.error||latest.error)throw new Error('Review unavailable');
+  if(history.data.length)return {status:'conflict'};
+  return {status:'correction',member,latest_power:latest.data[0]};
+}
+function confirmUidPower(submission,review,link,correction,rename){
+  const {member}=review,previous=review.latest_power||{};
+  const formatPower=value=>value==null?'미입력':fmtG(Number(value));
+  const formatKills=value=>value==null?'미입력':String(value).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  const lines=[`명단 / ${member.alliance_name} / ${member.nickname}`,`제출 / ${submission.alliance_name} / ${submission.nickname}`,`게임 UID / ${submission.game_uid}`];
+  if(correction)lines.push(`제출 연맹 정정 / ${submission.alliance_name} → ${member.alliance_name}`);
+  if(link)lines.push(`첫 연결 / 명단 ID ${member.id}\n게임에서 이 인원의 UID가 맞는지 확인하세요.`);
+  if(rename)lines.push(`명단 닉네임 변경 / ${member.nickname} → ${uidName(submission.nickname)}`);
+  lines.push('');
+  for(let n=1;n<=4;n++)lines.push(`${n}편대 / ${formatPower(previous['squad'+n])} → ${formatPower(submission['squad'+n])}`);
+  lines.push(`킬수 / ${formatKills(previous.kills)} → ${formatKills(submission.kills)}`);
+  const question=(correction?'제출 연맹을 정정하고 ':link?'기존 인원에게 UID를 연결하고 ':'연결된 인원에게 ')+
+    (rename?'전투력과 닉네임을':'전투력을')+' 반영할까요?';
+  return confirm(question+'\n\n'+lines.join('\n'));
+}
+async function refreshUidEntry(member){
+  const scope=entryLoadedSelection;
+  if(!scope||!canView('entry')||String(scope.aid)!==String(member.alliance_id))return;
+  const id=member.id;
+  const [person,power]=await Promise.all([
+    sb.from('members').select('*').eq('id',id).eq('alliance_id',scope.aid).eq('is_active',true).single(),
+    fetchLatest([id])
+  ]);
+  if(scope!==entryLoadedSelection||entrySaving||entryAid()!==scope.aid||!canView('entry'))return;
+  if(person.error||!person.data||!power.has(person.data.id))throw new Error('Entry refresh failed');
+  const row=entryRows.find(r=>String(r.memberId)===String(id));
+  if(row&&(isDirty(row)||row===memModalRow)){
+    toast('반영 완료 / 입력 중인 변경사항이 있어 해당 행은 유지했습니다.');return;
+  }
+  // Replace only this saved row. Preserve drafts for every other player.
+  if(row){
+    row.el.remove();
+    entryRows=entryRows.filter(r=>r!==row);
+  }
+  buildRow(person.data,power.get(person.data.id),null);
+  resortEntryTable();renderEntryCards();updateDirty();
+}
 async function applyUidSubmission(submission,editor){
-  if(deviceStatus!=='approved'||!canView('subs')){toast(uidApprovalMessage('forbidden'));return;}
+  const authorized=()=>deviceStatus==='approved'&&canView('subs')&&getEditor()===editor;
+  if(!authorized()){toast(uidApprovalMessage('forbidden'));return;}
   const id=String(submission.id),uid=String(submission.game_uid);
   if(!/^\d{16}$/.test(uid)){toast('제출된 UID가 16자리 숫자인지 확인해 주세요.');return;}
-  if(uidApprovalsInFlight.has(id))return;
-  uidApprovalsInFlight.add(id);
+  if(!uidNameKey(submission.nickname)||submission.server_name!=='213'||submission.status!=='uid_pending'){
+    toast('제출 정보를 다시 확인하세요.');return;
+  }
+  if(uidApprovalsInFlight.has(uid)){toast('같은 UID의 제출을 처리 중입니다.');return;}
+  uidApprovalsInFlight.add(uid);
   const identity={p_submission_id:id,p_name:editor,p_device_id:getDeviceId()};
+  let registered=false,corrected=false,applying=false;
   async function readReview(memberId=null){
     const {data,error}=await sb.rpc('preview_power_submission_uid',{...identity,p_member_id:memberId});
-    if(error){toast('UID 승인 서버를 확인해 주세요. 이 제출은 대기 상태로 유지됩니다.');return null;}
+    if(error||!data)throw new Error('Review unavailable');
     return data;
   }
   try{
     let review=await readReview();
-    if(!review)return;
-    let linkNewUid=false;
-    if(review.status==='link_required'){
-      const candidateId=await chooseUidMember(submission,review.candidates||[]);
-      if(!candidateId)return;
-      review=await readReview(candidateId);
-      if(!review)return;
-      if(review.status!=='link_candidate'||String(review.member?.id)!==candidateId){toast(uidApprovalMessage(review.status));return;}
-      linkNewUid=true;
-    }
-    if((review.status!=='matched'&&!linkNewUid)||review.member?.id==null||typeof review.review_token!=='string'||!review.review_token){
-      toast(uidApprovalMessage(review.status));return;
-    }
-    const member=review.member,previous=review.latest_power||{};
-    const next=uidName(submission.nickname);
-    const rename=!!next&&next!==uidName(member.nickname);
-    if(rename){
-      try{
-        if(await uidNameConflict(member,next)){
-          alert('같은 연맹의 다른 인원이 제출 닉네임을 사용 중입니다. UID와 명단을 확인하세요. 제출은 대기 상태로 유지됩니다.');
-          return;
+    const link=review.status==='link_required';
+    if(!link&&review.status!=='matched'){toast(uidApprovalMessage(review.status));return;}
+    let plan=null,correction=false;
+    if(link){
+      const roster=await loadUidRoster(submission);
+      plan=await chooseUidMember(submission,roster,review.candidates||[]);
+      if(!plan)return;
+      correction=uidAllianceKey(plan.alliance.name)!==uidAllianceKey(submission.alliance_name);
+      if(plan.member){
+        review=correction?await uidCorrectionPreview(submission,plan.member):await readReview(String(plan.member.id));
+        if(review.status!==(correction?'correction':'link_candidate')||String(review.member?.id)!==String(plan.member.id)){
+          toast(uidApprovalMessage(review.status));return;
         }
-      }catch(_error){toast('명단 확인에 실패했습니다. 제출은 대기 상태로 유지됩니다.');return;}
+      }
     }
-    const formatPower=value=>value==null?'미입력':fmtG(Number(value));
-    const formatKills=value=>value==null?'미입력':String(value).replace(/\B(?=(\d{3})+(?!\d))/g,',');
-    const lines=[`명단 / ${member.alliance_name} / ${member.nickname}`,`제출 / ${submission.alliance_name} / ${submission.nickname}`,`게임 UID / ${uid}`];
-    if(linkNewUid)lines.push(`첫 연결 / 명단 번호 ${member.id}\n게임에서 이 인원의 UID가 맞는지 확인하세요.`);
-    if(rename)lines.push(`명단 닉네임 변경 / ${member.nickname} → ${next}`);
-    lines.push('');
-    for(let n=1;n<=4;n++)lines.push(`${n}편대 / ${formatPower(previous['squad'+n])} → ${formatPower(submission['squad'+n])}`);
-    lines.push(`킬수 / ${formatKills(previous.kills)} → ${formatKills(submission.kills)}`);
-    const changes=rename?'전투력과 닉네임을':'전투력을';
-    const question=(linkNewUid?'이 인원에게 UID를 연결하고 ':'연결된 인원에게 ')+changes+' 반영할까요?';
-    if(!confirm(question+'\n\n'+lines.join('\n')))return;
-    if(getEditor()!==editor||deviceStatus!=='approved'||!canView('subs')){toast(uidApprovalMessage('forbidden'));return;}
+    const create=link&&!plan.member;
+    const next=uidName(submission.nickname);
+    const rename=!create&&next!==uidName(review.member?.nickname);
+    if(!create){
+      if(review.member?.id==null){toast(uidApprovalMessage('stale'));return;}
+      if(rename&&await uidNameConflict(review.member,next)){
+        alert('같은 연맹의 다른 인원이 제출 닉네임을 사용 중입니다. UID와 명단을 확인하세요. 제출은 대기 상태로 유지됩니다.');
+        return;
+      }
+      if(!confirmUidPower(submission,review,link,correction,rename))return;
+    }
+    // New registrations were explicitly confirmed in the roster dialog.
+    // Recheck after the dialog, before inserting a row or correcting a typo.
+    if(!authorized()){toast(uidApprovalMessage('forbidden'));return;}
+    if(create||correction){
+      const [current,fresh,check]=await Promise.all([
+        sb.from('submissions').select('*').eq('id',id).single(),
+        loadUidRoster(submission),readReview()
+      ]);
+      const fields=['status','game_uid','uid_request_id','nickname','server_name','alliance_name','troop_type','shelter','squad1','squad2','squad3','squad4','kills'];
+      if(current.error||fields.some(k=>submission[k]!==current.data?.[k])||check.status!=='link_required'||
+        (create?fresh.matches.length:!fresh.members.some(m=>String(m.id)===String(plan.member.id)&&
+          String(m.alliance_id)===String(plan.alliance.id)&&m.nickname===plan.member.nickname))){
+        toast(uidApprovalMessage('stale'));await loadSubs();return;
+      }
+      if(!authorized()){toast(uidApprovalMessage('forbidden'));return;}
+      if(correction){
+        const result=await sb.from('submissions').update({alliance_name:plan.alliance.name})
+          .eq('id',id).eq('status','uid_pending').eq('alliance_name',submission.alliance_name)
+          .eq('uid_request_id',submission.uid_request_id).select('id');
+        if(result.error||result.data?.length!==1){toast('제출 연맹을 정정하지 못했습니다. 다시 확인하세요.');return;}
+        corrected=true;
+      }
+      let target=plan.member;
+      if(create){
+        if(!authorized()){toast(uidApprovalMessage('forbidden'));return;}
+        const added=await sb.from('members').insert({alliance_id:plan.alliance.id,nickname:next,
+          troop_type:submission.troop_type,shelter:submission.shelter,is_active:true}).select('id,nickname,alliance_id').single();
+        if(added.error||added.data?.id==null)throw new Error('Registration not confirmed');
+        target=added.data;registered=true;
+      }
+      const original=review;
+      review=await readReview(String(target.id));
+      if(review.status!=='link_candidate'||String(review.member?.id)!==String(target.id)||
+        String(review.member.alliance_id)!==String(plan.alliance.id)||review.member.nickname!==target.nickname||
+        String(review.latest_power?.record_id??'')!==String(original.latest_power?.id??'')){
+        alert((registered?'인원은 등록했습니다. ':'')+uidApprovalMessage(review.status));await loadSubs();return;
+      }
+    }
+    const member=review.member;
+    if(!authorized()){toast(uidApprovalMessage('forbidden'));return;}
+    if(review.status!==(link?'link_candidate':'matched')||member?.id==null||
+      typeof review.review_token!=='string'||!review.review_token){toast(uidApprovalMessage('stale'));return;}
+    applying=true;
     const {data,error}=await sb.rpc('apply_power_submission_with_uid',{
-      ...identity,p_member_id:String(member.id),p_review_token:review.review_token,p_link_uid:linkNewUid
+      ...identity,p_member_id:String(member.id),p_review_token:review.review_token,p_link_uid:link
     });
-    if(error){toast('반영 결과를 확인하지 못했습니다. 목록을 새로고침해 처리 상태를 확인해 주세요.');return;}
-    if(data?.status!=='applied'){toast(uidApprovalMessage(data?.status));return;}
+    if(error)throw error;
+    if(data?.status!=='applied'){
+      alert((registered?'인원은 등록했습니다. ':'')+uidApprovalMessage(data?.status));await loadSubs();return;
+    }
     rankCache=null;lastRaw=null;
     if(rename)await finishUidRename(submission,member,editor);
-    else toast(`${member.nickname} / 전투력 반영 완료`);
+    else toast(`${member.nickname} / ${registered?'신규 등록 및 ':''}전투력 반영 완료`);
+    await refreshUidEntry(member).catch(()=>toast('반영 완료 / 전투력 입력 화면을 다시 불러와 주세요.'));
     await loadSubs();
-  }catch(_error){
-    toast('UID 제출 처리 상태를 다시 조회해 주세요.');
+  }catch(error){
+    const message=applying?'반영 결과를 확인하지 못했습니다. 목록을 새로고침해 처리 상태를 확인하세요.':
+      error.message==='UID history conflict'?'이 UID의 이전 기록에 연결된 인원을 확인하세요. 중복 등록을 보류했습니다.':
+      error.message==='Registration not confirmed'?'신규 등록 결과를 확인하지 못했습니다. 명단을 다시 조회하세요.':
+      '명단과 UID 검증을 완료하지 못했습니다. 전투력은 반영하지 않았습니다.';
+    alert((registered?'인원은 등록했습니다. ':corrected?'제출 연맹을 정정했습니다. ':'')+message);
+    if(applying||corrected||registered)await loadSubs();
   }finally{
-    uidApprovalsInFlight.delete(id);
+    uidApprovalsInFlight.delete(uid);
   }
 }
 async function applySub(id,manual=false){
