@@ -259,6 +259,17 @@ h2{font-size:1rem;font-weight:700;margin-bottom:12px}
 .sub-card .vals b{color:var(--text)}
 .sub-card .acts{display:flex;gap:8px;margin-top:10px}
 .sub-card.done{opacity:.55}
+#uidRosterDialog{margin:auto;width:min(416px,calc(100vw - 28px));color:var(--text);padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 18px 60px #0006}
+#uidRosterDialog::backdrop{background:#040912bb}
+#uidRosterDialog h3{margin:0 0 12px;font-size:1.1rem}
+#uidRosterDialog :is(b,p){word-break:keep-all;overflow-wrap:anywhere}
+#uidRosterDialog p{margin:8px 0 16px;color:var(--muted);line-height:1.55}
+#uidRosterSource{display:block;white-space:pre-line;font-variant-numeric:tabular-nums}
+#uidRosterDialog label{font-size:.9rem;font-weight:700}
+#uidRosterDialog select{width:100%;min-height:44px;font-size:16px;margin:8px 0 18px}
+#uidRosterDialog .acts{display:flex;justify-content:flex-end;gap:8px}
+#uidRosterDialog button{min-height:44px}
+#uidRenameIssues>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px;margin-bottom:12px;border:1px solid #987638;border-radius:12px;overflow-wrap:anywhere}
 .st-tag{font-size:.72rem;font-weight:700;border-radius:999px;padding:2px 9px}
 .st-tag.applied{background:rgba(61,220,151,.12);color:var(--green)}
 .st-tag.rejected{background:rgba(255,107,107,.12);color:var(--red)}
@@ -4105,7 +4116,21 @@ body.mem-modal-open{overflow:hidden}
       <span class="sub-scope-summary" id="subScopeSummary">213서버 / 2026.07.20 이후</span>
     </div>
   </div>
+  <div id="uidRenameIssues" role="status"></div>
   <div id="subList"><div class="empty">불러오는 중...</div></div>
+  <dialog id="uidRosterDialog" aria-labelledby="uidRosterTitle">
+    <form method="dialog">
+      <h3 id="uidRosterTitle">명단에 UID 연결</h3>
+      <b id="uidRosterSource"></b>
+      <p>이 UID와 연결된 인원이 없습니다. 게임에서 UID를 확인한 뒤 같은 사람의 기존 이름을 선택하세요.</p>
+      <label for="uidRosterChoice">연맹 명단에서 선택</label>
+      <select id="uidRosterChoice" required></select>
+      <div class="acts">
+        <button type="submit" class="btn" value="cancel" formnovalidate>취소</button>
+        <button type="submit" class="btn primary" value="review">기록 확인</button>
+      </div>
+    </form>
+  </dialog>
 </section>
 
 <!-- ============ 참여 투표 관리 ============ -->
@@ -7469,6 +7494,81 @@ function uidApprovalMessage(status){
     forbidden:'승인된 기기와 제출 반영 권한을 확인해 주세요.'
   })[status]||'UID 정보를 확인할 수 없습니다. 제출 내용을 다시 조회해 주세요.';
 }
+function uidName(value){
+  return String(value??'').trim().normalize('NFC');
+}
+async function chooseUidMember(submission,candidates){
+  const roster=candidates.filter(row=>row?.id!=null&&uidName(row.nickname));
+  if(!roster.length){
+    alert('이 연맹 명단에 연결 가능한 인원이 없습니다. 제출 연맹과 UID, 기존 명단 등록 여부를 확인하세요.');
+    return null;
+  }
+  // Only the server can say who is eligible. Do not use the legacy fuzzy matcher.
+  const matches=roster.filter(row=>uidName(row.nickname)===uidName(submission.nickname));
+  if(matches.length===1)return String(matches[0].id);
+  const dialog=$('uidRosterDialog'),select=$('uidRosterChoice');
+  if(dialog.open)return null;
+  $('uidRosterSource').textContent=`${submission.alliance_name} / ${submission.nickname}\nUID ${submission.game_uid}`;
+  select.replaceChildren(new Option('기존 인원 선택',''));
+  for(const row of roster){
+    select.add(new Option(row.nickname+' / 명단 번호 '+row.id,String(row.id)));
+  }
+  dialog.returnValue='';
+  dialog.showModal();
+  await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+  return dialog.returnValue==='review'&&select.value?select.value:null;
+}
+async function uidNameConflict(member,next){
+  const result=await sb.from('members').select('id')
+    .eq('alliance_id',member.alliance_id).eq('is_active',true)
+    .eq('nickname',next).neq('id',member.id).limit(1);
+  if(result.error||!Array.isArray(result.data))throw new Error('명단 확인 실패');
+  return result.data.length>0;
+}
+// The existing approval RPC commits the UID link and power record together.
+// Only rename the exact approved member, and only for their latest submission.
+async function syncUidName(submission,member,editor){
+  if(deviceStatus!=='approved'||!canView('subs')||getEditor()!==editor)return false;
+  const next=uidName(submission.nickname);
+  const latest=await sb.from('submissions').select('id,game_uid,nickname')
+    .eq('server_name','213').eq('applied_member_id',member.id).eq('status','applied')
+    .order('submitted_at',{ascending:false}).order('id',{ascending:false}).limit(1);
+  if(latest.error||!latest.data?.length)return false;
+  const applied=latest.data[0];
+  if(String(applied.id)!==String(submission.id))return 'newer';
+  if(applied.game_uid!==submission.game_uid||uidName(applied.nickname)!==next)return false;
+  if(await uidNameConflict(member,next))return 'duplicate';
+  const update=await sb.from('members').update({nickname:next})
+    .eq('id',member.id).eq('is_active',true).eq('alliance_id',member.alliance_id)
+    .eq('nickname',member.nickname).select('id,nickname');
+  if(!update.error&&update.data?.length===1&&String(update.data[0].id)===String(member.id))return true;
+  // A lost response can follow a successful save. Check before offering a retry.
+  const check=await sb.from('members').select('nickname').eq('id',member.id).single();
+  return !check.error&&uidName(check.data?.nickname)===next;
+}
+async function finishUidRename(submission,member,editor){
+  const result=await syncUidName(submission,member,editor).catch(()=>false);
+  if(result===true){
+    rankCache=null;lastRaw=null;
+    toast(`전투력 반영 완료 / ${member.nickname} → ${submission.nickname}`);
+    return;
+  }
+  const item=document.createElement('div');
+  const reason=result==='newer'?'더 최근에 제출한 기록이 있어 현재 닉네임을 유지했습니다.':
+    result==='duplicate'?'같은 연맹에 같은 닉네임이 있어 이름 변경을 보류했습니다.':
+    '명단 닉네임 변경을 확인하지 못했습니다. 명단을 확인한 뒤 다시 시도하세요.';
+  item.textContent=`${member.nickname} → ${submission.nickname} / 전투력 반영 완료. ${reason}`;
+  const action=document.createElement('button');
+  action.type='button';action.className='btn sm';
+  action.textContent=result?'확인':'닉네임만 재시도';
+  action.onclick=async()=>{
+    action.disabled=true;
+    if(!result)await finishUidRename(submission,member,editor);
+    item.remove();
+  };
+  item.append(action);
+  $('uidRenameIssues').prepend(item);
+}
 async function applyUidSubmission(submission,editor){
   if(deviceStatus!=='approved'||!canView('subs')){toast(uidApprovalMessage('forbidden'));return;}
   const id=String(submission.id),uid=String(submission.game_uid);
@@ -7486,12 +7586,8 @@ async function applyUidSubmission(submission,editor){
     if(!review)return;
     let linkNewUid=false;
     if(review.status==='link_required'){
-      const name=prompt(`아직 연결되지 않은 UID ${uid}\n\n게임에서 동일 인원인지 확인하고 공식 명단의 닉네임을 입력하세요.`);
-      if(name===null)return;
-      const key=normalizeIdentity(name);
-      const candidates=(review.candidates||[]).filter(row=>key&&normalizeIdentity(row.nickname)===key);
-      if(candidates.length!==1){toast('연결 대상이 하나로 확인되지 않았습니다. 공식 명단을 확인해 주세요.');return;}
-      const candidateId=String(candidates[0].id);
+      const candidateId=await chooseUidMember(submission,review.candidates||[]);
+      if(!candidateId)return;
       review=await readReview(candidateId);
       if(!review)return;
       if(review.status!=='link_candidate'||String(review.member?.id)!==candidateId){toast(uidApprovalMessage(review.status));return;}
@@ -7501,19 +7597,36 @@ async function applyUidSubmission(submission,editor){
       toast(uidApprovalMessage(review.status));return;
     }
     const member=review.member,previous=review.latest_power||{};
+    const next=uidName(submission.nickname);
+    const rename=!!next&&next!==uidName(member.nickname);
+    if(rename){
+      try{
+        if(await uidNameConflict(member,next)){
+          alert('같은 연맹의 다른 인원이 제출 닉네임을 사용 중입니다. UID와 명단을 확인하세요. 제출은 대기 상태로 유지됩니다.');
+          return;
+        }
+      }catch(_error){toast('명단 확인에 실패했습니다. 제출은 대기 상태로 유지됩니다.');return;}
+    }
     const formatPower=value=>value==null?'미입력':fmtG(Number(value));
     const formatKills=value=>value==null?'미입력':String(value).replace(/\B(?=(\d{3})+(?!\d))/g,',');
-    const lines=[`대상 인원 / ${member.alliance_name} / ${member.nickname}`,`제출 닉네임 / ${submission.nickname}`,`게임 UID / ${uid}`,''];
+    const lines=[`명단 / ${member.alliance_name} / ${member.nickname}`,`제출 / ${submission.alliance_name} / ${submission.nickname}`,`게임 UID / ${uid}`];
+    if(linkNewUid)lines.push(`첫 연결 / 명단 번호 ${member.id}\n게임에서 이 인원의 UID가 맞는지 확인하세요.`);
+    if(rename)lines.push(`명단 닉네임 변경 / ${member.nickname} → ${next}`);
+    lines.push('');
     for(let n=1;n<=4;n++)lines.push(`${n}편대 / ${formatPower(previous['squad'+n])} → ${formatPower(submission['squad'+n])}`);
     lines.push(`킬수 / ${formatKills(previous.kills)} → ${formatKills(submission.kills)}`);
-    if(!confirm((linkNewUid?'이 인원에게 UID를 연결하고 반영할까요?':'이 인원에게 전투력을 반영할까요?')+'\n\n'+lines.join('\n')))return;
+    const changes=rename?'전투력과 닉네임을':'전투력을';
+    const question=(linkNewUid?'이 인원에게 UID를 연결하고 ':'연결된 인원에게 ')+changes+' 반영할까요?';
+    if(!confirm(question+'\n\n'+lines.join('\n')))return;
+    if(getEditor()!==editor||deviceStatus!=='approved'||!canView('subs')){toast(uidApprovalMessage('forbidden'));return;}
     const {data,error}=await sb.rpc('apply_power_submission_with_uid',{
       ...identity,p_member_id:String(member.id),p_review_token:review.review_token,p_link_uid:linkNewUid
     });
     if(error){toast('반영 결과를 확인하지 못했습니다. 목록을 새로고침해 처리 상태를 확인해 주세요.');return;}
     if(data?.status!=='applied'){toast(uidApprovalMessage(data?.status));return;}
     rankCache=null;lastRaw=null;
-    toast(`✅ ${submission.nickname} → ${member.nickname} 반영 완료`);
+    if(rename)await finishUidRename(submission,member,editor);
+    else toast(`${member.nickname} / 전투력 반영 완료`);
     await loadSubs();
   }catch(_error){
     toast('UID 제출 처리 상태를 다시 조회해 주세요.');
