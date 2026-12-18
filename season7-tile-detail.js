@@ -186,7 +186,7 @@ function saveSeason7MarkerScale(percent){
   historyLastRecordAt=0;commit();historyLastRecordAt=0;
   if(percent>100){
     const marker=season7WorldMarkers(toScreen,CELL*S.view.scale).find(item=>item.key===selKey);
-    if(marker&&marker.scaleLimited)toast("옆 시설과 겹치지 않는 크기까지만 표시합니다.");
+    if(marker&&marker.scaleLimited)toast("칸 경계와 주변 시설에 맞춰 표시 크기를 제한했습니다.");
   }
 }
 function previewSeason7MarkerScale(percent){
