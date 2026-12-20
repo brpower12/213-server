@@ -2946,9 +2946,34 @@ body.migration-tab-open footer{display:none!important}
 #season7Panel .season7-mode-tabs{font-size:13px;background:#14241f;--s7-control:#22352f;--s7-line:#425c51}
 #season7Panel .season7-mode-tabs :is(summary,button):not(:disabled):hover{border-color:#96b8aa}
 #season7Panel :is(.season7-view-tabs button[aria-selected=true],#season7PublicOpen[aria-pressed=true]){color:#122e27;background:#94dfca;border-color:#94dfca;font-weight:750}
-#season7Panel #season7QuickArrow{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 9px}
-#season7QuickArrow svg{width:17px;height:17px;stroke:currentColor;stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
-#season7Panel #season7QuickArrow[aria-pressed=true]{border-color:#e3bf74;background:#413524;color:#ffdea2}
+#season7Panel #season7QuickArrow{
+  display:flex;align-items:center;justify-content:center;gap:5px;padding:0 9px;min-height:44px;min-width:44px;
+  cursor:pointer;list-style:none;border-radius:7px;border:1px solid var(--s7-line);background:var(--s7-control);font-weight:650;
+}
+#season7QuickArrow::-webkit-details-marker{display:none}
+#season7ArrowMenu :is(summary,button){touch-action:manipulation}
+#season7QuickArrow svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+#season7QuickArrow[aria-pressed=true] svg{stroke:var(--arrow-ink)}
+#season7QuickArrow span{white-space:nowrap;max-width:78px;overflow:hidden;text-overflow:ellipsis}
+#season7Panel #season7QuickArrow[aria-pressed=true],#season7Panel #season7ArrowMenu[open]>summary{border-color:#e3bf74;background:#413524;color:#ffdea2}
+#season7ArrowMenu:not([open])>.season7-arrow-panel{display:none}
+.season7-arrow-panel{
+  position:absolute;z-index:6;top:calc(100% + 4px);left:clamp(6px,calc(var(--arrow-center,50%) - 160px),100% - 326px);
+  width:min(320px,100% - 12px);max-height:var(--arrow-height,55dvh);overflow:auto;overscroll-behavior:contain;
+  padding:10px;border-radius:10px;background:#172923;border:1px solid #547367;box-shadow:0 10px 26px #0007;
+  color:#e7f3ef;font-size:13px;
+}
+.season7-arrow-panel strong{display:block;padding:3px 2px 10px;font-size:14px}
+#season7ArrowChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#season7Panel #season7ArrowChoices button{
+  display:flex;align-items:center;gap:8px;min-width:0;text-align:left;padding:7px 8px;line-height:1.25;
+  font-size:13px;overflow-wrap:anywhere;white-space:normal;font-weight:650;
+}
+#season7ArrowChoices i{width:15px;height:15px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px #ffffff40}
+#season7Panel #season7ArrowChoices button[aria-pressed=true]{background:#29453c;border-color:#96daca;color:#fff}
+#season7ArrowChoices button[aria-pressed=true]::after{content:"";margin-left:auto;flex:none;width:6px;height:11px;border:solid #a5efda;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px)}
+.season7-arrow-actions{display:flex;justify-content:space-between;gap:6px;margin-top:10px;border-top:1px solid #40594f;padding-top:8px}
+#season7Panel #season7ArrowDone{background:#8fdac5;border-color:#8fdac5;color:#092a21}
 #season7Panel .season7-facility-panel,#season7Panel .season7-paint-panel{border-color:#526d60;background:#192b25;padding:10px}
 #season7Panel .season7-mode-tabs .season7-territory-legend{font-size:12px;line-height:1.35}
 #season7Panel .season7-facility-choices button{font-size:12px;line-height:1.32;overflow-wrap:anywhere}
@@ -2958,9 +2983,6 @@ body.migration-tab-open footer{display:none!important}
   #season7Panel #season7QuickArrow span{display:none}
   #season7Panel .season7-mode-tabs{column-gap:5px}
   #season7Panel .season7-workspace-picker{font-size:0;gap:0}
-}
-@media(max-width:990px){
-  #season7Panel #season7QuickArrow{display:none}
 }
 @media(max-width:640px){
   body.tactical-tab-open:has(#view-tactical.season7-current) #appShell header{
@@ -2986,14 +3008,10 @@ body.migration-tab-open footer{display:none!important}
     max-height:calc(100dvh - 195px)
   }
 }
-@media(min-width:380px) and (max-width:480px){
-  #season7Panel #season7QuickArrow{display:flex}
-  #season7Panel .season7-map-tools:has(#season7FacilityFinish:not([hidden])) #season7QuickArrow{display:none}
-}
 @media(max-width:374px){
   #season7Panel .season7-mode-tabs{font-size:12px;gap:3px}
   #season7Panel .season7-shared-menu>summary,#season7Panel .season7-view-controls button{padding-inline:4px}
-  #season7Panel #season7PaintToggle{width:59px;padding:0 3px 0 10px}
+  #season7Panel #season7PaintToggle{width:49px;padding:0 1px 0 8px}
   #season7Panel .season7-mode-tabs .season7-facility-menu>summary{width:58px}
   #season7Panel .season7-mode-tabs :is(.season7-paint-menu>summary,#season7FacilityFinish){padding-inline:3px}
   #season7Panel .season7-facility-choices button{font-size:11px}
@@ -3893,9 +3911,19 @@ body.mem-modal-open{overflow:hidden}
                 </div>
               </div>
             </details>
-            <button id="season7QuickArrow" type="button" aria-label="진출 화살표" title="진출 화살표" aria-pressed="false" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 19 4M6 4h13v13"/></svg><span>화살표</span>
-            </button>
+            <details id="season7ArrowMenu">
+              <summary id="season7QuickArrow" aria-label="진출 화살표" title="진출 화살표" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 19 4M6 4h13v13"/></svg><span>화살표</span>
+              </summary>
+              <div class="season7-arrow-panel">
+                <strong id="season7ArrowTitle">진출 연맹 선택</strong>
+                <div id="season7ArrowChoices" role="group" aria-labelledby="season7ArrowTitle"></div>
+                <div class="season7-arrow-actions">
+                  <button type="button" id="season7ArrowSettings">연맹 색상 설정</button>
+                  <button type="button" id="season7ArrowDone">닫기</button>
+                </div>
+              </div>
+            </details>
             <span id="season7PaintStatus" class="season7-paint-status" role="status"></span>
           </div>
           <div id="season7FacilityControls" class="season7-facility-controls" hidden>
@@ -10241,14 +10269,14 @@ init();
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./season7-shared.js?v=20261211-5"></script>
 <script src="./season7-progress.js?v=20261211-5"></script>
-<script src="./season7-tile-detail.js?v=20261218-1"></script>
+<script src="./season7-tile-detail.js?v=20261221-1"></script>
 <script src="./season7-world.js?v=20261209-3"></script>
-<script src="./season7-facility-view.js?v=20261218-1"></script>
+<script src="./season7-facility-view.js?v=20261221-1"></script>
 <script src="./season7-waterways.js?v=20261215-2"></script>
 <script src="./season7-overview-placement.js?v=20261215-2"></script>
-<script src="./season7-overview-arrows.js?v=20261211-3"></script>
-<script src="./season7-export.js?v=20261217-1"></script>
-<script src="./season7-editor.js?v=20261217-1"></script>
+<script src="./season7-overview-arrows.js?v=20261221-1"></script>
+<script src="./season7-export.js?v=20261221-1"></script>
+<script src="./season7-editor.js?v=20261221-1"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

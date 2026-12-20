@@ -270,6 +270,7 @@ function updateSeason7LinkedBattle(){
     else openSiteBattle(key);
   };
 }
+let season7NewBattle=null;
 function createBattleMap(sourceKey=null){
   if(!HOST_POLICY.canEdit||(sourceKey&&!season7BattleSource(sourceKey)))return;
   const detailSize=sourceKey?80:DEFAULT_BATTLE;
@@ -279,8 +280,24 @@ function createBattleMap(sourceKey=null){
       'const id="battle-"+(crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)),source=sourceKey?S.cells[sourceKey]:null,p=source?.poi?POI_BY[source.poi]:null;');
     replace(/const map=\{id,name:p\?`\$\{p\.short\} 전투 준비`:`전투맵 \$\{Object\.keys\(S\.tacticalMaps\)\.length\+1\}`,cols:DEFAULT_BATTLE,rows:DEFAULT_BATTLE,sourceKey:sourceKey\|\|null,owner:source\?\.ally\|\|S\.curAlly,/,
       'const map={id,name:p?`${p.id==="gate"?(source.sub||p.short):p.short} 전투 준비`:(zone||`전투맵 ${Object.keys(S.tacticalMaps).length+1}`),cols:detailSize,rows:detailSize,sourceKey:sourceKey||null,owner:sourceKey?(source?.ally||S.territory[sourceKey]||null):S.curAlly,');
-    replace(/S\.tacticalMaps\[id\]=map;if\(sourceKey\)/,
-      'if(sourceKey)map.zoom=coarsePointer()?2.8:2;\n  S.tacticalMaps[id]=map;if(sourceKey)');
+    // Frame a newly linked building once. A one-cell extractor needs more
+    // zoom than a nine-cell core, but neither should change its footprint.
+    replace(/S\.tacticalMaps\[id\]=map;if\(sourceKey\)/,`if(sourceKey){
+    const size=p?.tacticalSize||7;
+    const span=source?.poi==="gate"?5:Math.max(+source?.battleW||size,+source?.battleH||size);
+    map.zoom=p?clamp((coarsePointer()?24:19)/span,1,12):(coarsePointer()?2.8:2);
+    if(p)season7NewBattle=map;
+  }
+  $&`);
+    replace(/  const centerX=W\/2\+map\.panX,centerY=\(H\+top\)\/2\+map\.panY,/,`  if(map===season7NewBattle){
+    season7NewBattle=null;
+    const main=map.structures.find(st=>st.main);
+    if(main){
+      map.panX=(cols/2-main.x-main.w/2)*tc;
+      map.panY=(rows/2-main.y-main.h/2)*tc;
+    }
+  }
+$&`);
     replace(/function openSiteBattle\(sourceKey\)\{\s*const c=S\.cells\[sourceKey\]\|\|\{\},id=c\.battleId;\s*if\(id&&S\.tacticalMaps\[id\]\)enterTactical\(id\);else createBattleMap\(sourceKey\);\s*\}/,`function openSiteBattle(sourceKey){
   const key=season7BattleSource(sourceKey);
   if(!key||S.mapMode!=="world")return;

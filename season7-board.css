@@ -235,6 +235,84 @@ body.season7-local .app .topbar .creator-tag,
 body.season7-local #tacticalContextDock :is(.tactical-config-title, #btnRouteTool, #btnMarkerTool) { display: none !important; }
 body.season7-local .app #routeDirGrid [data-dir=R] { grid-column: 3; }
 body.season7-local #season7RouteDirection { display: none; }
+body.season7-local #tacticalContextDock .tactical-inline input[type=number] {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid var(--s7-line);
+  border-radius: 7px;
+  background: var(--s7-tool);
+  color: #f6f9ef;
+  font: 600 16px/1.3 var(--ui-font);
+  text-align: center;
+}
+body.season7-local #tacticalRouteCard .tactical-inline {
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+body.season7-local #tRouteColor {
+  width: 44px;
+  height: 40px;
+  padding: 3px;
+  border: 1px solid var(--s7-line);
+  border-radius: 7px;
+  background: #233a32;
+  cursor: pointer;
+}
+body.season7-local #tRouteSize { accent-color: #94dfca; cursor: pointer; }
+body.season7-local #tRouteSizeLabel { color: #c8dbd0; font-size: 12px; }
+body.season7-local #season7RouteTeams {
+  order: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  max-height: 206px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+body.season7-local #season7RouteTeams button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px;
+  border: 1px solid #425c51;
+  border-radius: 7px;
+  color: #e7f3ef;
+  background: #22352f;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 650;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+body.season7-local #season7RouteTeams button[aria-pressed=true] {
+  color: white;
+  background: #29453c;
+  border-color: #96daca;
+}
+body.season7-local #season7RouteTeams button[aria-pressed=true]::after {
+  content: "";
+  flex: none;
+  margin-left: auto;
+  width: 6px;
+  height: 11px;
+  border: solid #a5efda;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-3px);
+}
+body.season7-local #season7RouteTeams button:hover { border-color: #96b8aa; }
+body.season7-local #season7RouteTeams i {
+  flex: 0 0 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #ffffff40;
+}
 body.season7-local .app #routeDirGrid button { min-height: 36px; }
 body.season7-local .app #routeDirGrid button.on { border-color: #8cdbbb !important; color: #c6ffe3 !important; background: #164934 !important; }
 body.season7-local #panelLeft .scenario { display: grid !important; gap: 6px; padding: 9px; }
@@ -243,6 +321,8 @@ body.season7-local #panelLeft #scenarioName { width: 100%; min-height: 44px; fon
   body.season7-local .app #tools #btnTactical { display: none !important; }
 }
 @media (max-width: 1000px) {
+  /* On narrow screens the team picker remains above the canvas. */
+  body.season7-local #season7RouteTeams { display: none; }
   body.season7-local.embedded:not(.season7-overview) #stage { min-height: 0 !important; flex: 1 1 0 !important; }
   body.season7-local.embedded:not(.season7-overview) #tools { flex: 0 0 auto !important; min-height: 54px !important; }
   body.season7-local.embedded[data-mapmode=tactical] #tacticalContextDock.open { max-height: min(32dvh, 210px) !important; }

@@ -55,7 +55,16 @@
       }catch(error){console.error('Season 7 PNG',error);retry();}
     };
     toast('고화질 PNG를 만들고 있습니다.');
-    attempt();
+    const includesCore=S.mapMode==='tactical'
+      ?S.tacticalMaps[S.tacticalKey]?.structures.some(st=>st.kind==='supreme')
+      :Object.values(S.cells).some(site=>site.poi==='supreme');
+    if(includesCore&&!season7Ark.image.complete){
+      // A save just after opening the map must use the loaded artwork too.
+      Promise.race([season7Ark.ready,new Promise(resolve=>setTimeout(resolve,4000))]).then(()=>{
+        if(initial===stateSnapshot())attempt();
+        else {season7Encoding=false;toast('지도가 변경되었습니다. PNG 저장을 다시 눌러 주세요.');}
+      });
+    }else attempt();
   }
 
   function season7GateOnField(target,map,parent,x,y,cell){

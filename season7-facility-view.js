@@ -5,6 +5,43 @@
   const season7GateSpine = [[-6.5,-10],[6.5,-10],[6.5,10],[-6.5,10]];
   const season7GateArmor = [[-19,-4],[-16,-8.6],[16,-8.6],[19,-4],[19,4],[16,8.6],[-16,8.6],[-19,4]];
   const season7OutpostBounds = [18 / 23, 18.6 / 23];
+  const season7CoreUrl = './season7-map/ark-core.webp?v=20261221-1';
+  let season7Ark;
+
+  // Decode once per document. Keep a few small mip levels for phone/fit
+  // views instead of filtering the full texture on every pointer move.
+  function loadSeason7Ark() {
+    const image = new Image(), levels = new Map();
+    const ready = new Promise(resolve => {
+      image.onload = image.onerror = () => resolve();
+    });
+    image.src = season7CoreUrl;
+    function draw(ctx) {
+      if (!image.complete || !image.naturalWidth) return false;
+      const {a, b} = ctx.getTransform();
+      const pixels = Math.hypot(a, b) * 23;
+      const edge = [64, 128, 256, 512].find(side => side >= pixels);
+      if (edge && !levels.has(edge)) {
+        const layer = document.createElement('canvas');
+        layer.width = layer.height = edge;
+        const buffer = layer.getContext('2d');
+        buffer.imageSmoothingQuality = 'high';
+        buffer.drawImage(image, 0, 0, edge, edge);
+        levels.set(edge, layer);
+      }
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#17201baa';
+      ctx.beginPath();
+      ctx.ellipse(0, 4.4, 10.5, 6.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(levels.get(edge) || image, -11.5, -11.5, 23, 23);
+      ctx.restore();
+      return true;
+    }
+    return {image, ready, draw};
+  }
 
   function drawSeason7Symbol(ctx, kind, variant = '', color = '', gateColor = '') {
     // Gate armor runs along local X. Only the terrain renderer draws water.
@@ -145,6 +182,8 @@
         poly('#ecc279', [[-9.5,-1],[-5,0],[5,0],[9.5,-1],[9.5,.9],[5,2],[-5,2],[-9.5,.9]]);
         return;
       case 'supreme':
+        if (season7Ark.draw(ctx)) return;
+        // The placement tool stays usable if the artwork cannot be fetched.
         oval('#46463a', 0, 5.2, 10.1, 4.5);
         oval(color || '#b5ab8b', 0, 4.2, 9.5, 3.9);
         oval('#71634d', 0, 4, 7.5, 2.9);
@@ -203,17 +242,27 @@
     }
   }
 
-  function icon(kind, variant = '') {
+  function season7Icon(kind, variant = '') {
     const canvas = document.createElement('canvas');
     canvas.className = 'season7-facility-icon';
     canvas.width = canvas.height = 64;
     canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d');
-    if (ctx) {
+    function paint() {
+      ctx.save();
+      ctx.clearRect(0, 0, 64, 64);
       ctx.translate(32, 32);
-      const scale=kind==='gate'?1.54:1.92;
+      const scale=kind==='gate'?1.54:kind==='supreme'?2.58:1.92;
       ctx.scale(scale,scale);
       drawSeason7Symbol(ctx, kind, variant);
+      ctx.restore();
+    }
+    if (ctx) {
+      if (kind === 'supreme') {
+        season7Ark ??= loadSeason7Ark();
+        if (!season7Ark.image.complete) season7Ark.ready.then(paint);
+      }
+      paint();
     }
     return canvas;
   }
@@ -244,9 +293,52 @@ facilitySizeButton.onclick=()=>{
   facilitySizeButton.querySelector('small').textContent=season7LargeFacilities?'크게':'기본';
   draw();
 };`);
+    replace(/function markerHtml\(id,extra="",color="#f4bd55"\)\{/, `$&
+  const kind=id==='turret'?'fort':id;
+  if(season7Buildings.has(kind)||kind==='gate'){
+    if(!season7Thumbs.has(kind)){
+      season7Thumbs.set(kind,kind==='supreme'&&season7Ark.image.naturalWidth?season7CoreUrl:season7Icon(kind).toDataURL());
+    }
+    return '<span class="vector-marker"><img data-site="'+kind+'" alt="" width="100%" height="100%" src="'+season7Thumbs.get(kind)+'"></span>';
+  }`);
+    replace(/  if\(st\.kind==="shelter"&&stLabel\)\{/, `  if(season7Buildings.has(st.kind)||st.kind==="turret"){
+    drawSeason7BattleSite(target,st,parent,stLabel,sx,sy,sw,sh);
+  }else if(st.kind==="shelter"&&stLabel){`);
+    // Manually placed gates have adjustable dimensions in tactical cells.
+    // Stretch the bridge only, then typeset its name inside the central span.
+    replace(/function drawTacticalGateStructure\([^\n]+\{[\s\S]*?\n\}(?=\nfunction shelterNicknameLines)/, `function drawTacticalGateStructure(target,st,x,y,w,h,selected=false,cell=10){
+  const vertical=st.gateDir?st.gateDir==='v':h>w;
+  const cx=x+w/2,cy=y+h/2,angle=vertical?Math.PI/2:0;
+  const length=vertical?h:w,thickness=vertical?w:h;
+  target.save();
+  target.translate(cx,cy);target.rotate(angle);
+  target.scale(length/38,thickness/20);
+  drawSeason7Symbol(target,'gate',st.sub,'',gateVariant(st.sub).edge);
+  target.restore();
+  const marker={cell:st,cx,cy,angle,span:length*26/38,depth:thickness*15.6/20};
+  drawSeason7GateInscription(target,marker,Math.max(.8,cell/16));
+  if(selected){
+    target.save();
+    target.strokeStyle='#f4bd55';target.lineWidth=2;target.setLineDash([5,4]);
+    target.strokeRect(x-2,y-2,w+4,h+4);
+    target.restore();
+  }
+}`);
     replace(/function drawNode\(c,x,y,w,h=w,rotation=0\)\{[\s\S]*?\n\}(?=\nfunction markerLevelText)/, `const season7GateSpine=${JSON.stringify(season7GateSpine)};
 const season7GateArmor=${JSON.stringify(season7GateArmor)};
 const season7OutpostBounds=${JSON.stringify(season7OutpostBounds)};
+const season7CoreUrl=${JSON.stringify(season7CoreUrl)};
+${loadSeason7Ark.toString()}
+const season7Ark=loadSeason7Ark();
+const season7Buildings=new Set(['outpost','outpost_faction','home','market','season7_crystal','supreme','fort','pass']);
+const season7Thumbs=new Map();
+season7Ark.ready.then(()=>{
+  if(!season7Ark.image.naturalWidth)return;
+  season7Thumbs.set('supreme',season7CoreUrl);
+  for(const icon of document.querySelectorAll('.vector-marker img[data-site="supreme"]'))icon.src=season7CoreUrl;
+  season7QueueDraw();
+});
+${season7Icon.toString()}
 ${drawSeason7Symbol.toString()}
 let season7FacilityScalePreview=null;
 function season7FacilityScalePercent(cell){
@@ -261,7 +353,8 @@ function season7FacilitySize(cell,w,h,large,cellSize){
   if(cell.poi==='outpost'||cell.poi==='outpost_faction')return symbol/season7OutpostBounds[1];
   if(cell.poi==='market')return symbol*.92;
   if(cell.poi==='season7_crystal')return symbol/.86;
-  const wide=cell.poi==='home'||cell.poi==='supreme';
+  if(cell.poi==='supreme')return base*(large ? .94 : .87);
+  const wide=cell.poi==='home';
   const ratio=wide?(large ? .92 : .75):(large ? 1 : .89);
   return Math.min(base,Math.max(9,base*ratio));
 }
@@ -504,6 +597,40 @@ function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate){
   target.restore();
   drawSeason7Level(target,cell,cx,cy,size,nameplate);
 }
+// Keep the saved tactical footprint and grid lines, but use the very same
+// artwork as the overview, even on custom-sized and manually placed sites.
+function drawSeason7BattleSite(target,st,parent,name,x,y,w,h){
+  const poi=st.kind==='turret'?'fort':st.kind;
+  const site=st.main&&parent?.poi===poi?parent:{...st,poi};
+  const level=st.kind!=='turret'&&markerLevelText(site);
+  const suffix=level?' '+level:'';
+  let caption=name+suffix;
+  const maxFont=Math.min(19,Math.min(w,h)*.13);
+  const pad=Math.min(w,h)*.045;
+  target.save();
+  target.beginPath();target.rect(x,y,w,h);target.clip();
+  const type='px "Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif';
+  target.font='750 100'+type;
+  const fit=text=>Math.min(maxFont,(w-2*pad)/(target.measureText(text).width/100+1.25));
+  let font=fit(caption);
+  if(font<9&&poi==='season7_crystal'&&!st.name&&!st.label){
+    caption='추출지'+suffix;
+    font=fit(caption);
+  }
+  const footer=font>=9?font*1.5:0;
+  const size=Math.min(w-2*pad,h-2*pad-footer);
+  drawSeason7Node(target,site,x+w/2,y+(h-footer)/2,size,0,!!footer||st.kind==='turret');
+  if(footer){
+    target.font='750 '+font+type;
+    const width=Math.min(w-2*pad,target.measureText(caption).width+font*1.25);
+    target.fillStyle='#13211ded';
+    roundRectPath(target,x+(w-width)/2,y+h-pad-footer,width,footer,font*.33);target.fill();
+    target.textBaseline='middle';target.textAlign='center';
+    target.fillStyle=poi==='supreme'?'#ffdc88':'#fff8e7';
+    target.fillText(caption,x+w/2,y+h-pad-footer/2,width-font);
+  }
+  target.restore();
+}
 function drawSeason7Level(target,cell,cx,cy,size,nameplate){
   if(!nameplate&&(cell.poi==='outpost_faction'||SEASON7_PLACEMENT_LEVELS[cell.poi]?.length)&&size>=8){
     const natural=['outpost','outpost_faction','season7_crystal'].includes(cell.poi);
@@ -603,7 +730,7 @@ function season7GateFace(marker,unit,large){
   const short=camp?'진 '+variant.code:season7GateWords[variant.code]||'관문';
   const vertical=Math.abs(Math.sin(angle))>.99;
   const tilt=vertical?0:angle;
-  const span=size*26/23,depth=size*15.6/23;
+  const span=marker.span??size*26/23,depth=marker.depth??size*15.6/23;
   const faceW=vertical?depth:span,faceH=vertical?span:depth;
   const font=Math.max((large?16:14)*unit,Math.min(22*unit,depth*.32));
   const rim=Math.min(unit,depth*.055);
@@ -831,5 +958,5 @@ ${original}
       'c.fillText("시즌 7 / 213 전략지도 / 20×20 구역",18,oc.height-16);');
   }
 
-  window.Season7FacilityView = {adapt, icon};
+  window.Season7FacilityView = {adapt, icon:season7Icon};
 })();
