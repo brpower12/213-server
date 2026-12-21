@@ -5,241 +5,336 @@
   const season7GateSpine = [[-6.5,-10],[6.5,-10],[6.5,10],[-6.5,10]];
   const season7GateArmor = [[-19,-4],[-16,-8.6],[16,-8.6],[19,-4],[19,4],[16,8.6],[-16,8.6],[-19,4]];
   const season7OutpostBounds = [18 / 23, 18.6 / 23];
-  const season7CoreUrl = './season7-map/ark-core.webp?v=20261221-1';
-  let season7Ark;
 
-  // Decode once per document. Keep a few small mip levels for phone/fit
-  // views instead of filtering the full texture on every pointer move.
-  function loadSeason7Ark() {
-    const image = new Image(), levels = new Map();
-    const ready = new Promise(resolve => {
-      image.onload = image.onerror = () => resolve();
-    });
-    image.src = season7CoreUrl;
-    function draw(ctx) {
-      if (!image.complete || !image.naturalWidth) return false;
-      const {a, b} = ctx.getTransform();
-      const pixels = Math.hypot(a, b) * 23;
-      const edge = [64, 128, 256, 512].find(side => side >= pixels);
-      if (edge && !levels.has(edge)) {
-        const layer = document.createElement('canvas');
-        layer.width = layer.height = edge;
-        const buffer = layer.getContext('2d');
-        buffer.imageSmoothingQuality = 'high';
-        buffer.drawImage(image, 0, 0, edge, edge);
-        levels.set(edge, layer);
-      }
-      ctx.save();
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.fillStyle = '#17201baa';
-      ctx.beginPath();
-      ctx.ellipse(0, 4.4, 10.5, 6.7, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.drawImage(levels.get(edge) || image, -11.5, -11.5, 23, 23);
-      ctx.restore();
-      return true;
-    }
-    return {image, ready, draw};
-  }
-
+  // A shared 23-unit drawing space for the palette, both maps and PNGs.
+  // The top-left faces catch the light, the lower right faces are in shade.
+  // Keep all highlights/shadows inside the existing marker hit boxes.
   function drawSeason7Symbol(ctx, kind, variant = '', color = '', gateColor = '') {
-    // Gate armor runs along local X. Only the terrain renderer draws water.
-    const rect = (color, x, y, width, height) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, width, height);
-    };
-    const poly = (color, points) => {
-      ctx.fillStyle = color;
+    const dark = '#213039', light = '#fff9db';
+    const metal = ['#87959a','#61727a','#414e59','#2d3945'];
+    const white = ['#fffae9','#e4e2cf','#b1bbbd','#798994'];
+    const brass = ['#fff1a5','#efaf4d','#c0742d','#884328'];
+    const sea = ['#b9fff0','#6dd7c5','#309e9d','#23576a'];
+    const team = color || '#f9b747';
+    const tau = Math.PI * 2;
+    const {a,b} = ctx.getTransform();
+    const detail = Math.hypot(a,b) > 1.9;
+
+    function fill(c) { ctx.fillStyle = c; ctx.fill(); }
+    function gradient(x, y, w, h, ...stops) {
+      const g = ctx.createLinearGradient(x,y,x+w,y+h);
+      stops.forEach((c,i) => g.addColorStop(i/(stops.length-1),c));
+      return g;
+    }
+    function path(points) {
       ctx.beginPath();
-      points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      ctx.closePath();
-      ctx.fill();
-    };
-    const oval = (color, x, y, horizontal, vertical) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.ellipse(x, y, horizontal, vertical, 0, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    const stone = '#d1d1b1';
-    const moss = '#9ba764';
-    const dark = '#48584d';
-    switch (kind) {
-      case 'pass':
-        poly('#4b4e3e', [[-4,-9],[4,-9],[4,9],[-4,9]]);
-        rect('#aaa47d', -2.8, -8.8, 5.6, 17.6);
-        rect('#d9cca1', -1.1, -7.5, 2.2, 15);
-        return;
-      case 'gate': {
-        const signal = gateColor || (variant === '금지구역 관문' ? '#c083ac' : '#b8ab75');
-        // The inscription sits in a recessed span between the two towers.
-        poly('#27332e', season7GateSpine);
-        rect('#c2bbaa', -5.6, -10, 11.2, 20);
-        rect('#746e61', -4.5, -10, 9, 20);
-        rect('#464942', -4.5, -9.5, 9, 2.4);
-        rect('#938775', -4.5, 7, 9, 2.3);
-        poly('#202f29', season7GateArmor);
-        rect('#141e1c', -11.6, -6, 23.2, 12);
-        rect(color || signal, -11.6, -7, 23.2, 1.45);
-        rect('#938775', -11.6, 5, 23.2, 1.1);
-        for (const side of [-1, 1]) {
-          ctx.save();
-          ctx.translate(side * 15.8, 0);
-          ctx.scale(.76, 1.09);
-          rect('#525446', -3.5, -5, 7, 11);
-          rect('#a69a78', -2.8, -4, 5.6, 8.8);
-          rect('#dccba1', -2.8, -4, 2.8, 8.8);
-          poly('#f7ddaf', [[-3.4,-5.6],[-2,-7],[2,-7],[3.4,-5.6],[3.4,-2.5],[-3.4,-2.5]]);
-          rect('#fff0c9', -2.2, -6.6, 4.4, 1.5);
-          rect('#8d805f', -2.8, -2.5, 5.6, .9);
-          rect('#554b39', -.65, -.9, 1.3, 2.6);
-          rect(signal, -3, 3, 6, 1.7);
-          ctx.restore();
+      points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    }
+    function line(c, width, ...points) {
+      path(points); ctx.strokeStyle = c; ctx.lineWidth = width; ctx.stroke();
+    }
+    function poly(c, ...points) { path(points); ctx.closePath(); fill(c); }
+    function box(c, x, y, w, h) { ctx.fillStyle=c; ctx.fillRect(x,y,w,h); }
+    function oval(c, x, y, w, h) {
+      ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,tau); fill(c);
+    }
+    function local(x,y,scale,draw) {
+      ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale); draw(); ctx.restore();
+    }
+    // Extrude a chamfered footprint upward. The optional taper widens
+    // the lower corners without expanding the roof or its rim.
+    function tier(x,y,w,d,h,palette,flare=0) {
+      const [lit,left,front,right] = palette;
+      const rim = (u,v,b) => [
+        [-u,0],[-u*.56,-v],[u*.56,-v],[u,0],[u*.57,v],[-u*.57,v],
+      ].map(([a,z])=>[a+x,z+b]);
+      const t=rim(w,d,y), b=rim(w+flare,d+flare*.44,y+h);
+      poly(dark,t[0],t[1],t[2],t[3],b[3],b[4],b[5],b[0]);
+      poly(gradient(x-w,y,0,h+d,left,front),t[0],t[5],b[5],b[0]);
+      poly(gradient(x,y+d,0,h,front,right),t[5],t[4],b[4],b[5]);
+      poly(right,t[4],t[3],b[3],b[4]);
+      poly(gradient(x-w,y-d,w*2,d,lit,left),...t);
+      line(lit,.24,t[0],t[5],t[4]);
+      if (detail && h>1.4) line('#ffffff52',.17,t[5],b[5]);
+    }
+    function ring(x,y,w,d,h,palette) {
+      const [lit,left,front,right] = palette;
+      const side=gradient(x-w,y,2*w,0,front,left,front,right);
+      oval(side,x,y+h,w,d);
+      box(side,x-w,y,2*w,h);
+      oval(gradient(x-w,y-d,2*w,2*d,lit,left,front),x,y,w,d);
+      ctx.beginPath(); ctx.ellipse(x,y,w-.14,d-.11,0,.45,2.92);
+      ctx.lineWidth=.2; ctx.strokeStyle=lit; ctx.stroke();
+    }
+    function inset(x,y,rx,ry,signal) {
+      tier(x,y,rx,ry,.25,metal);
+      poly(signal,[x-rx*.64,y],[x,y-ry*.58],[x+rx*.64,y],[x,y+ry*.58]);
+    }
+    function steps(x,y,w) {
+      for(let i=0;i<3;i++) {
+        const half=w+i*.3, top=y+i*.47;
+        box('#535f61',x-half,top,half*2,.63);
+        box(i===0?light:'#bac4bf',x-half,top,half*2,.25);
+      }
+    }
+    function door(x,y,w,h,signal) {
+      const r=w/2;
+      poly(dark,[x-r-.42,y+h],[x-r,y+.4],[x-r+.42,y],[x+r-.42,y],[x+r,y+.4],[x+r+.42,y+h]);
+      box('#364653',x-r+.3,y+.6,w-.6,h-.6);
+      if (detail) box('#172832',x-.12,y+.7,.24,h-.7);
+      box(signal,x-r,y+.05,w,.45);
+      box('#fff6cf',x-r,y+.05,w*.56,.17);
+      steps(x,y+h,w/2+.28);
+    }
+    function gem(x,y,w,h) {
+      ctx.save(); ctx.translate(x,y); ctx.scale(w/4,h/10);
+      const apex=[.2,-10], a=[-2,-6.9], b=[-.5,-5.6], c=[1.96,-7.2], foot=[0,0];
+      poly('#963822',apex,c,[1.74,-2.4],foot,[-1.85,-2.2],a);
+      poly(gradient(0,-8,0,7,'#fff077','#ffb022','#fa7521'),a,b,foot,[-1.85,-2.2]);
+      poly(gradient(0,-7,0,6,'#ffbc26','#f06517','#ba3517'),b,c,[1.74,-2.4],foot);
+      poly('#fff39c',apex,b,a);
+      poly('#ffb72b',apex,c,b);
+      poly('#fffde5',apex,[-1.48,-6.9],b);
+      poly('#ffe784',[-1.78,-2.4],b,[-.4,-1.4]);
+      line('#fffec7',.14,apex,b,foot);
+      ctx.restore();
+    }
+    function sentry(x,y) {
+      ring(x,y+.95,1.28,.73,.64,metal);
+      ring(x,y,1.09,.65,1.15,white);
+      ring(x,y-.12,.73,.44,.32,brass);
+      oval(light,x,y-.25,.37,.2);
+    }
+    ctx.save();
+    ctx.lineJoin='round';
+    switch(kind) {
+      case 'supreme': {
+        // Four small defense towers, recessed energy ring and lifted beacon.
+        oval('#14252ab0',0,4.63,11,6.24);
+        ring(0,3.63,10.72,5.88,1.24,metal);
+        ring(0,3.06,10.46,5.68,.84,white);
+        ring(0,3.05,9.08,4.94,.51,brass);
+        oval('#394752',0,3.03,8.42,4.62);
+        oval('#192937',0,3.11,7.23,3.94);
+        oval('#ff9a29',0,3.08,6.79,3.54);
+        oval('#713c2a',0,3.07,6.21,3.2);
+        for(let i=0;i<12;i++){
+          const a=i*tau/12;
+          const p=r=>[Math.cos(a)*r,3.03+Math.sin(a)*r*.543];
+          line('#53616a',.38,p(8.03),p(10.5));
+          if (detail) line('#fff1c9',.16,p(8.48),p(9.95));
+          if (i%2===0) line('#ffc34d',.72,p(7.15),p(8.15));
         }
-        for(const x of [-3.45,.2]){
-          rect('#42473f', x, -3.6, 3.25, 6.5);
-          rect('#2b302b', x+.4, -3.1, 2.5, 5.6);
+        for (const sx of [-1,1]) sentry(sx*6.72,-1.79);
+        ring(0,1.79,5.02,2.79,1.71,metal);
+        ring(0,1.42,4.59,2.35,.53,brass);
+        ring(0,.08,3.71,2.05,1.59,white);
+        ring(0,-.72,3.06,1.6,.98,brass);
+        oval('#843e21',0,-.72,2.4,1.21);
+        const glow=ctx.createRadialGradient(0,-4.6,.3,0,-4.6,6.5);
+        glow.addColorStop(0,'#fffcc8'); glow.addColorStop(.44,'#ffaf2d9c'); glow.addColorStop(1,'#ff9a1400');
+        oval(glow,0,-4.6,6.5,6.5);
+        gem(0,.03,4.6,11);
+        for(const s of [-1,1]){
+          sentry(7.14*s,4.98);
+          tier(4.61*s,6.73,1.1,.82,1.24,white);
+          box(team,4.61*s-.54,7.71,1.08,.49);
         }
-        poly('#bca878',[[-3.4,-3.7],[-1.2,-3.7],[-3.4,-1.5]]);
-        poly('#bca878',[[3.4,-3.7],[1.2,-3.7],[3.4,-1.5]]);
-        return;
+        tier(0,7.43,2.88,1.06,1.41,white);
+        box('#33414b',-1.78,8.65,3.56,1.35);
+        box('#ffe297',-.99,8.77,1.98,.49);
+        steps(0,9.61,1.85);
+        break;
       }
       case 'home': {
-        poly('#3d4840', [[-11,3],[-8.3,0],[8.3,0],[11,3],[11,6.8],[7.8,10.2],[-7.8,10.2],[-11,6.8]]);
-        poly('#8b8e72', [[-10.2,3],[-7.8,.7],[7.8,.7],[10.2,3],[10.2,6.2],[7.3,9],[-7.3,9],[-10.2,6.2]]);
-        for (const side of [-1, 1]) {
-          const wing = (points) => points.map(([x, y]) => [x * side, y]);
-          poly(side < 0 ? '#aea98b' : '#7b836e', wing([[4.1,-.1],[9.6,-.1],[10.4,2],[10.4,6],[8.6,7.5],[4.1,6.7]]));
-          poly('#d0c5a6', wing([[4.3,-.5],[6.3,-2.6],[9,-2.6],[10.4,-.5],[9.5,1.7],[4.3,1.7]]));
-          rect('#465549', side * 7.4 - .9, 2.8, 1.8, 2.1);
+        oval('#17262994',0,6.13,11.1,4.59);
+        tier(0,4.27,10.6,3.83,2.06,metal);
+        tier(0,3.14,10.14,3.79,1.32,white);
+        for (const s of [-1,1]) {
+          const x=s*7.46;
+          tier(x,-.27,2.5,2,3.63,white,.74);
+          tier(x,-.78,2.62,1.94,.75,metal);
+          tier(x,-1.18,2.27,1.67,.59,white);
+          inset(x,-1.32,1.46,.93,team);
+          box(dark,x-1.02,1.88,2.04,1.23);
+          box(team,x-.8,2.04,1.6,.46);
         }
-        poly('#404b41', [[-5.6,-6.7],[5.6,-6.7],[5.9,-3.7],[5.9,5.8],[3.5,8.3],[-3.5,8.3],[-5.9,5.8]]);
-        poly('#cec6aa', [[-4.8,-5.3],[3.1,-5.3],[3.1,7.1],[-3.1,7.1],[-4.8,5.4]]);
-        poly('#80886f', [[3.1,-5.3],[5,-5.3],[5,5.4],[3.1,7.1]]);
-        rect('#77846c', -3.7, -3.6, 1.3, 7.5);
-        rect('#77846c', 1.25, -3.6, 1.35, 6);
-        rect('#414e43', -1.55, 3.3, 3.1, 4);
-        rect('#c29761', -1.85, 7.25, 3.7, 1.15);
-        poly('#9d572e', [[-6.5,-8.2],[6.5,-8.2],[6.5,-5.7],[4,-4.1],[-4,-4.1],[-6.5,-5.7]]);
-        poly('#f5bf5e', [[-5.9,-6.7],[5.9,-6.7],[5.7,-5.5],[3.7,-4.5],[-3.7,-4.5],[-5.7,-5.5]]);
-        poly('#e5a04b', [[-6.5,-8.2],[-4,-10.6],[4,-10.6],[6.5,-8.2],[4,-5.6],[-4,-5.6]]);
-        poly('#ffd17b', [[-5,-8.2],[-3.2,-9.9],[3.2,-9.9],[4.9,-8.2],[3.15,-6.8],[-3.15,-6.8]]);
-        poly('#756750', [[-2.8,-8.4],[-1.5,-9.2],[1.5,-9.2],[2.8,-8.4],[1.6,-7.7],[-1.6,-7.7]]);
-        return;
+        tier(0,-4.27,4.93,2.67,8.38,white,1.52);
+        tier(0,-5.47,5.17,2.63,1.61,metal);
+        for(const s of [-1,1]) {
+          const x=s*2.31;
+          box('#586573',x-.4,-1.46,.8,6.77);
+          box(s<0?light:'#a6b5bf',x-.24,-1.46,.49,6.77);
+          box(team,x-.25,-1.36,.5,2.5);
+        }
+        tier(0,-6.29,5.86,2.9,1.16,white);
+        tier(0,-6.83,5.82,2.95,1.08,brass);
+        tier(0,-7.61,4.36,2.37,1.09,metal);
+        tier(0,-8.06,4.44,2.5,1.19,brass);
+        tier(0,-8.32,3.19,1.85,.42,brass);
+        poly('#995327',[-2.17,-8.04],[0,-9.27],[2.17,-8.04],[0,-6.81]);
+        poly('#fffcca',[-1.2,-8.04],[0,-8.71],[1.2,-8.04],[0,-7.37]);
+        box(dark,-1.56,-1.6,3.12,1.75);
+        for (const x of [-1,0,1]) box(team,x-.19,-1.3,.38,1.05);
+        for (const sx of [-1,1]) {
+          line('#596976',.65,[sx*3.81,-1.4],[sx*4.69,5.76]);
+          line('#f4f0d7',.29,[sx*3.54,-1.21],[sx*4.43,5.89]);
+        }
+        tier(0,1.63,3.06,1.34,4.53,white,.58);
+        inset(0,1.53,1.72,.84,team);
+        door(0,3.62,3.04,4.6,team);
+        break;
       }
-      case 'outpost_faction':
-      case 'outpost': {
-        const faction = kind === 'outpost_faction';
-        const roof=color || (faction?'#4a978c':'#a7b1b4');
-        const face=faction?'#7fc2b3':'#e7e9e3',light=faction?'#b2ecda':'#fffef3';
-        const shade=faction?'#386661':'#737e82';
-        // Offset stone buttresses keep the entrance legible at overview scale.
-        poly('#24332ed9',[[-9,5],[-5,1],[6,1],[9,5],[8,7],[1,9.3],[-7,7.5]]);
-        poly(shade,[[-8.5,4],[-4,1],[5,1],[8.5,4],[8.5,6],[0,8.5],[-8.5,6]]);
-        poly('#323d3b',[[-7.3,4.6],[-5.3,-5.5],[4,-6.7],[7.5,-4.2],[8,5.6],[0,8.2]]);
-        poly(face,[[-6.7,4.5],[-5,-4.8],[1,-2.8],[1,7.2]]);
-        poly(shade,[[1,-2.8],[6.45,-4.7],[7.4,5.1],[1,7.3]]);
-        poly(roof,[[-6.8,-5.5],[-.1,-8.5],[7,-5.4],[1,-1.6]]);
-        poly(light,[[-6.8,-5.5],[1,-2.8],[1,-1.2],[-6.8,-4]]);
-        poly(face,[[1,-2.8],[7,-5.4],[7,-4],[1,-1.2]]);
-        poly('#424f50',[[-4,-5.4],[-.1,-7.1],[4.3,-5.25],[.7,-3.75]]);
-        for(const side of [-1,1]){
-          const x=side*5.8;
-          poly(shade,[[x-1.3,-1],[x+1.3,-1],[x+2,6],[x-2,6]]);
-          poly(face,[[x-1.2,-1],[x+.45,-1],[x+.75,5.5],[x-1.9,5.5]]);
-          rect(light,x-1.5,-1,3,1.45);
+      case 'outpost':
+      case 'outpost_faction': {
+        const camp=kind==='outpost_faction', stone=camp?sea:white;
+        const signal=color || (camp ? '#ffbc38' : '#a3dafa');
+        oval('#1423289c',0,5.39,8.94,3.9);
+        tier(0,3.54,8.54,3.56,1.52,metal);
+        tier(0,-3.39,5.67,2.83,6.26,stone,1.93);
+        tier(0,-4.39,6.09,2.99,1.27,metal);
+        tier(0,-4.85,6.59,2.97,.99,stone);
+        tier(0,-5.09,4.21,1.92,.41,metal);
+        tier(0,-5.48,3.08,1.26,.62,stone);
+        for (const s of [-1,1]) {
+          const x=s*6.26;
+          tier(x,-.23,1.41,1.44,3.75,stone,1.19);
+          tier(x,-.71,1.56,1.25,.72,stone);
+          box(dark,x-.58,1.22,1.16,1.64);
+          box(signal,x-.45,1.39,.9,.53);
         }
-        poly(roof,[[-4,1.4],[-.4,.2],[3.5,1.8],[3.5,7.8],[-.4,8.8],[-4,7.6]]);
-        rect('#24342f',-2.15,3.2,3.45,4.95);
-        rect(light,-2.8,2.35,4.9,1.05);
-        if(faction){
-          rect('#353f35',-1,-9.2,1.1,5.2);
-          poly('#f5b94f',[[0,-9.2],[5,-9.2],[3.72,-7.5],[5,-6.4],[0,-6.4]]);
-          rect('#ffe695',0,-9.2,4.9,.92);
-        }else{
-          rect('#566061',-1.6,-8.6,3,3.4);
-          rect(light,-1.6,-8.6,2,2.65);
+        box('#32475a',-2.82,-1.59,5.64,1.03);
+        box(signal,-2.4,-1.35,4.8,.34);
+        tier(0,.91,3.12,1.65,3.79,stone,.8);
+        if (detail) line(stone[2],.32,[-2.2,1],[0,1.91],[2.2,1]);
+        door(0,2.75,3.18,3.98,signal);
+        if(camp) {
+          box('#36434a',-1.29,-9.24,.69,4.3);
+          poly(signal,[-.68,-9.24],[5.32,-9.24],[4,-7.51],[5.32,-6],[-.68,-6]);
+          box('#ffe697',-.68,-9.24,6,.62);
+        } else {
+          tier(0,-8,1.19,.93,2.43,white);
+          box(signal,-.66,-7.02,1.32,.46);
         }
-        return;
+        break;
       }
-      case 'market':
-        // The blue dome and its brass ribs stay visible above the level badge.
-        poly('#182e31', [[-10,2],[-7,-1],[7,-1],[10,2],[10,6],[6,9],[-6,9],[-10,6]]);
-        poly('#997858', [[-9,1],[9,1],[9,5],[5,8],[-5,8],[-9,5]]);
-        rect('#dfc59a', -7.5, .7, 3.3, 5.2);
-        rect('#b59877', 4.2, .7, 3.3, 5.2);
-        rect('#473b30', -3.5, 2, 7, 5);
-        rect('#cf9440', -4.6, 1.4, 9.2, 2);
-        poly('#204965', [[-9.5,0],[-8,-4.8],[-4,-8],[0,-9],[4,-8],[8,-4.8],[9.5,0],[6,2],[-6,2]]);
-        poly('#387da6', [[-8.6,-.5],[-7.2,-4.2],[-3.7,-7],[0,-8],[3.7,-7],[6.7,-4],[7.5,-.5],[4,.8],[-5,.8]]);
-        poly('#84cfe4', [[-8,-1],[-6.4,-4.2],[-3,-6.5],[.6,-7.4],[-2.3,-4.5],[-4.1,-1]]);
-        for (const side of [-1, 1]) {
-          poly(side<0?'#ffdb93':'#bb9258', [[side*1.4,-7.7],[side*2.7,-7.4],[side*5,-3.5],[side*5.9,.5],[side*4.7,.5],[side*4,-3.3]]);
+      case 'market': {
+        oval('#182c34a8',0,5.12,10.42,4.82);
+        tier(0,3.71,10.24,3.84,1.66,metal);
+        tier(0,.22,8.73,3.32,3.78,white,.73);
+        tier(0,.22,9.49,3.45,.88,brass);
+        for(const s of [-1,1]){
+          tier(6.13*s,2.02,1.51,.78,2.95,white,.51);
+          box('#3b5265',6.13*s-.77,3.2,1.54,1.46);
         }
-        oval('#ba8747', 0, -8, 2.9, 1.6);
-        oval('#ffe5ae', 0, -8.5, 2, .8);
-        poly('#ecc279', [[-9.5,-1],[-5,0],[5,0],[9.5,-1],[9.5,.9],[5,2],[-5,2],[-9.5,.9]]);
-        return;
-      case 'supreme':
-        if (season7Ark.draw(ctx)) return;
-        // The placement tool stays usable if the artwork cannot be fetched.
-        oval('#46463a', 0, 5.2, 10.1, 4.5);
-        oval(color || '#b5ab8b', 0, 4.2, 9.5, 3.9);
-        oval('#71634d', 0, 4, 7.5, 2.9);
-        oval('#d39a47', 0, 3.6, 5.5, 2.5);
-        rect('#eee0b7', -4.2, -.8, 8.4, 3);
-        oval('#f5c96b', 0, -.8, 5, 2.3);
-        poly('#e98b31', [[-.3,-10],[2.8,-4.7],[3.8,-1.8],[1.5,1],[-1.7,.6],[-3.4,-1.9],[-2.4,-5.1]]);
-        poly('#ffe584', [[-.3,-9.2],[.9,-5.3],[2.2,-3],[.8,-.4],[-1.6,-1.8],[-1.4,-4.6]]);
-        for (const side of [-1, 1]) {
-          const x = side * 6.45;
-          const barrel = side < 0 ? x - 1.9 : x;
-          for (const y of [3.25, 6.65]) {
-            oval('#3e4945', x, y, 1.48, 1.02);
-            oval('#a6ab91', x, y - .04, 1.18, .73);
-            rect('#45564e', barrel, y - .43, 1.9, .8);
-            rect('#d9d4b6', barrel, y - .41, 1.9, .35);
-            oval('#6c7c72', x, y - .19, .8, .57);
-            oval('#b7c2a9', x, y - .32, .48, .3);
-          }
+        door(0,4.42,4,2.72,team);
+        ring(0,-.68,9.21,3.63,1.03,metal);
+        ring(0,-1.13,9.49,3.56,.92,brass);
+        const dome=ctx.createRadialGradient(-3.73,-5.51,.3,0,-2.1,8.91);
+        dome.addColorStop(0,'#e0fbff'); dome.addColorStop(.23,'#78d3ec');
+        dome.addColorStop(.62,'#3482b2'); dome.addColorStop(1,'#18416c');
+        ctx.beginPath(); ctx.moveTo(-8.71,-1.1);
+        ctx.bezierCurveTo(-8.19,-11.14,8.19,-11.14,8.71,-1.1);
+        ctx.bezierCurveTo(8.57,3.11,-8.57,3.11,-8.71,-1.1);
+        fill(dome);
+        for(const s of [-1,1]){
+          ctx.beginPath();ctx.moveTo(s*.58,-8.38);
+          ctx.bezierCurveTo(s*3.26,-7.11,s*4.63,-4.19,s*4.72,1.51);
+          ctx.strokeStyle='#805432';ctx.lineWidth=.96;ctx.stroke();
+          ctx.strokeStyle=gradient(0,-8,0,10,light,'#f4ba67');ctx.lineWidth=.59;ctx.stroke();
         }
-        return;
+        if (detail) {
+          ctx.beginPath();
+          ctx.moveTo(-7.81,-3.87);
+          ctx.bezierCurveTo(-5.22,-1.3,5.22,-1.3,7.81,-3.87);
+          ctx.strokeStyle='#142b5140';ctx.lineWidth=.18;ctx.stroke();
+        }
+        ring(0,-8.46,2.18,1.05,.97,brass);
+        oval(light,0,-8.63,1.23,.45);
+        break;
+      }
       case 'season7_crystal': {
-        // The raised socket distinguishes an extraction site from loose crystals.
-        poly('#303e39',[[-9.8,6],[-9,-.5],[-5,-4],[5,-4],[9,-.5],[9.8,6],[6,9.1],[-6,9.1]]);
-        poly('#838881',[[-9,5.7],[-8.4,.5],[8.4,.5],[9,5.7],[5.4,8.4],[-5.4,8.4]]);
-        poly(color||'#cecfc5',[[-8.4,.4],[-5,-3.4],[5,-3.4],[8.4,.4],[5,4.5],[-5,4.5]]);
-        poly('#f3eedb',[[-8.4,.4],[-5,3.5],[5,3.5],[8.4,.4],[5,5],[-5,5]]);
-        poly('#525958',[[-5,0],[-2,-2.2],[3,-2.2],[5,0],[3,2.4],[-3,2.4]]);
-        for(const side of [-1,1]){
-          const wing=points=>points.map(([x,y])=>[side*x,y]);
-          poly('#525c59',wing([[3.2,4],[6.4,2],[7.5,6.5],[4,8.7]]));
-          poly(side<0?'#e1e4d6':'#a8ada5',wing([[3.3,4],[5.6,2.6],[6.1,6.8],[3.6,8.2]]));
-          poly('#fffbe8',wing([[3.3,4],[5,1.7],[6.4,2],[4.5,4.3]]));
+        oval('#142329a8',0,5.3,9.8,4.46);
+        tier(0,3.79,9.68,4.14,1.24,metal);
+        tier(0,1.65,8.74,3.95,2.56,white,.58);
+        ring(0,1.33,6.27,3.31,.67,metal);
+        ring(0,1.29,5.38,2.77,.37,brass);
+        oval('#58422e',0,1.36,4.68,2.36);
+        local(-1.77,2,1,()=>{ctx.rotate(-.4);gem(0,0,3.8,8.43);});
+        local(1.78,2.42,1,()=>{ctx.rotate(.43);gem(0,0,3.61,6.93);});
+        local(-.12,2.66,1,()=>{ctx.rotate(.135);gem(0,0,5.92,12.4);});
+        for (const s of [-1,1]) {
+          tier(s*5.66,3.19,1.82,1.22,2.92,white,.69);
+          tier(s*5.66,3.03,1.56,.98,.71,white);
+          box(dark,s*5.66-.74,5.09,1.48,1.21);
         }
-        rect('#c5c6bd',-2.9,5,5.8,3.4);
-        rect('#626e68',-2.1,6.2,4.2,1.2);
-        poly('#bb5225',[[-4.5,.4],[-4.6,-5.3],[-2,-6.7],[.1,-1],[-1.6,1.6]]);
-        poly('#ffb140',[[-4,-.4],[-4.6,-5.3],[-2.6,-4.2],[-1.6,1.6]]);
-        poly('#af4f25',[[-2.5,-.6],[-1.6,-6.8],[2,-9.9],[4.6,-9],[4.9,-2.1],[2.9,1.5],[.1,2.3]]);
-        poly('#ff9d31',[[-2.5,-.6],[-1.6,-6.8],[2,-9.9],[1.2,-3.4],[.1,2.3]]);
-        poly('#ffd46a',[[-1.6,-6.8],[2,-9.9],[4.6,-9],[1.2,-5.7]]);
-        poly('#e57624',[[1.2,-5.7],[4.6,-9],[3.9,-2.8],[.1,2.3]]);
-        return;
+        box(dark,-2.37,6.17,4.74,1.73);
+        box(team,-1.94,6.64,3.88,.6);
+        break;
       }
-      case 'fort':
-        poly('#9aa295', [[-9,5],[-6,1],[6,1],[9,6],[5,9],[-7,9]]);
-        poly('#62776c', [[-7,3],[-5,-4],[0,-6],[6,-3],[7,3],[3,6],[-4,6]]);
-        poly('#d1d9b4', [[-2,-2],[7,-8],[10,-4],[0,2]]);
-        poly('#455b55', [[3,-4],[8,-8],[10,-4],[6,-2]]);
-        rect('#e9b46d', -5, 3, 4, 2);
-        return;
+      case 'fort': {
+        oval('#14263195',0,5.06,10.52,4.84);
+        tier(0,3.09,9.81,4.74,1.57,metal);
+        tier(0,1.12,8.11,3.99,2.56,white,1.23);
+        ring(-.64,.7,6.02,3.39,1.65,metal);
+        ring(-.74,-.12,5.39,2.87,1.07,brass);
+        tier(-.88,-2.49,4.88,2.67,3.11,white,.44);
+        box(dark,-3.23,.48,3.44,1.02);
+        box(team,-2.67,.63,2.29,.4);
+        for(const s of [-1,1]){
+          const x=s*1.33;
+          local(x,-2+x*.53,1,()=>{
+            ctx.rotate(-.66);
+            box(dark,-.66,-1.71,11,3.28);
+            box(gradient(0,-1.35,0,2.56,light,'#acb6ba','#4f616b'),-.8,-1.35,11,2.55);
+            box('#425463',7.3,-1.47,1.36,2.93);
+            oval('#dbdecc',9.88,0,.86,1.67);
+            oval(dark,10.16,0,.54,1.16);
+          });
+        }
+        tier(-3.33,-4.08,3.12,1.82,2.43,white);
+        box(team,-4.97,-1.86,3.27,.7);
+        inset(-3.32,-4.14,1.89,1.04,team);
+        for(const x of [-1.36,0,1.36]) box('#4e6173',x-.37,5.66,.74,1.28);
+        break;
+      }
+      case 'gate': {
+        const signal = color || gateColor || (variant==='금지구역 관문' ? '#c687bf' : '#f5b255');
+        poly(dark,...season7GateSpine);
+        box('#8796a0',-6.1,-9.65,12.2,19.28);
+        box('#455563',-4.53,-9.65,9.06,19.28);
+        for(let y=-9.5;y<10;y+=1.5)box('#acb2a8',-4.53,y,9.06,.69);
+        poly(dark,...season7GateArmor);
+        ctx.clip();
+        box('#25323c',-14.35,-6.8,28.7,13.6);
+        for(const y of [-7.93,5.58]){
+          box(gradient(0,y,0,2.29,light,'#c0c3b4','#68737c'),-14.35,y,28.7,2.28);
+        }
+        box(signal,-12,-5.71,24,.71);
+        for(const s of [-1,1]){
+          const x=s*15.91;
+          tier(x,-3.09,2.27,1.97,7.11,white,.77);
+          tier(x,-4.96,2.8,2.41,2.34,white);
+          tier(x,-5.29,2.25,1.75,.61,brass);
+          tier(x,-5.42,1.47,1.02,.29,metal);
+          box(dark,x-.72,-1.63,1.44,2.83);
+          box(signal,x-.49,-1.38,.98,1.51);
+          tier(x,3.1,2.7,2.1,1.42,metal);
+          box(signal,x-1.47,4.33,2.94,.91);
+        }
+        break;
+      }
+      case 'pass':
+        box(dark,-4,-9,8,18);
+        for (let y=-8.7;y<8;y+=2.2) box(gradient(0,y,0,2,light,'#926337'),-3.57,y,7.14,2.01);
+        for(const x of [-3.5,2.8]) box('#465460',x,-9,.7,18);
+        break;
       default:
-        poly(moss, [[-9,7],[-7,-4],[-4,-7],[4,-7],[7,-4],[9,7]]);
-        rect(stone, -5, -3, 10, 3);
-        rect(dark, -3, 2, 6, 4);
+        tier(0,3.5,9,4.18,1.38,metal);
+        tier(0,-3.4,6,3,6.7,white,1.13);
+        door(0,1,3.2,4.63,team);
     }
+    ctx.restore();
   }
 
   function season7Icon(kind, variant = '') {
@@ -257,13 +352,7 @@
       drawSeason7Symbol(ctx, kind, variant);
       ctx.restore();
     }
-    if (ctx) {
-      if (kind === 'supreme') {
-        season7Ark ??= loadSeason7Ark();
-        if (!season7Ark.image.complete) season7Ark.ready.then(paint);
-      }
-      paint();
-    }
+    if (ctx) paint();
     return canvas;
   }
 
@@ -297,7 +386,7 @@ facilitySizeButton.onclick=()=>{
   const kind=id==='turret'?'fort':id;
   if(season7Buildings.has(kind)||kind==='gate'){
     if(!season7Thumbs.has(kind)){
-      season7Thumbs.set(kind,kind==='supreme'&&season7Ark.image.naturalWidth?season7CoreUrl:season7Icon(kind).toDataURL());
+      season7Thumbs.set(kind,season7Icon(kind).toDataURL());
     }
     return '<span class="vector-marker"><img data-site="'+kind+'" alt="" width="100%" height="100%" src="'+season7Thumbs.get(kind)+'"></span>';
   }`);
@@ -327,17 +416,8 @@ facilitySizeButton.onclick=()=>{
     replace(/function drawNode\(c,x,y,w,h=w,rotation=0\)\{[\s\S]*?\n\}(?=\nfunction markerLevelText)/, `const season7GateSpine=${JSON.stringify(season7GateSpine)};
 const season7GateArmor=${JSON.stringify(season7GateArmor)};
 const season7OutpostBounds=${JSON.stringify(season7OutpostBounds)};
-const season7CoreUrl=${JSON.stringify(season7CoreUrl)};
-${loadSeason7Ark.toString()}
-const season7Ark=loadSeason7Ark();
 const season7Buildings=new Set(['outpost','outpost_faction','home','market','season7_crystal','supreme','fort','pass']);
 const season7Thumbs=new Map();
-season7Ark.ready.then(()=>{
-  if(!season7Ark.image.naturalWidth)return;
-  season7Thumbs.set('supreme',season7CoreUrl);
-  for(const icon of document.querySelectorAll('.vector-marker img[data-site="supreme"]'))icon.src=season7CoreUrl;
-  season7QueueDraw();
-});
 ${season7Icon.toString()}
 ${drawSeason7Symbol.toString()}
 let season7FacilityScalePreview=null;
@@ -348,7 +428,7 @@ function season7FacilityScalePercent(cell){
 function season7FacilitySize(cell,w,h,large,cellSize){
   const base=Math.min(w,h);
   if(cell.poi==='gate')return base*(large ? 1.36 : 1.22);
-  // Normalize the painted silhouettes, including the market's outer frame.
+  // Normalize the painted silhouettes, including the market's dome and plinth.
   const symbol=cellSize*(large ? .79 : .69);
   if(cell.poi==='outpost'||cell.poi==='outpost_faction')return symbol/season7OutpostBounds[1];
   if(cell.poi==='market')return symbol*.92;
@@ -359,7 +439,6 @@ function season7FacilitySize(cell,w,h,large,cellSize){
   return Math.min(base,Math.max(9,base*ratio));
 }
 const season7GateAlong=38/23,season7GateAcross=20/23;
-function season7MarkerStroke(size){return Math.max(.5,Math.min(3,size*.075));}
 function season7GateBounds(angle){
   const cosine=Math.cos(angle),sine=Math.sin(angle);
   let halfWidth=0,halfHeight=0;
@@ -582,13 +661,12 @@ function season7WorldMarkers(transform,cellSize,textScale=1){
 }
 function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate){
   const owner=S.allies.find(a=>a.id===cell.ally);
-  const natural=['gate','outpost','outpost_faction','supreme','season7_crystal'].includes(cell.poi);
   target.save();
   target.translate(cx,cy);
-  if(!natural){
-    target.fillStyle='#29382d';target.strokeStyle=owner?.color||'#83907b';target.lineWidth=season7MarkerStroke(size)*.72;
-    const side=Math.max(0,size-target.lineWidth);
-    roundRectPath(target,-side/2,-side/2,side,side,size*.13);target.fill();target.stroke();
+  if(owner && ['home','market','fort'].includes(cell.poi)){
+    target.beginPath();
+    target.ellipse(0,size*.19,size*.49,size*.29,0,0,Math.PI*2);
+    target.fillStyle=owner.color;target.fill();
   }
   target.rotate(rotation);
   target.scale(size/23,size/23);
@@ -651,25 +729,19 @@ function drawSeason7Level(target,cell,cx,cy,size,nameplate){
 }
 // At phone scale separate battlements and a corner badge would occupy
 // the same pixels. Put the level on the tower wall within its silhouette.
-function drawSeason7MiniPost(target,{cell,cx,cy,size}){
-  const faction=cell.poi==='outpost_faction';
-  const accent=faction?'#75e1cc':'#fffef1';
-  const roof=S.allies.find(a=>a.id===cell.ally)?.color||accent;
+function drawSeason7MiniPost(target,marker){
+  const {cell,cx,cy,size}=marker;
+  // Keep the same roof, flag and side walls even in a crowded crossing.
+  if(target===ctx)drawSeason7ScreenIcon({...marker,nameplate:true});
+  else drawSeason7Node(target,cell,cx,cy,size,0,true);
   target.save();
   target.translate(cx,cy);
   target.scale(size/23,size/23);
-  target.fillStyle='#182923';
-  roundRectPath(target,-9,-6,18,15,2.5);target.fill();
-  target.fillStyle=faction?'#299188':'#a3aeaa';
-  target.fillRect(-8,-3,2.5,10);target.fillRect(5.5,-3,2.5,10);
-  target.fillStyle=roof;
-  target.fillRect(-9,-8,4.5,6);target.fillRect(4.5,-8,4.5,6);
-  target.fillRect(-6,-5,12,2.5);
-  target.fillStyle=faction?'#ffcb57':accent;
-  target.fillRect(-2.1,-9,faction?6:4.2,4);
+  target.fillStyle='#14252bf5';
+  roundRectPath(target,-6.2,-3.8,12.4,13,2);target.fill();
   target.fillStyle='#fff5d4';target.textAlign='center';target.textBaseline='alphabetic';
   target.font='800 13px "Pretendard Variable",Pretendard,Arial,sans-serif';
-  target.fillText(String(cell.lvl||POI_BY[cell.poi].lvlBase),0,8,10);
+  target.fillText(String(cell.lvl||POI_BY[cell.poi].lvlBase),0,7.6,10);
   target.restore();
 }
 // Rasterize repeated artwork once. Keep level badges and gate names sharp
@@ -706,7 +778,7 @@ function drawSeason7WorldMarkers(target,transform,cellSize,textScale=1){
     const {cell,rect,cx,cy,size,nameplate}=marker;
     if(marker.crossing&&size<20&&(cell.poi==='outpost'||cell.poi==='outpost_faction')){
       drawSeason7MiniPost(target,marker);
-    }else if(target===ctx&&size<=64&&['outpost','outpost_faction','market','season7_crystal'].includes(cell.poi)){
+    }else if(target===ctx&&size<=96&&season7Buildings.has(cell.poi)&&!rect.rotation){
       drawSeason7ScreenIcon(marker);
     }else drawSeason7Node(target,cell,cx,cy,size,rect.rotation,nameplate);
   }
