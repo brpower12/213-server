@@ -45,7 +45,7 @@
       owner=name;level=36;
       try{
         const stored=Number(localStorage.getItem(key()));
-        if(Number.isInteger(stored)&&stored>=15&&stored<=85)level=stored;
+        if(Number.isInteger(stored)&&stored>=1&&stored<=85)level=stored;
       }catch(_){}
       restore();
     }
@@ -95,26 +95,58 @@
 
   // These routines also run in the isolated map frame. No editor account or
   // authentication material is passed to the renderer.
+  const season7PatternNames=Object.freeze(['단색','사선','점','역사선','가로','세로','격자','마름모']);
+  function season7ValidPattern(value){
+    return Number.isInteger(value)&&value>=0&&value<season7PatternNames.length;
+  }
+  // Group the menu entries without changing the stored order and automatic slots.
+  function season7Grouped(teams){
+    const groups=new Map();
+    for(const team of teams){
+      const color=String(team.color).toLowerCase();
+      if(!groups.has(color))groups.set(color,[]);
+      groups.get(color).push(team);
+    }
+    return [...groups.values()].sort((a,b)=>Number(b.length>1)-Number(a.length>1)).flat();
+  }
   function season7TeamStyle(teams,team){
     const matches=teams.filter(t=>String(t.color).toLowerCase()===String(team.color).toLowerCase());
+    const manual=season7ValidPattern(team.season7Pattern);
+    const count=season7PatternNames.length;
     const index=matches.findIndex(t=>t.id===team.id);
-    const pattern=Math.max(0,index)%8;
-    return {shared:matches.length>1,pattern,
-      name:['단색','사선','점','역사선','가로','세로','격자','마름모'][pattern]};
+    let pattern=manual?team.season7Pattern:Math.max(0,index)%count;
+    if(!manual){
+      // Preserve the old slots for automatic teams wherever possible. Only
+      // teams displaced by a manual choice need a new unclaimed pattern.
+      const taken=new Set(matches.map(t=>t.season7Pattern).filter(season7ValidPattern));
+      if(taken.has(pattern)||index>=count){
+        const displaced=[];
+        matches.forEach((t,i)=>{
+          if(season7ValidPattern(t.season7Pattern))return;
+          if(i<count&&!taken.has(i))taken.add(i);
+          else displaced.push(i);
+        });
+        const free=season7PatternNames.map((_,i)=>i).filter(i=>!taken.has(i));
+        pattern=free[displaced.indexOf(index)]??pattern;
+      }
+    }
+    return {shared:matches.length>1,manual,pattern,name:season7PatternNames[pattern]};
   }
   function season7Swatch(element,teams,team){
-    const {pattern}=season7TeamStyle(teams,team);
+    season7PatternSwatch(element,team.color,season7TeamStyle(teams,team).pattern);
+  }
+  function season7PatternSwatch(element,color,pattern){
     const stripe=angle=>'repeating-linear-gradient('+angle+'deg,transparent 0 3px,#fff9 3px 4.5px)';
-    const images=['none',stripe(45),'radial-gradient(circle,#fff 1px,transparent 1.5px)',
-      stripe(135),stripe(0),stripe(90),stripe(0)+','+stripe(90),stripe(45)+','+stripe(135)];
-    element.style.backgroundColor=team.color;
+    const images=['none',stripe(135),'radial-gradient(circle,#fff 1px,transparent 1.5px)',
+      stripe(45),stripe(0),stripe(90),stripe(0)+','+stripe(90),stripe(45)+','+stripe(135)];
+    element.style.backgroundColor=color;
     element.style.backgroundImage=images[pattern];
     element.style.backgroundSize=pattern===2?'5px 5px':'auto';
   }
   function installMark(){
     let level=36,until=0;
     function apply(data){
-      if(Number.isInteger(data.strength)&&data.strength>=15&&data.strength<=85)level=data.strength;
+      if(Number.isInteger(data.strength)&&data.strength>=1&&data.strength<=85)level=data.strength;
       until=Number.isFinite(data.hiddenUntil)?Math.min(Date.now()+600000,data.hiddenUntil):0;
     }
     function metrics(target,bx,by,bw,bh){
@@ -247,15 +279,26 @@
     const team=id&&S.allies.find(a=>a.id===id);
     if(!team)return;
     const style=season7TeamStyle(S.allies,team);
-    if(!style.shared)return;
+    if(!style.shared&&!style.manual)return;
     const length=Math.hypot(x2-x1,y2-y1);
-    if(style.pattern){
+    if(style.pattern&&length>1){
+      // Use the shaft's own axes, so the motif turns with the arrow.
+      const p=style.pattern,step=Math.max(4,width*1.65),half=width*.46;
       target.save();
-      target.strokeStyle='rgba(255,255,245,.90)';
-      target.lineCap='butt';target.lineWidth=Math.max(.9,width*.43);
-      const dash=Math.max(2,width*.86);
-      target.setLineDash([dash*(style.pattern===2 ? .55 : 1.5),dash]);
-      target.beginPath();target.moveTo(x1,y1);target.lineTo(x2,y2);target.stroke();target.restore();
+      target.translate(x1,y1);target.rotate(Math.atan2(y2-y1,x2-x1));
+      target.beginPath();target.rect(0,-half,length,width*.92);target.clip();
+      target.strokeStyle=target.fillStyle='rgba(255,255,245,.90)';
+      target.lineCap='butt';target.lineWidth=Math.max(.9,width*.24);
+      target.beginPath();
+      if(p===4||p===6){target.moveTo(0,0);target.lineTo(length,0);}
+      for(let x=step/2;x<length+half;x+=step){
+        if(p===1||p===7){target.moveTo(x-half,half);target.lineTo(x+half,-half);}
+        if(p===3||p===7){target.moveTo(x-half,-half);target.lineTo(x+half,half);}
+        if(p===5||p===6){target.moveTo(x,-half);target.lineTo(x,half);}
+        if(p===2){const r=Math.max(.75,width*.26);target.moveTo(x+r,0);target.arc(x,0,r,0,Math.PI*2);}
+      }
+      if(p===2)target.fill();else target.stroke();
+      target.restore();
     }
     const font=Math.min(target===ctx?14:Infinity,Math.max(target===ctx?9:0,unit*.29));
     if(length>font*4.3){
@@ -278,13 +321,20 @@
   }
 
   function adapt(replace,origin){
+    // The legacy loader rebuilds each alliance. Keep only explicit, valid
+    // choices. Omitting the property leaves pre-existing maps automatic.
+    replace(/normalizedAllies\.push\(\{id,name:/,
+      'normalizedAllies.push({id,...(season7ValidPattern(ally.season7Pattern)?{season7Pattern:ally.season7Pattern}:{}),name:');
+    replace(/    el\.appendChild\(row\);\n    const selectAlly=/,
+      '    season7Swatch(row.querySelector(".sw"),S.allies,a);\n$&');
     // Replace the unprotected legacy battle toggle in this frame only.
     replace(/  if\(wmTool\)\{const wmMap=[^\n]+/,'  if(wmTool)wmTool.hidden=true;');
     replace(/    <div class="tactical-map-options"><button class="mini-btn" id="tWatermarkToggle"[^\n]+/,'');
     replace(/const wm=document\.getElementById\("tWatermarkToggle"\);.*?(?=const cp=document\.getElementById\("tCopy"\);)/,'');
     replace(/if\(map\.watermark!==false\)drawCreatorWatermark\(/g,'drawCreatorWatermark(');
     replace(/function drawCreatorWatermark\([\s\S]*?\n\}(?=\nfunction label\()/,
-      [installMark,season7TeamStyle,season7Swatch,season7Texture,season7NameChip,season7LabelSpace,season7TerritoryNames,season7RouteMark]
+      'const season7PatternNames='+JSON.stringify(season7PatternNames)+';\n'+
+      [installMark,season7ValidPattern,season7Grouped,season7TeamStyle,season7PatternSwatch,season7Swatch,season7Texture,season7NameChip,season7LabelSpace,season7TerritoryNames,season7RouteMark]
         .map(fn=>fn.toString()).join('\n')+'\nconst creatorMark=installMark(),drawCreatorWatermark=creatorMark.draw,season7Reservations=new WeakMap();');
     replace(/if\(event\.data\.type==="nxt-tactical-map:configure"\)\{/,`
     if(event.data.type==='nxt-tactical-map:creator-mark'&&event.source===parent&&event.origin===${JSON.stringify(origin)}){
@@ -302,10 +352,8 @@
   const styleById=new Map(S.allies.map(team=>[team.id,season7TeamStyle(S.allies,team)]));`);
     replace(/target\.fillStyle=hexA\(ally\.color,TERRITORY_FILL_ALPHA\);target\.fillRect\(x,y,cs,cs\);/,`$&
     const style=styleById.get(ally.id);
-    if(style.shared){
-      shared.set(ally.id,ally);
-      season7Texture(target,x,y,cs,style.pattern);
-    }`);
+    if(style.shared)shared.set(ally.id,ally);
+    season7Texture(target,x,y,cs,style.pattern);`);
     replace(/(function drawTerritoryCells\([\s\S]*?\n  \})\n\}/,`$1
   if(shared.size)season7TerritoryNames(target,T,cs,shared);
 }`);
@@ -325,5 +373,6 @@
     replace(/b\.onclick=\(\)=>onPick\(ally\.color,ally\);/,'season7Swatch(b.querySelector("i"),S.allies,ally);$&');
   }
 
-  window.Season7Display=Object.freeze({adapt,watermarkControl,season7TeamStyle,season7Swatch});
+  window.Season7Display=Object.freeze({adapt,watermarkControl,season7Grouped,season7TeamStyle,season7Swatch,
+    season7PatternNames,season7PatternSwatch});
 })();

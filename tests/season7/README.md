@@ -22,7 +22,8 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | PC 또는 모바일만 실행 | `npm test -- --project=desktop` / `npm test -- --project=mobile` |
 | 좌표 정합성 집중 검사 | `npm test -- coordinates.spec.js` |
 | PNG만 검사 | `npm test -- export.spec.js` |
-| 워터마크와 같은 진영의 연맹 구분 | `npm test -- display.spec.js` |
+| 워터마크 1% 저장, 제작자 PIN, 같은 색 6개와 4개 연맹의 무늬 선택 및 복원 | `npm test -- display.spec.js` |
+| 모바일 상단 두 줄과 하단 도구의 간격, 터치 영역 및 메뉴 | `npm test -- ui.spec.js` |
 | 마지막 실패 항목 재실행 | `npm test -- --last-failed` |
 | 같은 조건으로 3회 반복 | `npm test -- --repeat-each=3` |
 | HTML 결과 열기 | `npm run report` |

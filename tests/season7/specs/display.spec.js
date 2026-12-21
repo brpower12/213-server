@@ -20,8 +20,11 @@ async function watchText(map) {
 const drawn = map => map.frame.evaluate(() => window.drawnText.splice(0));
 
 async function save(map) {
+  const battle = (await map.state()).mapMode === 'tactical';
+  const saveButton = map.page.locator('#season7SavePng');
+  if (battle) await map.click(saveButton);
   const [file] = await Promise.all([
-    map.page.waitForEvent('download', {timeout:20000}), map.click(map.page.locator('#season7SavePng'))
+    map.page.waitForEvent('download', {timeout:20000}), battle ? map.control('btnPngFull') : map.click(saveButton)
   ]);
   expect(await file.failure()).toBeNull();
   return (await drawn(map)).filter(item => !item.screen);
@@ -33,18 +36,19 @@ test('제작자 이외의 관리자 / 진하기 조절과 기기별 복원, 전�
   await watchText(map);
   await map.click(page.locator(mark));
   await expect(page.locator('#season7MarkOff')).toBeHidden();
-  for (const level of [15,85,64]) {
+  await expect(slider).toHaveAttribute('min','1');
+  for (const level of [1,15,85,1]) {
     await slider.fill(String(level));
     await expect(page.locator('#season7MarkValue')).toHaveText(level + '%');
     await expect.poll(() => drawn(map)).toContainEqual({text:credit,screen:true,level});
   }
-  expect(await save(map)).toContainEqual({text:credit,screen:false,level:64});
+  expect(await save(map)).toContainEqual({text:credit,screen:false,level:1});
   const now = await map.state();
   for (const key of ['view','cells','walls','territory','arrows','tacticalMaps']) expect(now[key]).toEqual(state[key]);
   await page.reload({waitUntil:'domcontentloaded'});
   await map.open();
   await map.click(page.locator(mark));
-  await expect(slider).toHaveValue('64');
+  await expect(slider).toHaveValue('1');
   await map.click(page.locator('#season7MarkReset'));
   await expect(slider).toHaveValue('36');
   await map.click(page.locator(mark));
@@ -53,8 +57,9 @@ test('제작자 이외의 관리자 / 진하기 조절과 기기별 복원, 전�
   await expect(map.frame.locator('#tWatermarkToggle, #btnTacticalWatermark:visible')).toHaveCount(0);
   await map.click(page.locator(mark));
   await expect(page.locator('#season7MarkOff')).toBeHidden();
-  await slider.fill('72');
-  await expect.poll(() => drawn(map)).toContainEqual({text:credit,screen:true,level:72});
+  await slider.fill('1');
+  await expect.poll(() => drawn(map)).toContainEqual({text:credit,screen:true,level:1});
+  expect(await save(map)).toContainEqual({text:credit,screen:false,level:1});
 });
 
 test('@creator 제작자 PIN 거부, 취소, 승인, PNG 숨김 및 자동 복원', async ({ map, page }) => {
@@ -155,4 +160,74 @@ test('@coords 같은 진영 색상의 NXT, AST / 무늬, 구역명, PNG, 두 지
   await map.tool('route');
   await map.tap(42.5,41.5);
   expect((await map.field()).routes).toMatchObject([{ally:b.id,color:a.color,x:42.5,y:41.5}]);
+});
+
+test('6개, 4개 연맹의 무늬 선택, 자동 배정, 실행 취소와 날짜별 복원', async ({ map, page }) => {
+  const get = id => page.locator('#season7' + id);
+  const click = id => map.click(get(id));
+  const menu = () => click('PaintMenu > summary');
+  const pattern = n => click('PaintPatterns [data-pattern="' + n + '"]');
+  const initial = await map.state();
+  const red = initial.allies[0], blue = initial.allies[4];
+  const peers = get('PaintPeers button');
+  const groups = [];
+  await menu();
+  for (const [team, first, names] of [[red,'NXT',['AST','ZEN','ACE','RAY','FOX']], [blue,'ONE',['TWO','SKY','ICE']]]) {
+    await get('PaintAlliance').selectOption(team.id);
+    await get('PaintName').fill(first);
+    await click('PaintRename');
+    await expect(get('PatternLabel')).toHaveText(first + ' 무늬');
+    await pattern(1);
+    await expect(get('PatternState')).toHaveText('직접 선택 / 사선');
+    for (const name of names) {
+      await click('PaintAdd');
+      await get('PaintNewName').fill(name);
+      await click('PaintCreate');
+      await expect(get('PatternLabel')).toHaveText(name + ' 무늬');
+      await expect(get('PaintColor')).toHaveValue(team.color);
+    }
+    await expect(peers.locator('small')).toHaveText(['사선','단색','점','역사선','가로','세로'].slice(0,names.length+1));
+    groups.push(await peers.evaluateAll(list => list.map(item => item.dataset.ally)));
+  }
+  const ast = groups[0][1];
+  await get('PaintAlliance').selectOption(ast);
+  await pattern(1);
+  await expect(get('PatternNotice')).toContainText('NXT');
+  await pattern('auto');
+  await expect(get('PatternState')).toHaveText('자동 / 단색');
+  await expect(get('PatternNotice')).toBeHidden();
+  await pattern(0);
+  await expect(get('PatternState')).toHaveText('직접 선택 / 단색');
+  await menu();
+  const lookup = async () => (await map.state()).allies.find(item => item.id === ast);
+  await map.control('s7Undo');
+  expect(await lookup()).not.toHaveProperty('season7Pattern');
+  await map.control('s7Redo');
+  expect(await lookup()).toMatchObject({name:'AST',season7Pattern:0});
+  await click('QuickArrow');
+  const buttons = get('ArrowChoices button');
+  await expect(buttons).toHaveCount(16);
+  const order = await buttons.evaluateAll(items => items.map(item => item.dataset.arrowAlly));
+  expect(order.slice(0,10)).toEqual(groups.flat());
+  await expect(buttons.first()).toHaveAttribute('title','NXT / 사선');
+  await expect(buttons.nth(1)).toHaveAttribute('title','AST / 단색');
+  await expect(buttons.first().locator('i')).toHaveCSS('background-image', /135deg/);
+  await click('ArrowDone');
+  const before = await map.state();
+  for (const key of ['cells','walls','territory','arrows']) expect(before[key]).toEqual(initial[key]);
+  const restored = await page.evaluate(({ base, state }) => {
+    const progress = window.Season7Progress;
+    return progress.compose(base, progress.overlayState(state, '2026-12-30')).allies;
+  }, {base:initial, state:before});
+  expect(restored).toEqual(before.allies);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await map.open();
+  expect((await map.state()).allies).toEqual(before.allies);
+  await map.battle();
+  const teamSelect = map.frame.locator('#season7BattleAlly');
+  expect(await teamSelect.locator('option').evaluateAll(list => list.slice(1,11).map(o => o.value))).toEqual(groups.flat());
+  await teamSelect.selectOption(red.id);
+  await map.tool('route');
+  await map.tap(42.5,41.5);
+  expect((await map.field()).routes).toMatchObject([{ally:red.id, color:red.color, x:42.5, y:41.5}]);
 });

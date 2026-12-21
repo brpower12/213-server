@@ -68,8 +68,18 @@
     ['1번 빨강','빨강'],['1번 산호색','빨강'],['2번 노란색','노랑'],['3번 보라색','보라'],['4번 녹색','녹색'],
   ]);
   const paintTeamName=team=>/^season7-faction-[1-4]$/.test(team.id)?oldColorLabels.get(team.name)||team.name:team.name;
-  const {season7TeamStyle,season7Swatch}=window.Season7Display;
+  const {season7Grouped,season7TeamStyle,season7Swatch,season7PatternNames,season7PatternSwatch}=window.Season7Display;
   const paintPeers=document.getElementById('season7PaintPeers');
+  const patterns=document.getElementById('season7PaintPatterns');
+  const patternField=document.getElementById('season7PatternField');
+  const patternLabel=document.getElementById('season7PatternLabel');
+  const patternState=document.getElementById('season7PatternState');
+  const patternNotice=document.getElementById('season7PatternNotice');
+  const addTeam=document.getElementById('season7PaintAdd');
+  const addRow=document.getElementById('season7PaintAddRow');
+  const newTeam=document.getElementById('season7PaintNewName');
+  const newLabel=document.getElementById('season7PaintNewLabel');
+  const createTeam=document.getElementById('season7PaintCreate');
   const mark=window.Season7Display.watermarkControl({current:()=>sessionCurrent()&&active()?session:null,send});
   let session=null, geography=null, snapshotSeq=0, strategyEditing=false;
   let selectedAlliance='NXT', selectionOwner='';
@@ -209,7 +219,7 @@
       }`;
     const policy=`script-src 'nonce-${nonce}'; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'`;
     replace(/<head>/,`<head><meta http-equiv="Content-Security-Policy" content="${policy}">`);
-    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261221-1"></head>`);
+    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261221-6"></head>`);
     replace(/<body>/,'<body class="season7-local season7-overview">');
     replace(/<title>[^<]+<\/title>/,`<title>213 ${alliance} 시즌 7</title>`);
     replace(/COORD_MAX=1000/,'COORD_MAX=1599');
@@ -445,8 +455,6 @@ function recordHistory(next){
     season7LastEdit=season7Content();
 $&`);
     replace(/renderAll\(\);resize\(\);if\(S.mapMode==="world"\)fit\(\);else draw\(\);/,'renderAll();resize();');
-    // The Season 7 battlefield has no 52px banner above its centre.
-    replace(/map\.panY=my-\(H\+52\)\/2/,'map.panY=my-H/2');
     replace(/stage\.addEventListener\("pointermove",e=>\{[\s\S]*?(?=\nfunction endp\(e\))/,block=>{
       const changed=block.replace('nextHover=siteAtScreen(sx,sy)','nextHover=active?null:siteAtScreen(sx,sy)')
         .replaceAll('draw();','season7QueueDraw();');
@@ -467,7 +475,18 @@ function season7QueueDraw(){
   if(hc&&hc.textContent!==String(homes))hc.textContent=homes;`);
     replace(/document\.getElementById\("nodeCount"\)\.textContent=map.structures.length;/,`const count=document.getElementById("nodeCount");
   if(count.textContent!==String(map.structures.length))count.textContent=map.structures.length;`);
-    replace(/function zoomBattleAt\(f,mx=W\/2,my=H\/2\)\{[\s\S]*?\n\}/,block=>block.replace('save();draw();','draw();season7QueueViewSave();'));
+    // Scale the offset from the pointer directly. A centred view then stays
+    // exactly centred even when a cell has a fractional size in CSS pixels.
+    replace(/function zoomBattleAt\(f,mx=W\/2,my=H\/2\)\{[\s\S]*?\n\}/,`function zoomBattleAt(f,mx=W/2,my=H/2){
+  if(!S.tacticalKey)return;
+  const map=tacticalMap(S.tacticalKey),next=clamp(map.zoom*f,1,12);
+  if(Math.abs(next-map.zoom)<.001)return;
+  const ratio=next/map.zoom;
+  map.panX=map.panX*ratio+(mx-W/2)*(1-ratio);
+  map.panY=map.panY*ratio+(my-H/2)*(1-ratio);
+  map.zoom=next;
+  draw();season7QueueViewSave();
+}`);
     replace(/stage\.addEventListener\("wheel",e=>\{[\s\S]*?\},\{passive:false\}\);/,block=>`let season7SaveTimer;
 function season7QueueViewSave(){
   clearTimeout(season7SaveTimer);
@@ -524,10 +543,11 @@ function syncSeason7Team(){
     season7NextRouteTeam=null;
   }
   const current=season7SelectedTeam();
-  const roster=JSON.stringify(S.allies.map(a=>[a.id,a.name]));
+  const roster=JSON.stringify(S.allies.map(a=>[a.id,a.name,a.color]));
   if(picker.dataset.roster!==roster){
     picker.dataset.roster=roster;
-    picker.replaceChildren(new Option('연맹 선택',''),...S.allies.map(a=>new Option(a.name,a.id)),new Option('연맹 추가…',':new'));
+    picker.replaceChildren(new Option('연맹 선택',''),...season7Grouped(S.allies).map(a=>new Option(a.name,a.id)));
+    if(S.allies.length<50)picker.add(new Option('연맹 추가…',':new'));
     picker.options[0].disabled=true;
   }
   picker.value=current?.id||'';
@@ -546,7 +566,7 @@ function syncSeason7Team(){
     if(picker.value===':new'){
       const name=prompt('추가할 연맹 이름을 입력하세요. 최대 12자');
       const previous=S.allies.length;
-      if(name?.trim())addAlly(null,name);
+      if(name?.trim())addAlly(null,name,undefined,current?.color);
       if(previous===S.allies.length){syncSeason7Team();return;}
       chooseSeason7Team(S.allies.at(-1));
     }else chooseSeason7Team(S.allies.find(a=>a.id===picker.value));
@@ -618,6 +638,12 @@ function season7TerritoryCommand(data){
     const name=data.name.trim().slice(0,12);
     if(!name||name===ally.name||S.allies.some(team=>team!==ally&&team.name.toLocaleLowerCase('ko-KR')===name.toLocaleLowerCase('ko-KR')))return;
     ally.name=name;commit();renderAllies();renderInspector();
+  }else if(data.action==='pattern'&&ally&&(data.pattern===null||season7ValidPattern(data.pattern))){
+    if((ally.season7Pattern??null)===data.pattern)return;
+    if(data.pattern===null)delete ally.season7Pattern;
+    else ally.season7Pattern=data.pattern;
+    historyLastRecordAt=0;
+    commit();renderAllies();syncTacticalQuickControls();
   }else if(data.action==='color'&&ally&&FACTION_COLORS.some(faction=>faction.color===data.color)&&ally.color!==data.color){
     if(ally===season7SelectedTeam()){
       if(S.tacticalRouteColor===ally.color)S.tacticalRouteColor=data.color;
@@ -647,7 +673,7 @@ function cellAt(sx,sy){`);
     replace(/const added=\{id:"a"\+Date\.now\(\)\.toString\(36\),name:nm/,
       'const added={id:id||"a"+Date.now().toString(36),name:nm');
     replace(/name:nm,color:col\};S\.allies\.push\(added\);/,
-      'name:nm,color:pal.includes(preferredColor)?preferredColor:col};S.allies.push(added);');
+      'name:nm,color:pal.includes(preferredColor)||used.includes(preferredColor)?preferredColor:col};S.allies.push(added);');
     replace(/if\(event\.data\.type==="nxt-tactical-map:configure"\)\{/,
       `if(event.data.type==="nxt-tactical-map:territory"&&event.origin===${JSON.stringify(origin)}){season7TerritoryCommand(event.data);return;}\n    $&`);
     replace(/reply\(\{type:"nxt-tactical-map:loaded",summary,source:/g,
@@ -688,7 +714,7 @@ function cellAt(sx,sy){`);
     const counts=new Map();
     for(const owner of Object.values(state?.territory||{}))counts.set(owner,(counts.get(owner)||0)+1);
     const roster=(Array.isArray(state?.allies)?state.allies:[]).filter(team=>team?.name&&color(team.color));
-    const teams=roster.filter(team=>counts.has(team.id));
+    const teams=season7Grouped(roster.filter(team=>counts.has(team.id)));
     const summary=teams.map(team=>[paintTeamName(team),team.color,counts.get(team.id),season7TeamStyle(roster,team).pattern]);
     const signature=JSON.stringify(summary);
     if(legend.dataset.summary===signature)return;
@@ -797,7 +823,7 @@ function cellAt(sx,sy){`);
     const water=waterTools.get(placementKind);
     const name=placementKind==='rotate-gate'?'관문 방향':placementGate||water?.getAttribute('aria-label')||water?.textContent||choice?.name;
     const level=choice?.levels.length?` Lv.${place.level.value}`:'';
-    placementSummary.textContent=(placementKind==='season7_crystal'?'크리스털':name||'시설 배치')+level;
+    placementSummary.querySelector("span").textContent=(placementKind==='season7_crystal'?'크리스털':name||'시설 배치')+level;
     placementSummary.title=water?.title||(name?`${name}${level} 배치 중`:'시설 배치');
     for(const button of place.choices.children)button.setAttribute('aria-pressed',String(button.dataset.season7Poi===placementKind));
     for(const button of place.gate.children)button.setAttribute('aria-pressed',String(button.dataset.season7Gate===placementGate));
@@ -818,6 +844,10 @@ function cellAt(sx,sy){`);
     paint.erase.setAttribute('aria-pressed',String(paintMode==='erase'));
     arrowErase.setAttribute('aria-pressed',String(paintMode==='erase-arrow'));
     facilityErase.setAttribute('aria-pressed',String(paintMode==='erase-facility'));
+    const current=paintRoster.find(team=>team.id===paintAlliance);
+    const activeLabel=document.getElementById('season7ActiveTool');
+    activeLabel.textContent=placementKind?placementSummary.querySelector('span').textContent:
+      paintMode.startsWith('erase')?'지우기':needsPaintAlliance(paintMode)&&current?paintTeamName(current)+' / '+(paintMode==='arrow'?'화살표':'색칠'):'';
   }
 
   function sendPlacement(){
@@ -844,10 +874,10 @@ function cellAt(sx,sy){`);
 
   function renderPaintOptions(allies){
     const list=(Array.isArray(allies)?allies:[]).filter(ally=>ally?.id&&ally?.name);
-    const identity=JSON.stringify(list.map(({id,name})=>[id,name]));
+    const identity=JSON.stringify(list.map(({id,name,color})=>[id,name,color]));
     if(paint.alliance.dataset.roster!==identity){
       paint.alliance.dataset.roster=identity;
-      paint.alliance.replaceChildren(new Option('연맹 선택',''),...list.map(team=>new Option(paintTeamName(team),team.id)));
+      paint.alliance.replaceChildren(new Option('연맹 선택',''),...season7Grouped(list).map(team=>new Option(paintTeamName(team),team.id)));
       if(list.length<50)paint.alliance.add(new Option('연맹 추가…',addAllianceOption));
     }
     paintRoster=list;
@@ -859,16 +889,23 @@ function cellAt(sx,sy){`);
   // The strategy iframe and the main map share this picker. Select by id,
   // even when two alliances have the same color.
   function renderArrowTeams(root,teams,selected,teamName=team=>team.name){
-    const roster=JSON.stringify(teams.map(({id,name,color})=>[id,name,color]));
+    const roster=JSON.stringify(teams.map(({id,name,color,season7Pattern})=>[id,name,color,season7Pattern]));
     if(root.dataset.roster!==roster){
       root.dataset.roster=roster;
-      root.replaceChildren(...teams.map(team=>{
+      const ordered=season7Grouped(teams);
+      root.replaceChildren(...ordered.map((team,index)=>{
         const button=document.createElement('button'),swatch=document.createElement('i');
         button.type='button';button.dataset.arrowAlly=team.id;
         swatch.setAttribute('aria-hidden','true');
         season7Swatch(swatch,teams,team);
         const style=season7TeamStyle(teams,team);
-        if(style.shared)button.title=teamName(team)+' / '+style.name;
+        if(index&&ordered[index-1].color!==team.color&&(style.shared||season7TeamStyle(teams,ordered[index-1]).shared)){
+          button.dataset.groupStart='';
+        }
+        if(style.shared||style.manual){
+          button.title=teamName(team)+' / '+style.name;
+          button.setAttribute('aria-label',button.title);
+        }
         button.append(swatch,document.createTextNode(teamName(team)));
         return button;
       }));
@@ -897,6 +934,38 @@ function cellAt(sx,sy){`);
     if(openAbove)menu.style.setProperty('--panel-bottom',window.innerHeight-bar.top+4+'px');
   }
 
+  function renderPatterns(current,peers){
+    patternField.hidden=!current;
+    if(!current)return;
+    const signature=JSON.stringify([current.id,peers]);
+    if(patterns.dataset.group===signature)return;
+    patterns.dataset.group=signature;
+    const {name,pattern,manual}=season7TeamStyle(peers,current);
+    patternLabel.textContent=paintTeamName(current)+' 무늬';
+    patternState.textContent=(manual?'직접 선택 / ':'자동 / ')+name;
+    const others=peers.filter(team=>team.id!==current.id&&team.season7Pattern===pattern);
+    patternNotice.hidden=!manual||!others.length;
+    patternNotice.textContent=patternNotice.hidden?'':others.map(paintTeamName).join(', ')+' 연맹도 이 무늬를 사용합니다.';
+    if(!patterns.querySelector('button')){
+      patterns.append(...['자동',...season7PatternNames].map((label,i)=>{
+        const button=document.createElement('button'),chip=document.createElement('i');
+        button.type='button';button.dataset.pattern=i===0?'auto':String(i-1);
+        chip.setAttribute('aria-hidden','true');
+        button.append(chip,document.createTextNode(label));
+        return button;
+      }));
+    }
+    const automatic=manual?season7TeamStyle(peers.map(t=>t===current?{...t,season7Pattern:undefined}:t),
+      {...current,season7Pattern:undefined}).pattern:pattern;
+    for(const button of patterns.querySelectorAll('button')){
+      const value=button.dataset.pattern;
+      const preview=value==='auto'?automatic:Number(value);
+      season7PatternSwatch(button.firstElementChild,current.color,preview);
+      button.setAttribute('aria-pressed',String(value===(manual?String(pattern):'auto')));
+      button.title=value==='auto'?'자동 배정 / '+season7PatternNames[preview]:season7PatternNames[preview];
+    }
+  }
+
   function renderPaintControls(){
     renderPlacementControls();
     paint.controls.hidden=eraseMenu.hidden=!canMarkTerritory();
@@ -910,15 +979,21 @@ function cellAt(sx,sy){`);
     if(paintPeers.dataset.group!==signature){
       paintPeers.dataset.group=signature;
       paintPeers.replaceChildren(...peers.map(team=>{
-        const button=document.createElement('button'),chip=document.createElement('i'),note=document.createElement('small');
+        const button=document.createElement('button'),chip=document.createElement('i'),caption=document.createElement('span'),note=document.createElement('small');
         button.type='button';button.dataset.ally=team.id;
         note.textContent=season7TeamStyle(paintRoster,team).name;
         season7Swatch(chip,paintRoster,team);
-        button.append(chip,document.createTextNode(paintTeamName(team)),note);
+        caption.append(document.createTextNode(paintTeamName(team)),note);
+        button.append(chip,caption);
         return button;
       }));
     }
     for(const button of paintPeers.children)button.setAttribute('aria-pressed',String(button.dataset.ally===paintAlliance));
+    renderPatterns(current,peers);
+    addTeam.disabled=paintRoster.length>=50;
+    const faction=geography?.palette.find(item=>item.color===swatch)?.name;
+    newLabel.textContent=faction?faction+' 진영 / 새 연맹 이름':'새 연맹 이름';
+    addTeam.title=addTeam.disabled?'한 지도에 최대 50개 연맹까지 등록할 수 있습니다.':newLabel.textContent;
     const name=current?paintTeamName(current):'';
     const editedTeam=`${paintAlliance}:${name}`;
     if(paint.name.dataset.team!==editedTeam){
@@ -941,6 +1016,8 @@ function cellAt(sx,sy){`);
     paint.toggle.setAttribute('aria-pressed',String(!!paintMode));
     paint.toggletext.textContent=paintMode.startsWith('erase')?'지우기 완료':paintMode==='arrow'?'화살표 완료':paintMode?'색칠 완료':'영역 색칠';
     paint.toggle.title=name?`${paint.toggletext.textContent} / ${name}`:paint.toggletext.textContent;
+    paint.toggle.setAttribute('aria-label',paint.toggle.title);
+    paint.toggle.dataset.mobile=paintMode?'완료':'색칠';
     for(const button of paint.swatches.children){
       const fixed=geography.palette.find(item=>item.color===button.dataset.season7Color);
       const team=teamForPaintColor(fixed);
@@ -1013,12 +1090,30 @@ function cellAt(sx,sy){`);
     const value=paint.alliance.value;
     if(value!==addAllianceOption){selectPaintTeam(value);return;}
     paint.alliance.value=paintAlliance;
-    const name=prompt('연맹 이름을 입력하세요.')?.trim().slice(0,12);
-    if(!name)return;
+    toggleTeamEntry(true);
+  }
+
+  function toggleTeamEntry(open){
+    addRow.hidden=!open;
+    addTeam.setAttribute('aria-expanded',String(open));
+    newTeam.value='';
+    newTeam.setCustomValidity('');
+    createTeam.disabled=true;
+    if(open)newTeam.focus();
+  }
+
+  function createPaintTeam(){
+    const name=newTeam.value.trim().slice(0,12);
+    if(!canMarkTerritory()||!name||addRow.hidden||paintRoster.length>=50)return;
     const existing=paintRoster.find(ally=>ally.name.toLocaleLowerCase('ko-KR')===name.toLocaleLowerCase('ko-KR'));
-    if(existing){selectPaintTeam(existing.id);return;}
-    const swatch=geography.palette.find(item=>!teamForPaintColor(item))?.color||geography.palette[0].color;
+    if(existing){
+      newTeam.setCustomValidity('이미 사용 중인 연맹명입니다. 선택한 연맹 목록에서 골라 주세요.');
+      newTeam.reportValidity();return;
+    }
+    const swatch=paintRoster.find(t=>t.id===paintAlliance)?.color||geography.palette[0].color;
+    toggleTeamEntry(false);
     addPaintTeam(name,swatch);
+    addTeam.focus({preventScroll:true});
   }
 
   function renamePaintAlliance(){
@@ -1636,6 +1731,7 @@ function cellAt(sx,sy){`);
     if(!place.menu.open)showGateChoices(false);
   });
   for(const menu of overviewMenus)menu.addEventListener('toggle',()=>{
+    if(menu===paint.menu&&!menu.open)toggleTeamEntry(false);
     if(!menu.open)return;
     for(const other of overviewMenus)if(other!==menu)other.open=false;
     positionOverviewMenu(menu);
@@ -1670,6 +1766,9 @@ function cellAt(sx,sy){`);
   place.finish.addEventListener('click',()=>setPlacement(''));
   window.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||event.defaultPrevented||!active()||document.getElementById('season7PinDialog').open)return;
+    if(paint.menu.open&&!addRow.hidden){
+      event.preventDefault();toggleTeamEntry(false);addTeam.focus({preventScroll:true});return;
+    }
     if(place.menu.open&&!gatePanel.hidden){
       event.preventDefault();showGateChoices(false,true);return;
     }
@@ -1689,6 +1788,20 @@ function cellAt(sx,sy){`);
   });
   gateRotate.addEventListener('click',()=>setPlacement('rotate-gate'));
   paint.alliance.addEventListener('change',choosePaintAlliance);
+  addTeam.addEventListener('click',()=>{if(canMarkTerritory())toggleTeamEntry(addRow.hidden);});
+  createTeam.addEventListener('click',createPaintTeam);
+  document.getElementById('season7PaintCancel').addEventListener('click',()=>{
+    toggleTeamEntry(false);addTeam.focus({preventScroll:true});
+  });
+  newTeam.addEventListener('input',()=>{newTeam.setCustomValidity('');createTeam.disabled=!newTeam.value.trim();});
+  newTeam.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&!event.isComposing){event.preventDefault();createPaintTeam();}
+  });
+  patterns.addEventListener('click',event=>{
+    const value=event.target.closest('button')?.dataset.pattern;
+    if(!canMarkTerritory()||!paintAlliance||!value)return;
+    send('territory',{action:'pattern',ally:paintAlliance,pattern:value==='auto'?null:Number(value)});
+  });
   paintPeers.addEventListener('click',event=>{
     const id=event.target.closest('button')?.dataset.ally;
     if(canMarkTerritory()&&id)selectPaintTeam(id);

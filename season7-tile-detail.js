@@ -301,7 +301,7 @@ function updateSeason7LinkedBattle(){
   const overviewEditor=HOST_POLICY.configured&&HOST_POLICY.workspaceCanEdit&&HOST_POLICY.season7FacilitiesEditable!==false&&document.body.classList.contains("season7-overview");
   button.hidden=S.mapMode!=="world";
   button.disabled=!key||(!linked&&!HOST_POLICY.canEdit&&!overviewEditor);
-  button.textContent=!key?"구역 선택":overviewEditor?"전략 편집":linked?"전투맵 열기":HOST_POLICY.canEdit?"전투맵 만들기":"연결된 전투맵 없음";
+  button.textContent=!key?"구역 선택":overviewEditor?"구역 열기":linked?"전투맵 열기":HOST_POLICY.canEdit?"전투맵 만들기":"연결 없음";
   button.onclick=()=>{
     if(button.disabled)return;
     if(overviewEditor)sendSeason7StrategyRequest(key);

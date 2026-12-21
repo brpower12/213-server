@@ -25,12 +25,18 @@ async function toolbarIssues(page, touch) {
       }
       rects.push([id,r]);
     }
+    if (touch) {
+      for (const row of [rects.slice(0,5), rects.slice(5)]) {
+        if (row.some(([,r]) => Math.abs(r.y-row[0][1].y) > 1)) issues.push('uneven toolbar row');
+      }
+      if (rects.slice(5).some(([,r]) => Math.abs(r.width-rects[5][1].width) > 1)) issues.push('uneven tool widths');
+    }
     return issues;
   }, { toolbar, touch });
 }
 
 test('화면 너비별 한글 글꼴, 도구 겹침, 연맹 메뉴와 닫기', async ({ map, page }, info) => {
-  const sizes = map.touch ? [[320,640],[375,812],[390,844],[410,860],[412,915],[420,880],[430,932],[480,875],[481,875]] :
+  const sizes = map.touch ? [[320,640],[360,800],[372,828],[375,812],[390,844],[410,860],[412,915],[420,880],[430,932],[480,875],[481,875],[521,1154]] :
     [[1024,768],[1280,720],[1440,960],[1920,1080]];
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height});
@@ -41,6 +47,17 @@ test('화면 너비별 한글 글꼴, 도구 겹침, 연맹 메뉴와 닫기', a
       expect(loaded).toBeGreaterThan(0);
     }
     const issues = await toolbarIssues(page, map.touch);
+    if (map.touch) {
+      const row = await map.frame.evaluate(() => {
+        const bottom = document.querySelector('#stage').getBoundingClientRect().bottom;
+        const items = Array.from(document.querySelectorAll('#tools #btnSeason7LinkedBattle, #s7History button, #tools .zoomctl button'),
+          el => el.getBoundingClientRect()).filter(r => r.width).sort((a,b) => a.x-b.x);
+        return {count:items.length, aligned:items.every((r,i) =>
+          Math.abs(r.y-items[0].y) <= 1 && r.top >= bottom && r.bottom <= innerHeight+1 &&
+          r.width >= 44 && r.height >= 44 && r.right <= innerWidth+1 && r.left >= (i ? items[i-1].right : 0))};
+      });
+      expect.soft(row, width + 'px 하단 도구').toEqual({count:7,aligned:true});
+    }
     expect.soft(issues, width + 'px').toEqual([]);
     const quick = page.locator('#season7QuickArrow');
     await map.click(quick);
