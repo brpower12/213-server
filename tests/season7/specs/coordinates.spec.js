@@ -116,6 +116,8 @@ test('@coords 새 초소의 중심에 표시되는 게임 좌표와 저장 좌�
     const site = s.cells[[col,row].join(',')];
     expect(site?.poi).toBe('outpost');
     expect(site.offset).toBeUndefined();
+    const [,, expected] = worldPoint(col + 0.5, row + 0.5);
+    expect.soft(expected).toContain(' / X ' + site.coordX + ', Y ' + site.coordY);
     return [col + 0.5, row + 0.5, `구역 ${col+1}, ${row+1} / X ${site.coordX}, Y ${site.coordY}`];
   });
   expect(await probe(map, points, info, 'saved-vs-visible')).toBe(4);
@@ -142,6 +144,8 @@ test('@coords 맞춤 화면의 정확한 내부 격자선은 오른쪽과 아래
   expect(Number.isInteger(painted.box.x + painted.x + painted.pitch * 11)).toBe(true);
   const n = await probe(map, points, info, 'world-exact-seams');
   expect(n).toBe(38);
+  const nearby = [-1e-6,1e-6].flatMap(d => [worldPoint(11+d,8.25),worldPoint(8.25,11+d)]);
+  expect(await probe(map, nearby, info, 'world-near-seams')).toBe(4);
   await map.tap(11, 8.25);
   const keys = Object.keys((await map.state()).territory);
   await info.attach('paint-on-line', { body: JSON.stringify({painted, keys}), contentType: 'application/json' });
@@ -200,6 +204,8 @@ test('@coords 전략맵의 정수 픽셀 경계선과 실제 화살표 배치', 
   const points = [];
   for (let n = 5; n < 80; n += 5) points.push(localPoint(n,40.5), localPoint(40.5,n));
   expect(await probe(map, points, info, 'battle-exact-seams')).toBe(30);
+  const nearby = [-1e-6,1e-6].flatMap(d => [localPoint(30+d,40.5),localPoint(40.5,30+d)]);
+  expect(await probe(map, nearby, info, 'battle-near-seams')).toBe(4);
   await map.tap(30,40.5);
   const {routes} = await map.field();
   await info.attach('route-on-line', { body: JSON.stringify({ viewport, g, routes }), contentType:'application/json' });

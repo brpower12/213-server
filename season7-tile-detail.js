@@ -344,16 +344,36 @@ $&`);
   closeSeason7MarkerScale();
   season7WorldViewport=null;season7ReturningToWorld=0;`);
 
-    replace(/function cellAt\(sx,sy\)\{/,`function season7WorldZoomMinimum(){
+    // Apply only to this season's copy of the embedded editor. Keep the
+    // left/top edges inclusive across overview, battle and border tools.
+    replace(/const gx=Math\.floor\(wx\/CELL\),gy=Math\.floor\(wy\/CELL\);/,
+      'const gx=season7GridFloor(wx/CELL),gy=season7GridFloor(wy/CELL);');
+    replace(/const tx=Math\.floor\(\(sx-l\.x\)\/l\.cell\),ty=Math\.floor\(\(sy-l\.y\)\/l\.cell\);/,
+      `const tx=season7GridFloor((sx-l.x)/l.cell),ty=season7GridFloor((sy-l.y)/l.cell);
+  if(tx>=Math.round(l.w/l.cell)||ty>=Math.round(l.h/l.cell))return null;`);
+    replace(/Math\.floor\((gx|gy)\)/g,'season7GridFloor($1)');
+    replace(/function cellCoord\(gx,gy\)\{[^\n]+\}/,
+      'function cellCoord(gx,gy){return season7GameCoordinates(gx+.5,gy+.5);}');
+    replace(/function cellAt\(sx,sy\)\{/,`function season7GridFloor(value){
+  // A grid line can become e.g. 264 / 8.8 = 29.999999999999996.
+  // Only correct floating point noise, never round to a whole CSS pixel.
+  const line=Math.round(value);
+  return line>0&&Math.abs(value-line)<=16*Number.EPSILON*line ? line : Math.floor(value);
+}
+function season7GameCoordinates(gx,gy){
+  const x=clamp(1+season7GridFloor(gx/GRID*COORD_MAX),1,COORD_MAX);
+  const y=clamp(COORD_MAX-season7GridFloor(gy/GRID*COORD_MAX),1,COORD_MAX);
+  return [x,y];
+}
+function season7WorldZoomMinimum(){
   const pad=Math.max(4,Math.min(10,Math.round(Math.min(W,H)*.012)));
   return clamp((Math.min(W,H)-pad*2)/worldW(),.01,.2);
 }
 function season7WorldReadout(cell,sx,sy){
   const readout=document.getElementById("coordread");
   if(updateSeason7GateReadout(readout))return;
-  const [wx,wy]=toWorld(sx,sy),size=worldW();
-  const x=clamp(1+Math.floor(wx/size*COORD_MAX),1,COORD_MAX);
-  const y=clamp(COORD_MAX-Math.floor(wy/size*COORD_MAX),1,COORD_MAX);
+  const [wx,wy]=toWorld(sx,sy);
+  const [x,y]=season7GameCoordinates(wx/CELL,wy/CELL);
   readout.textContent=\`구역 \${cell.gx+1}, \${cell.gy+1} / X \${x}, Y \${y}\`;
 }
 function updateSeason7GateReadout(readout=document.getElementById("coordread")){

@@ -248,8 +248,8 @@ function placeSeason7Overview(placement,tile,sx,sy){
     const diagonal=wall.diagonal;
     const [x,y]=diagonal?diagonal.start.map((value,index)=>(value+diagonal.end[index])/2):
       wall.o==='h'?[wall.x+.5,wall.y]:[wall.x,wall.y+.5];
-    const entry={poi,sub,edge:wall.key,orientation:wall.o==='v'?'v':'h',anchor:'v',ally:null,lvl:0,size:1,
-      coordX:clamp(Math.round(x/GRID*COORD_MAX),1,COORD_MAX),coordY:clamp(Math.round((1-y/GRID)*COORD_MAX),1,COORD_MAX)};
+    const [coordX,coordY]=season7GameCoordinates(x,y);
+    const entry={poi,sub,edge:wall.key,orientation:wall.o==='v'?'v':'h',anchor:'v',ally:null,lvl:0,size:1,coordX,coordY};
     if(diagonal)entry.diagonal=diagonal;
     else{entry.waterBefore=S.walls[wall.key];delete S.walls[wall.key];}
     if(placement.heading)entry.gateHeading=placement.heading;
@@ -293,11 +293,10 @@ function placeSeason7Overview(placement,tile,sx,sy){
   }
   if(isVertexKey(key))entry.anchor='v';
   const x=bounds.x+bounds.w/2,y=bounds.y+bounds.h/2;
-  entry.coordX=clamp(Math.round(x/GRID*COORD_MAX),1,COORD_MAX);
-  entry.coordY=clamp(Math.round((1-y/GRID)*COORD_MAX),1,COORD_MAX);
+  [entry.coordX,entry.coordY]=season7GameCoordinates(x,y);
   normalizeFacilityLevel(entry);
   S.cells[key]=entry;selWorldLabelId=null;selKey=key;
-  season7WorldReadout(tile,sx,sy);commit();renderInspector();renderBattleList();
+  season7WorldReadout(tile,...toScreen(x*CELL,y*CELL));commit();renderInspector();renderBattleList();
   season7PlacementFeedback(definition.name+(canLevel?' Lv.'+entry.lvl:'')+' 배치 완료',poi==='supreme');
 }
 function applySeason7Tile(e){`);

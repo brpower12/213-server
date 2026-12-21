@@ -737,11 +737,20 @@ function drawSeason7MiniPost(target,marker){
   target.save();
   target.translate(cx,cy);
   target.scale(size/23,size/23);
-  target.fillStyle='#14252bf5';
-  roundRectPath(target,-6.2,-3.8,12.4,13,2);target.fill();
-  target.fillStyle='#fff5d4';target.textAlign='center';target.textBaseline='alphabetic';
-  target.font='800 13px "Pretendard Variable",Pretendard,Arial,sans-serif';
-  target.fillText(String(cell.lvl||POI_BY[cell.poi].lvlBase),0,7.6,10);
+  // At fit zoom, keep the two banks distinguishable even when the roof
+  // is just a few pixels tall. Use the wall itself for the level.
+  const camp=cell.poi==='outpost_faction';
+  target.fillStyle='#172e34';
+  roundRectPath(target,-8,-4.7,16,13.8,2);target.fill();
+  target.fillStyle=camp?'#56e5c9':'#fff8dc';
+  roundRectPath(target,-6.8,-3.7,13.6,11.4,1.35);target.fill();
+  if(camp){
+    target.fillStyle='#ffbc38';
+    target.fillRect(-1.5,-9.2,8,3.9);
+  }
+  target.fillStyle='#11262d';target.textAlign='center';target.textBaseline='alphabetic';
+  target.font='850 12.8px "Pretendard Variable",Pretendard,Arial,sans-serif';
+  target.fillText(String(cell.lvl||POI_BY[cell.poi].lvlBase),0,6.6,10);
   target.restore();
 }
 // Rasterize repeated artwork once. Keep level badges and gate names sharp
