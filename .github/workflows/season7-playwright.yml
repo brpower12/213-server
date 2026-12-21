@@ -1,0 +1,44 @@
+name: Season 7 Playwright
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'sheet.html'
+      - 'sheet-ui.*'
+      - 'tactical-ui.js'
+      - 'season7-*'
+      - 'season7-map/**'
+      - 'tests/season7/**'
+      - '.github/workflows/season7-playwright.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tests/season7
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/season7/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run install:browser -- --with-deps
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: season7-playwright
+          path: |
+            tests/season7/playwright-report/
+            tests/season7/test-results/results.json
+          retention-days: 7

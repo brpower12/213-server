@@ -1,0 +1,136 @@
+import { test, expect } from '../support/fixture.js';
+
+const gateNames = ['진영 관문 I', '분쟁 관문', '진영 관문 II', '격전 관문',
+  '진영 관문 III', '원정 관문', '금지구역 관문'];
+
+test('@coords 신전, 가로 관문, 세로 관문, 쉘터 배치와 점유 칸', async ({ map }) => {
+  await map.battle();
+  // The legacy temple is labeled "참고 시설" in Season 7.
+  await map.site('temple');
+  await map.click(map.frame.locator('#tPlacePresets [data-size="3"]'));
+  await map.tap(40.5, 40.5);
+  expect((await map.field()).structures).toMatchObject([
+    { kind: 'temple', x: 39, y: 39, w: 3, h: 3 },
+  ]);
+  await map.site('gate');
+  await map.click(map.frame.locator('#tGateOrientation [data-gate-dir="h"]'));
+  await map.tap(40.5, 35.5);
+  await map.site('gate');
+  await map.click(map.frame.locator('#tGateOrientation [data-gate-dir="v"]'));
+  await map.tap(34.5, 41.5);
+  await map.tool('shelter');
+  map.page.once('dialog', dialog => dialog.accept('검증조'));
+  await map.tap(44.5, 41.5);
+  const field = await map.field();
+  expect(field.structures).toMatchObject([
+    { kind: 'temple', x: 39, y: 39, w: 3, h: 3 },
+    { kind: 'gate', x: 36, y: 35, w: 9, h: 1, gateDir: 'h' },
+    { kind: 'gate', x: 34, y: 37, w: 1, h: 9, gateDir: 'v' },
+    { kind: 'shelter', x: 43, y: 40, w: 3, h: 3, name: '검증조' },
+  ]);
+  const occupied = new Set();
+  for (const {x,y,w,h} of field.structures) {
+    for (let i=x; i<x+w; i++) for (let j=y; j<y+h; j++) occupied.add([i,j].join(','));
+  }
+  expect(occupied.size).toBe(36);
+});
+
+test('@coords 방주 코어 연결, 원래 구역으로 복귀, 전투맵 재사용', async ({ map }) => {
+  const world = await map.state();
+  const linked = await map.battle(10, 10);
+  expect(linked.sourceKey).toBe('9,9');
+  expect(linked.structures).toMatchObject([
+    { kind: 'supreme', main: true, x: 35, y: 35, w: 9, h: 9, lvl: 7 },
+  ]);
+  await map.control('zin');
+  const zoom = (await map.field()).zoom;
+  await map.click(map.page.locator('#season7OverviewTab'));
+  await map.frame.waitForFunction(() => window.__app.S.mapMode === 'world');
+  await map.ready();
+  const next = await map.state();
+  expect(next.cells['9,9']).toEqual({ ...world.cells['9,9'], battleId: linked.id });
+  expect(next.view.scale).toBeCloseTo(world.view.scale, 6);
+  const reopened = await map.battle(10, 10);
+  expect(reopened.id).toBe(linked.id);
+  expect(reopened.zoom).toBe(zoom);
+  expect(reopened.structures).toEqual(linked.structures);
+});
+
+test('@coords 수로 위 대각선 관문과 인접 칸 보존', async ({ map }) => {
+  const before = await map.state();
+  await map.placement('gate');
+  const choices = map.page.locator('#season7FacilityGate button');
+  await map.click(choices.nth(4));
+  await map.tap(5.7, 5.3);
+  await map.click(map.page.locator('#season7FacilityFinish'));
+  const after = await map.state();
+  const gates = Object.entries(after.cells).filter(([key]) => !before.cells[key]);
+  expect(gates).toHaveLength(1);
+  const [key, gate] = gates[0];
+  expect(gate).toMatchObject({ poi: 'gate', sub: gateNames[4], edge: 'h,5,5',
+    diagonal: { start: [6,5], end: [5,6] } });
+  expect(after.walls).toEqual(before.walls);
+  for (const k of Object.keys(before.cells)) expect(after.cells[k]).toEqual(before.cells[k]);
+  const field = await map.battle(5.5, 5.5);
+  expect(field.sourceKey).toBe(key);
+  expect(field.name).toContain(gateNames[4]);
+});
+
+test('@coords 일곱 종류의 관문을 실제 수로에 배치하고 경계 확인', async ({ map }) => {
+  const segments = ['h,1,6', 'h,3,6', 'v,5,9', 'v,5,11', 'v,15,7', 'h,18,6', 'v,15,10'];
+  const start = await map.state();
+  const expectedWalls = { ...start.walls };
+  for (const [index, edge] of segments.entries()) {
+    const [orientation, x, y] = edge.split(',');
+    expect(start.walls[edge], edge).toBeDefined();
+    await map.placement('gate');
+    const choices = map.page.locator('#season7FacilityGate button');
+    await expect(choices).toHaveText(gateNames);
+    await map.click(choices.nth(index));
+    await map.tap(+x + (orientation === 'h' ? 0.5 : 0), +y + (orientation === 'v' ? 0.5 : 0));
+    await map.click(map.page.locator('#season7FacilityFinish'));
+    const current = await map.state();
+    const gate = Object.values(current.cells).filter(site => site.edge === edge);
+    expect(gate, gateNames[index]).toMatchObject([{ poi:'gate', sub:gateNames[index],
+      orientation, waterBefore:start.walls[edge] }]);
+    delete expectedWalls[edge];
+    expect(current.walls).toEqual(expectedWalls);
+  }
+  const after = await map.state();
+  expect(Object.keys(after.cells)).toHaveLength(Object.keys(start.cells).length + gateNames.length);
+  for (const key of Object.keys(start.cells)) expect(after.cells[key]).toEqual(start.cells[key]);
+});
+
+test('@coords 대각선 한 칸의 양쪽 초소, 교차점 크리스털과 실행 취소, 다시 실행', async ({ map }) => {
+  const before = await map.state();
+  const place = async (kind, x, y) => {
+    await map.placement(kind);
+    await map.tap(x, y);
+    await map.click(map.page.locator('#season7FacilityFinish'));
+    await map.ready();
+  };
+  await place('outpost',5.25,5.25);
+  await place('outpost_faction',5.75,5.75);
+  const both = await map.state();
+  expect(both.cells['5,5'].poi).toBe('outpost');
+  expect(both.cells['5,5,p1'].poi).toBe('outpost_faction');
+  for (const [key, offset] of [['5,5',0.25],['5,5,p1',0.75]]) {
+    const coords = both.cells[key].offset;
+    expect(coords).toHaveLength(2);
+    const { pitch } = await map.layout();
+    for (const value of coords) expect(Math.abs(value - offset)*pitch).toBeLessThan(1);
+  }
+  await place('season7_crystal',6,6);
+  const full = await map.state();
+  expect(full.cells['6,6,v']).toMatchObject({poi:'season7_crystal', anchor:'v'});
+  expect(full.walls).toEqual(before.walls);
+  await map.control('zin');
+  const view = (await map.state()).view;
+  await map.control('s7Undo');
+  expect((await map.state()).cells).toEqual(both.cells);
+  await map.control('s7Redo');
+  const restored = await map.state();
+  expect(restored.cells).toEqual(full.cells);
+  expect(restored.walls).toEqual(before.walls);
+  expect(restored.view).toEqual(view);
+});
