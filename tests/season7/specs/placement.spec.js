@@ -156,7 +156,7 @@ test('@coords 밀집 구간 확대 / 관문과 두 초소의 선택, 개별 삭�
   expect(fitted.cells['6,6,v']).toMatchObject({poi:'season7_crystal',coordX:480,coordY:1120});
   const gate = map.frame.locator('#season7MarkerGate');
   const scale = map.frame.locator('#season7MarkerScaleName');
-  for (const [x,y,name] of [[5.5,5.5,gateNames[4]], [5.19,5.19,'초소'], [5.81,5.79,'진영 초소']]) {
+  for (const [x,y,name] of [[5.5,5.5,gateNames[4]], [5.154,5.5,'초소'], [5.846,5.5,'진영 초소']]) {
     await map.tap(x,y);
     await expect(focus).toBeVisible();
     if (name === gateNames[4]) await expect(gate).toHaveValue(name);
@@ -177,7 +177,7 @@ test('@coords 밀집 구간 확대 / 관문과 두 초소의 선택, 개별 삭�
   await map.control('season7FocusCluster');
   await map.click(page.locator('#season7EraseMenu > summary'));
   await map.click(page.locator('#season7FacilityErase'));
-  await map.tap(5.81,5.79);
+  await map.tap(5.846,5.5);
   const remaining = { ...fitted.cells };
   expect(remaining['5,5,p1'].poi).toBe('outpost_faction');
   delete remaining['5,5,p1'];
@@ -207,7 +207,7 @@ test('@coords 관문을 회전해도 수로 양쪽 초소와 추출지의 위치
     expect(after.cells).toEqual({ ...before.cells, [key]:dir === 'auto' ? gate : { ...gate, gateHeading:dir } });
     expect(after.walls).toEqual(before.walls);
     // Saved coordinates alone would miss markers that visually change banks.
-    for (const [x,y,name] of [[14.19,5.79,'초소'],[14.81,5.19,'진영 초소'],[14,6.16,'이중 크리스털 추출지']]) {
+    for (const [x,y,name] of [[14.154,5.5,'초소'],[14.846,5.5,'진영 초소'],[14,6,'이중 크리스털 추출지']]) {
       await map.tap(x,y);
       await expect(map.frame.locator('#season7MarkerScale')).toBeVisible();
       await expect(scale,dir).toHaveText(name);

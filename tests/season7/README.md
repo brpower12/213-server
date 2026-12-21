@@ -22,6 +22,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | PC 또는 모바일만 실행 | `npm test -- --project=desktop` / `npm test -- --project=mobile` |
 | 좌표 정합성 집중 검사 | `npm test -- coordinates.spec.js` |
 | PNG만 검사 | `npm test -- export.spec.js` |
+| 워터마크와 같은 진영의 연맹 구분 | `npm test -- display.spec.js` |
 | 마지막 실패 항목 재실행 | `npm test -- --last-failed` |
 | 같은 조건으로 3회 반복 | `npm test -- --repeat-each=3` |
 | HTML 결과 열기 | `npm run report` |
@@ -35,6 +36,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 
 ## 격리 방식
 
+- `@creator` 검사에서만 테스트용 제작자 계정을 사용합니다. PIN의 승인과 거부는 브라우저 안의 모의 서버에서 처리합니다. 운영 PIN을 입력하거나 파일에 저장할 필요가 없습니다.
 - `support/fixture.js`가 `https://season7.test/213-server/sheet.html` 요청에 로컬 파일로 응답합니다. 별도 웹 서버나 실계정 로그인이 필요 없습니다.
 - 실제 `sheet.html`의 내장 편집기와 시즌 7 어댑터, 지도 정의, CSS를 실행합니다. 로그인과 작업공간 API는 `support/backend.js`에서 가상 관리자와 테스트용 공용지도로 응답합니다. Pretendard Variable은 고정된 로컬 패키지를 사용합니다.
 - 테스트마다 새 브라우저 컨텍스트를 사용합니다. 저장과 복귀 검사는 그 컨텍스트의 임시 저장소만 사용합니다. 허용하지 않은 요청과 WebSocket은 차단하고 테스트를 실패시킵니다. 서비스 워커는 비활성화합니다.
@@ -52,6 +54,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 
 | 파일 | 검사 대상 |
 | --- | --- |
+| `specs/display.spec.js` | 진하기 조절과 복원, 제작자 권한, PIN 오류와 승인, 숨김 만료, 같은 색의 영역과 화살표, PNG에 표시되는 이름 |
 | `specs/coordinates.spec.js` | 기본 시설 17곳, 모든 칸 중심, 축별 게임 좌표, 내부 경계의 양옆과 선 위, 화면과 저장값 |
 | `specs/placement.spec.js` | 신전, 관문 7종과 방향, 쉘터, 방주 코어, 대각선 양쪽 초소, 교차점 추출지, 구간 확대와 맞춤 복귀, 개별 삭제와 복원 |
 | `specs/gestures.spec.js` | 마커 위치, 이동과 확대, 영역 색칠과 지우기, 샛길과 수로 구분, 화살표 변경과 삭제, 다시 열기 |

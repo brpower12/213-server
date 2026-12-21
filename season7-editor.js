@@ -68,6 +68,9 @@
     ['1번 빨강','빨강'],['1번 산호색','빨강'],['2번 노란색','노랑'],['3번 보라색','보라'],['4번 녹색','녹색'],
   ]);
   const paintTeamName=team=>/^season7-faction-[1-4]$/.test(team.id)?oldColorLabels.get(team.name)||team.name:team.name;
+  const {season7TeamStyle,season7Swatch}=window.Season7Display;
+  const paintPeers=document.getElementById('season7PaintPeers');
+  const mark=window.Season7Display.watermarkControl({current:()=>sessionCurrent()&&active()?session:null,send});
   let session=null, geography=null, snapshotSeq=0, strategyEditing=false;
   let selectedAlliance='NXT', selectionOwner='';
   let paintMode='',paintAlliance='',paintRoster=[],placementKind='',placementGate='',placementRequest=0;
@@ -286,6 +289,7 @@
     window.Season7OverviewArrows.adapt(replace,origin,nonce);
     adaptStrategy(replace);
     window.Season7Export.adapt(replace,origin);
+    window.Season7Display.adapt(replace,origin);
     adaptBoardControls(replace);
     replace(/(<div class="coordread" id="coordread">)칸 —/,'$1');
     replace(/readout\.textContent="칸 —"/g,'readout.textContent=""');
@@ -527,7 +531,8 @@ function syncSeason7Team(){
     picker.options[0].disabled=true;
   }
   picker.value=current?.id||'';
-  picker.previousElementSibling.style.backgroundColor=current?.color||'#a4b4b4';
+  if(current)season7Swatch(picker.previousElementSibling,S.allies,current);
+  else picker.previousElementSibling.style.background='#a4b4b4';
   if(S.tacticalTool==='route'){
     const choices=document.getElementById('season7RouteTeams');
     renderArrowTeams(choices,S.allies,current?.color===S.tacticalRouteColor?current.id:null);
@@ -682,15 +687,16 @@ function cellAt(sx,sy){`);
   function renderTerritory(state){
     const counts=new Map();
     for(const owner of Object.values(state?.territory||{}))counts.set(owner,(counts.get(owner)||0)+1);
-    const teams=(Array.isArray(state?.allies)?state.allies:[]).filter(team=>team?.name&&counts.has(team.id));
-    const summary=teams.map(team=>[paintTeamName(team),color(team.color)?team.color:'#a7b29f',counts.get(team.id)]);
+    const roster=(Array.isArray(state?.allies)?state.allies:[]).filter(team=>team?.name&&color(team.color));
+    const teams=roster.filter(team=>counts.has(team.id));
+    const summary=teams.map(team=>[paintTeamName(team),team.color,counts.get(team.id),season7TeamStyle(roster,team).pattern]);
     const signature=JSON.stringify(summary);
     if(legend.dataset.summary===signature)return;
     legend.dataset.summary=signature;
     legend.hidden=!summary.length;
-    legend.replaceChildren(...summary.map(([name,swatch,count])=>{
+    legend.replaceChildren(...summary.map(([name,,count],i)=>{
       const item=document.createElement('li'),key=document.createElement('i');
-      key.style.backgroundColor=swatch;
+      season7Swatch(key,roster,teams[i]);
       key.setAttribute('aria-hidden','true');
       item.append(key,document.createTextNode(`${name} ${count}칸`));
       return item;
@@ -860,7 +866,9 @@ function cellAt(sx,sy){`);
         const button=document.createElement('button'),swatch=document.createElement('i');
         button.type='button';button.dataset.arrowAlly=team.id;
         swatch.setAttribute('aria-hidden','true');
-        swatch.style.backgroundColor=team.color||'#a7b29f';
+        season7Swatch(swatch,teams,team);
+        const style=season7TeamStyle(teams,team);
+        if(style.shared)button.title=teamName(team)+' / '+style.name;
         button.append(swatch,document.createTextNode(teamName(team)));
         return button;
       }));
@@ -894,7 +902,23 @@ function cellAt(sx,sy){`);
     paint.controls.hidden=eraseMenu.hidden=!canMarkTerritory();
     const current=paintRoster.find(ally=>ally.id===paintAlliance);
     const swatch=color(current?.color)?current.color.toLowerCase():'';
-    paint.current.style.backgroundColor=swatch;
+    if(current)season7Swatch(paint.current,paintRoster,current);
+    else paint.current.removeAttribute('style');
+    const peers=paintRoster.filter(t=>String(t.color).toLowerCase()===swatch);
+    paintPeers.hidden=peers.length<2;
+    const signature=JSON.stringify(peers);
+    if(paintPeers.dataset.group!==signature){
+      paintPeers.dataset.group=signature;
+      paintPeers.replaceChildren(...peers.map(team=>{
+        const button=document.createElement('button'),chip=document.createElement('i'),note=document.createElement('small');
+        button.type='button';button.dataset.ally=team.id;
+        note.textContent=season7TeamStyle(paintRoster,team).name;
+        season7Swatch(chip,paintRoster,team);
+        button.append(chip,document.createTextNode(paintTeamName(team)),note);
+        return button;
+      }));
+    }
+    for(const button of paintPeers.children)button.setAttribute('aria-pressed',String(button.dataset.ally===paintAlliance));
     const name=current?paintTeamName(current):'';
     const editedTeam=`${paintAlliance}:${name}`;
     if(paint.name.dataset.team!==editedTeam){
@@ -920,7 +944,8 @@ function cellAt(sx,sy){`);
     for(const button of paint.swatches.children){
       const fixed=geography.palette.find(item=>item.color===button.dataset.season7Color);
       const team=teamForPaintColor(fixed);
-      const alias=team&&paintTeamName(team)!==fixed.name?paintTeamName(team):'';
+      const group=paintRoster.filter(t=>String(t.color).toLowerCase()===fixed.color);
+      const alias=group.length>1?group.length+'개 연맹':team&&paintTeamName(team)!==fixed.name?paintTeamName(team):'';
       button.querySelector('small').textContent=alias;
       button.setAttribute('aria-label',alias?`${fixed.name}, ${alias}`:fixed.name);
       button.disabled=!team&&paintRoster.length>=50;
@@ -950,8 +975,8 @@ function cellAt(sx,sy){`);
   }
 
   function teamForPaintColor(fixed){
-    const matches=paintRoster.filter(team=>team.color?.toLowerCase()===fixed.color);
-    return matches.find(team=>paintTeamName(team)!==fixed.name)||matches[0];
+    const matches=paintRoster.filter(team=>String(team.color).toLowerCase()===fixed.color);
+    return matches.find(team=>team.id===paintAlliance)||matches.find(team=>paintTeamName(team)!==fixed.name)||matches[0];
   }
 
   function needsPaintAlliance(mode){return mode==='paint'||mode==='arrow';}
@@ -1016,6 +1041,7 @@ function cellAt(sx,sy){`);
     const viewMode=target.mapView?'shared':target.project?(editing?'project-edit':'project'):'personal';
     send('configure',{
       canEdit:editing,workspaceCanEdit:canWrite,watermarkLevel:2,workspaceId:id,workspaceRole:role,viewMode,
+      season7CreatorMark:mark.settings(),
       season7Overview:!editing,returnWorld,facilityLockByDefault:!!(target.project||target.mapView),
       season7FacilitiesEditable:!target.mapView,
       canChangeFacilityLock:canChangeFacilityLock(target),
@@ -1481,6 +1507,7 @@ function cellAt(sx,sy){`);
       busy:null,waiter:null,createUnknown:false,
     };
     session=request;
+    mark.start(request.owner);
     updateSharedControls();
     status.textContent='지도 편집을 불러오는 중입니다.';
     try{
@@ -1522,6 +1549,7 @@ function cellAt(sx,sy){`);
   }
 
   function discardEditor(){
+    mark.restore();
     if(session){clearTimeout(session.timeout);session.waiter?.settle(null);}
     session=null;
     // A new browsing context cannot deliver stale messages from the previous account.
@@ -1598,7 +1626,7 @@ function cellAt(sx,sy){`);
     sharedMessage('작업공간 권한이 변경되었습니다. 새로고침해 주세요.');
     status.textContent=sharedStatus();
   }
-  const overviewMenus=[sharedUI.menu,paint.menu,arrowMenu,place.menu,eraseMenu];
+  const overviewMenus=[sharedUI.menu,paint.menu,arrowMenu,place.menu,eraseMenu,mark.menu];
   savePng.addEventListener('click',()=>{
     if(!active()||!sessionCurrent()||!session.loaded||session.loading||session.busy)return;
     for(const menu of overviewMenus)menu.open=false;
@@ -1641,7 +1669,7 @@ function cellAt(sx,sy){`);
   });
   place.finish.addEventListener('click',()=>setPlacement(''));
   window.addEventListener('keydown',event=>{
-    if(event.key!=='Escape'||event.defaultPrevented||!active())return;
+    if(event.key!=='Escape'||event.defaultPrevented||!active()||document.getElementById('season7PinDialog').open)return;
     if(place.menu.open&&!gatePanel.hidden){
       event.preventDefault();showGateChoices(false,true);return;
     }
@@ -1661,6 +1689,10 @@ function cellAt(sx,sy){`);
   });
   gateRotate.addEventListener('click',()=>setPlacement('rotate-gate'));
   paint.alliance.addEventListener('change',choosePaintAlliance);
+  paintPeers.addEventListener('click',event=>{
+    const id=event.target.closest('button')?.dataset.ally;
+    if(canMarkTerritory()&&id)selectPaintTeam(id);
+  });
   paint.swatches.addEventListener('click',event=>{
     const value=event.target.closest('[data-season7-color]')?.dataset.season7Color;
     if(value)choosePaintColor(value);
@@ -1678,19 +1710,21 @@ function cellAt(sx,sy){`);
   quickArrow.addEventListener('click',()=>{editingArrow=null;});
   // Browsers may suppress a click immediately after dragging in the map
   // iframe. Activate a stationary tap once, keeping native keyboard clicks.
-  let arrowTouch=null;
-  quickArrow.addEventListener('touchstart',event=>{
-    arrowTouch=event.touches.length===1?event.touches[0]:null;
-  },{passive:true});
-  quickArrow.addEventListener('touchend',event=>{
-    const from=arrowTouch,to=event.changedTouches[0];
-    arrowTouch=null;
-    if(!from||!to||!event.cancelable||event.touches.length||from.identifier!==to.identifier||
-        Math.hypot(to.clientX-from.clientX,to.clientY-from.clientY)>8)return;
-    event.preventDefault();
-    quickArrow.focus({preventScroll:true});
-    quickArrow.click();
-  },{passive:false});
+  for(const trigger of [quickArrow,paint.toggle]){
+    let tapStart=null;
+    trigger.addEventListener('touchstart',event=>{
+      tapStart=event.touches.length===1?event.touches[0]:null;
+    },{passive:true});
+    trigger.addEventListener('touchend',event=>{
+      const from=tapStart,to=event.changedTouches[0];
+      tapStart=null;
+      if(!from||!to||!event.cancelable||event.touches.length||from.identifier!==to.identifier||
+          Math.hypot(to.clientX-from.clientX,to.clientY-from.clientY)>8)return;
+      event.preventDefault();
+      trigger.focus({preventScroll:true});
+      trigger.click();
+    },{passive:false});
+  }
   arrowMenu.addEventListener('toggle',()=>{
     if(!arrowMenu.open){editingArrow=null;return;}
     if(!canMarkTerritory()){arrowMenu.open=false;return;}

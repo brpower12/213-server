@@ -577,6 +577,13 @@ function season7PositionSites(markers,cs){
       sides[Number(right)].push(site);
     }
     gate.crossing=gate.key;
+    // A pair of posts flanking a diagonal crossing shares a baseline and a
+    // fixed symbol width. Derive left/right from the river, not the artwork.
+    const row=sides.every(bank=>bank.length===1&&['outpost','outpost_faction'].includes(bank[0].cell.poi));
+    if(row){
+      gate.postRow=true;
+      gate.size=gate.largeSize=cs*.244;
+    }
     for(const [i,bank] of sides.entries()){
       const sign=i?1:-1,dx=Math.round(nx)*sign,dy=Math.round(ny)*sign;
       for(const site of bank){
@@ -584,27 +591,27 @@ function season7PositionSites(markers,cs){
         if(bank.length===1){
           const corner=dx&&dy&&vertices.get((gx+Number(dx>0))+','+(gy+Number(dy>0))+',v');
           const crystal=corner&&corner.cell.poi==='season7_crystal';
-          site.cx=gate.cx+dx*cs*.312;
-          site.cy=gate.cy+dy*cs*(crystal ? .29 : .312);
+          site.cx=gate.cx+dx*cs*(row ? .346 : .312);
+          site.postRow=row;
+          site.cy=row ? gate.cy : gate.cy+dy*cs*(crystal ? .29 : .312);
           if(crystal&&!corner.displaced){
-            // The socket still covers the junction. Leave room for the
-            // adjoining post without moving it across the grid line.
-            corner.cy+=dy*cs*.165;corner.displaced=true;
-            corner.size=corner.largeSize=cs*.47;
-            corner.crossing=gate.key;
+            if(!row)corner.cy+=dy*cs*.165;
+            corner.displaced=true;
+            corner.size=corner.largeSize=cs*(row ? .50 : .47);
+            if(!row)corner.crossing=gate.key;
           }
         }else{
           const move=Math.max(0,cs*.25-Math.abs(across(site)));
           site.cx+=nx*sign*move;site.cy+=ny*sign*move;
         }
         site.displaced=true;
-        site.size=site.largeSize=cs*.39;
+        site.size=site.largeSize=cs*(row ? .33 : .39);
         // A round badge has the same diameter on the diagonal. This leaves
         // more room for the level without moving either bank or the gate.
         if(cs<60&&(site.cell.poi==='outpost'||site.cell.poi==='outpost_faction')){
           site.miniPost=true;
           site.widthRatio=site.heightRatio=site.along=site.across=1;
-          site.size=site.largeSize=cs*.35;
+          site.size=site.largeSize=cs*(row ? .262 : .35);
         }
       }
     }
@@ -813,7 +820,8 @@ function season7GateFace(marker,unit,large){
   const short=camp?'진 '+variant.code:season7GateWords[variant.code]||'관문';
   const vertical=Math.abs(Math.sin(angle))>.99;
   const tilt=vertical?0:angle;
-  const span=marker.span??size*26/23,depth=marker.depth??size*15.6/23;
+  const span=marker.span??size*(marker.postRow ? 29 : 26)/23;
+  const depth=marker.depth??size*(marker.postRow ? 16.5 : 15.6)/23;
   const faceW=vertical?depth:span,faceH=vertical?span:depth;
   const font=Math.max((large?16:14)*unit,Math.min(22*unit,depth*.32));
   const rim=Math.min(unit,depth*.055);
@@ -894,7 +902,7 @@ function arrangeSeason7Names(markers,cellSize,textScale,[left,top]){
     const {cell,cx,cy}=marker;
     if(!['outpost','outpost_faction','season7_crystal','market','fort'].includes(cell.poi)||marker.size<20*textScale)continue;
     const text=POI_BY[cell.poi].short,level=cell.lvl||POI_BY[cell.poi].lvlBase;
-    const font=Math.min(12*textScale,cellSize*(marker.crossing ? .076 : .085)),h=font*1.46;
+    const font=Math.min(12*textScale,cellSize*(marker.postRow ? .051 : marker.crossing ? .076 : .085)),h=font*1.46;
     const letters=Array.from(text).reduce((n,c)=>n+(c===' ' ? .32 : 1),0);
     const slot=season7Slot(marker,cellSize),w=font*(letters+2.1);
     const xmin=Math.max(left,slot.cx-slot.w/2)+gap,xmax=Math.min(left+edge,slot.cx+slot.w/2)-gap;

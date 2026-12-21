@@ -3,7 +3,7 @@ import { test, expect } from '../support/fixture.js';
 const toolbar = ['#season7OverviewTab', '#season7EditorTab', '#season7PublicOpen',
   '#season7WorkspaceAlliance', '#season7SharedMenu > summary', '#season7PaintToggle',
   '#season7PaintMenu > summary', '#season7QuickArrow', '#season7FacilityMenu > summary',
-  '#season7EraseMenu > summary', '#season7SavePng'];
+  '#season7EraseMenu > summary', '#season7MarkMenu > summary', '#season7SavePng'];
 
 async function toolbarIssues(page, touch) {
   return page.evaluate(({ toolbar, touch }) => {
@@ -29,8 +29,8 @@ async function toolbarIssues(page, touch) {
   }, { toolbar, touch });
 }
 
-test('화면 너비 4종 / 한글 글꼴, 도구 겹침, 연맹 메뉴와 닫기', async ({ map, page }, info) => {
-  const sizes = map.touch ? [[320,640],[375,812],[390,844],[430,932]] :
+test('화면 너비별 한글 글꼴, 도구 겹침, 연맹 메뉴와 닫기', async ({ map, page }, info) => {
+  const sizes = map.touch ? [[320,640],[375,812],[390,844],[410,860],[412,915],[420,880],[430,932],[480,875],[481,875]] :
     [[1024,768],[1280,720],[1440,960],[1920,1080]];
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height});
@@ -96,7 +96,7 @@ test('지도 메뉴 너비와 정렬 / 지우기 5종, 관문 7종과 방향 변
     await page.setViewportSize({width,height});
     await map.ready();
     for (const [id,selector] of [
-      ['Erase','.season7-erase-panel'], ['Shared','.season7-shared-panel'],
+      ['Erase','.season7-erase-panel'], ['Shared','.season7-shared-panel'], ['Mark','.season7-mark-panel'],
       ['Paint','.season7-paint-panel'], ['Arrow','.season7-arrow-panel'],
       ['Facility','#season7FacilityPanel'], ['Facility','#season7GatePanel']
     ]) {

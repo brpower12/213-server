@@ -6,7 +6,7 @@
     alliances: [{ id: 7, server_id: 1, name: 'NXT' }],
     factions: [], faction_servers: [], submissions: [], participation_polls: [],
   };
-  const profile = { role: 'admin', admin_name: '지도테스트', device_status: 'approved', perms: '*' };
+  const profile = { role: 'admin', admin_name: localStorage.getItem('editorName'), device_status: 'approved', perms: '*' };
   const workspace = { id: 700, season_key: 'season7', server_name: '213', alliance_name: 'NXT', role: 'manage' };
 
   function unexpected(method) {
@@ -30,6 +30,9 @@
       const ok = data => ({ data, error: null });
       switch (name) {
         case 'get_editor_profile': return ok(profile);
+        case 'admin_list_editors_v2':
+          return args.p_actor === '부앙' && args.p_pin === 'offline-only' && args.p_device_id
+            ? ok([{name:'부앙',role:'admin'}]) : {data:null,error:{message:'wrong_pin'}};
         case 'touch_device_v2': return ok(true);
         case 'get_tactical_workspaces_v2':
           return ok({ workspaces: args.p_season_key === 'season7' ? [workspace] : [], watermark_min: 2 });
