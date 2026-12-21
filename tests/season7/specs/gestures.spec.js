@@ -119,3 +119,40 @@ test('@coords 화면 중심 밖에서 휠과 두 손가락으로 확대, 축소�
     else expect((await map.field()).structures).toEqual([]);
   }
 });
+
+test('@coords 샛길, 수로, 화살표를 각각 지우고 다른 표시 보존', async ({ map, page }) => {
+  const before = await map.state();
+  const erase = async (tool, x, y) => {
+    await map.click(page.locator('#season7EraseMenu > summary'));
+    const button = page.locator('#season7' + tool + 'Erase');
+    await map.click(button);
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await map.tap(x,y);
+  };
+  await map.click(page.locator('#season7QuickArrow'));
+  await map.click(page.locator('#season7ArrowChoices button').first());
+  await map.drag([2.5,8.5],[5.5,8.5]);
+  const route = (await map.state()).arrows;
+  expect(route.length).toBe(before.arrows.length + 1);
+  await map.click(page.locator('#season7FacilityMenu > summary'));
+  await map.click(page.locator('[data-season7-poi="water-falling"]'));
+  await map.tap(3.5,10.5);
+  const edge = 'f,3,10';
+  const channel = { ...before.walls, [edge]:'mountain' };
+  expect((await map.state()).walls).toEqual(channel);
+  await map.placement('pass');
+  await map.tap(3.5,10.5);
+  const crossing = { ...channel, [edge]:'pass' };
+  expect((await map.state()).walls).toEqual(crossing);
+  // Removing a waterway must not silently remove a marked passage.
+  await erase('Water',3.5,10.5);
+  expect((await map.state()).walls).toEqual(crossing);
+  await erase('Pass',3.5,10.5);
+  expect((await map.state()).walls).toEqual(channel);
+  await erase('Water',3.5,10.5);
+  expect((await map.state()).walls).toEqual(before.walls);
+  expect((await map.state()).arrows).toEqual(route);
+  await erase('Arrow',4,8.5);
+  const after = await map.state();
+  for (const key of ['arrows','walls','cells','territory']) expect(after[key]).toEqual(before[key]);
+});

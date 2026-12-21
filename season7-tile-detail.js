@@ -12,10 +12,14 @@
       .season7-local .season7-marker-tools select{width:auto;min-height:44px;max-width:48vw;padding:0 6px;border:1px solid #ad9063;border-radius:7px;background:#393327;color:#f4dca8;font:inherit;font-size:16px;font-weight:650;cursor:pointer}
       .season7-local .season7-marker-tools select:focus-visible{outline:2px solid #d8bb82;outline-offset:2px}
       .season7-local .season7-marker-tools [hidden]{display:none!important}
+      .season7-local #season7FocusCluster{min-height:44px;padding:0 10px;background:#92ddca;color:#102e28;border:1px solid #bbeade;border-radius:7px;font:inherit;font-weight:750;white-space:nowrap;cursor:pointer}
+      .season7-local:not(.season7-overview) #season7FocusCluster,.season7-local[data-mapmode="tactical"] #season7FocusCluster{display:none}
+      .season7-local #season7FocusCluster:focus-visible{outline:2px solid #ffe4ac;outline-offset:2px}
       @media(max-width:760px){
         .season7-local.season7-overview #toast{top:auto;bottom:8px;width:max-content;max-width:90%;padding:6px 10px;font-size:12px}
-        .season7-local.season7-overview .season7-marker-tools:has(:is(#season7MarkerLevel,#season7MarkerGate):not([hidden])){top:5px;right:5px}
-        .season7-local.season7-overview #stage:has(#season7MarkerGate:not([hidden])) #coordread{display:none!important}
+        .season7-local.season7-overview .season7-marker-tools:has(:is(#season7MarkerLevel,#season7MarkerGate,#season7FocusCluster):not([hidden])){top:5px;right:5px}
+        .season7-local.season7-overview #stage:has(:is(#season7MarkerGate,#season7FocusCluster):not([hidden])) #coordread{display:none!important}
+        .season7-local #season7FocusCluster{padding-inline:7px}
         .season7-local.season7-overview #stage:has(#season7MarkerLevel:not([hidden])) #coordread{
           top:6px!important;left:5px!important;right:auto!important;max-width:calc(100% - 216px);
           white-space:normal;overflow-wrap:anywhere;line-height:1.3;padding:5px;letter-spacing:0
@@ -47,6 +51,7 @@
       '$1\n        <button class="tool-button world-only view-button" id="btnSeason7LinkedBattle" type="button" disabled>구역 선택</button>');
     replace(/(<div class="coordread" id="coordread">칸 —<\/div>)/,`$1
         <div class="season7-marker-tools">
+          <button type="button" id="season7FocusCluster" title="모여 있는 시설 확대 / 맞춤으로 복귀" hidden>구간 확대</button>
           <select id="season7MarkerLevel" aria-label="선택한 시설 레벨" hidden></select>
           <select id="season7MarkerGate" aria-label="선택한 관문 종류" hidden></select>
           <details id="season7MarkerScale" hidden>
@@ -65,6 +70,38 @@
     replace(/function createBattleMap\(sourceKey=null\)\{/,`let season7WorldViewport=null,season7ReturningToWorld=0;
 const season7MarkerLevel=document.getElementById("season7MarkerLevel");
 const season7MarkerGate=document.getElementById("season7MarkerGate");
+const season7FocusCluster=document.getElementById("season7FocusCluster");
+function season7ClusterCenter(markers){
+  if(!selKey||selWorldLabelId||S.mapMode!=="world"||!document.body.classList.contains("season7-overview"))return null;
+  const site=markers.find(m=>m.key===selKey);
+  if(!site)return null;
+  // The gate owns the physical crossing. Its storage key can be a corner in another tile.
+  const gateKey=site.crossing||site.bank;
+  const gate=gateKey?markers.find(m=>m.key===gateKey):
+    site.rect.edgeDir&&markers.some(m=>m.bank===site.key)?site:null;
+  if(gate)return toWorld(gate.cx,gate.cy);
+  if(!site.sharesTile)return null;
+  const slot=season7Slot(site,CELL*S.view.scale);
+  return toWorld(slot.cx,slot.cy);
+}
+function season7ClusterScale(){
+  return Math.min(5,Math.min(W,H)*.52/CELL);
+}
+function updateSeason7Focus(markers){
+  const show=S.view.scale<season7ClusterScale()*.95&&!!season7ClusterCenter(markers);
+  if(season7FocusCluster.hidden===show)season7FocusCluster.hidden=!show;
+}
+function focusSeason7Cluster(){
+  if(season7FocusCluster.hidden||S.mapMode!=="world")return;
+  const center=season7ClusterCenter(season7WorldMarkers(toScreen,CELL*S.view.scale));
+  if(!center)return;
+  const scale=season7ClusterScale();
+  S.view.scale=scale;
+  S.view.ox=W/2-center[0]*scale;
+  S.view.oy=H/2-center[1]*scale;
+  draw();season7QueueViewSave();
+}
+season7FocusCluster.addEventListener("click",focusSeason7Cluster);
 const season7MarkerScaleNumber=document.getElementById("season7MarkerScaleNumber");
 const season7MarkerScaleMenu=document.getElementById("season7MarkerScale");
 const season7MarkerScaleName=document.getElementById("season7MarkerScaleName");
@@ -220,6 +257,7 @@ season7MarkerScaleRange.addEventListener("input",()=>previewSeason7MarkerScale(s
 season7MarkerScaleRange.addEventListener("change",()=>saveSeason7MarkerScale(Number(season7MarkerScaleRange.value)));
 document.getElementById("season7MarkerScaleReset").addEventListener("click",()=>saveSeason7MarkerScale(100));
 for(const type of ["pointerdown","pointermove","pointerup","pointercancel","dblclick","wheel","keydown"]){
+  season7FocusCluster.addEventListener(type,event=>event.stopPropagation());
   season7MarkerScaleMenu.addEventListener(type,event=>event.stopPropagation());
   season7MarkerLevel.addEventListener(type,event=>event.stopPropagation());
   season7MarkerGate.addEventListener(type,event=>event.stopPropagation());

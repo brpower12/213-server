@@ -789,7 +789,7 @@ function cellAt(sx,sy){`);
     if(placementKind!=='gate')placementGate='';
     const choice=geography?.placementTools.find(item=>item.poi===placementKind);
     const water=waterTools.get(placementKind);
-    const name=placementKind==='rotate-gate'?'관문 방향':placementGate||water?.textContent||choice?.name;
+    const name=placementKind==='rotate-gate'?'관문 방향':placementGate||water?.getAttribute('aria-label')||water?.textContent||choice?.name;
     const level=choice?.levels.length?` Lv.${place.level.value}`:'';
     placementSummary.textContent=(placementKind==='season7_crystal'?'크리스털':name||'시설 배치')+level;
     placementSummary.title=water?.title||(name?`${name}${level} 배치 중`:'시설 배치');
@@ -805,7 +805,13 @@ function cellAt(sx,sy){`);
     facilityLock.disabled=!canChangeFacilityLock();
     facilityErase.hidden=!!session?.mapView;
     facilityErase.disabled=locked;
-    facilityErase.textContent=locked?'시설 삭제 잠김':'시설 지우기';
+    facilityErase.title=locked?'시설 삭제 잠김':'시설 지우기';
+    facilityErase.setAttribute('aria-label',facilityErase.title);
+    gateRotate.setAttribute('aria-pressed',String(placementKind==='rotate-gate'));
+    eraseMenu.dataset.armed=String(paintMode.startsWith('erase')||placementKind.startsWith('erase-'));
+    paint.erase.setAttribute('aria-pressed',String(paintMode==='erase'));
+    arrowErase.setAttribute('aria-pressed',String(paintMode==='erase-arrow'));
+    facilityErase.setAttribute('aria-pressed',String(paintMode==='erase-facility'));
   }
 
   function sendPlacement(){
@@ -871,11 +877,16 @@ function cellAt(sx,sy){`);
     renderArrowTeams(arrowChoices,paintRoster,selected,paintTeamName);
   }
 
-  function positionArrowChoices(){
-    if(!arrowMenu.open)return;
-    const rect=quickArrow.getBoundingClientRect(),bar=arrowMenu.closest('.season7-mode-tabs').getBoundingClientRect();
-    arrowMenu.style.setProperty('--arrow-center',rect.left-bar.left+rect.width/2+'px');
-    arrowMenu.style.setProperty('--arrow-height',Math.max(110,window.innerHeight-bar.bottom-12)+'px');
+  function positionOverviewMenu(menu){
+    if(!menu.open)return;
+    const rect=menu.querySelector('summary').getBoundingClientRect();
+    const bar=menu.closest('.season7-mode-tabs').getBoundingClientRect();
+    const below=window.innerHeight-bar.bottom-12,above=bar.top-12;
+    const openAbove=below<160&&above>below;
+    menu.toggleAttribute('data-above',openAbove);
+    menu.style.setProperty('--panel-center',rect.left-bar.left+rect.width/2+'px');
+    menu.style.setProperty('--panel-room',Math.max(0,openAbove?above:below)+'px');
+    if(openAbove)menu.style.setProperty('--panel-bottom',window.innerHeight-bar.top+4+'px');
   }
 
   function renderPaintControls(){
@@ -1433,7 +1444,7 @@ function cellAt(sx,sy){`);
     if(data?.type==='season7-editor:arrow-team'&&data.channel===session.nonce&&canMarkTerritory()){
       editingArrow={request:data.request,ally:data.ally};
       arrowMenu.open=true;
-      renderArrowChoices();positionArrowChoices();
+      renderArrowChoices();positionOverviewMenu(arrowMenu);
       quickArrow.focus({preventScroll:true});
       return;
     }
@@ -1599,6 +1610,7 @@ function cellAt(sx,sy){`);
   for(const menu of overviewMenus)menu.addEventListener('toggle',()=>{
     if(!menu.open)return;
     for(const other of overviewMenus)if(other!==menu)other.open=false;
+    positionOverviewMenu(menu);
     if(menu===place.menu)place.panel.scrollTop=0;
     if(menu===sharedUI.menu&&(!session?.workspace||session.createUnknown||session.progressCreateUnknown))void reloadShared();
   });
@@ -1629,13 +1641,15 @@ function cellAt(sx,sy){`);
   });
   place.finish.addEventListener('click',()=>setPlacement(''));
   window.addEventListener('keydown',event=>{
-    if(event.key!=='Escape'||event.defaultPrevented||!canMarkTerritory())return;
-    if(arrowMenu.open){
-      event.preventDefault();arrowMenu.open=false;quickArrow.focus({preventScroll:true});return;
-    }
+    if(event.key!=='Escape'||event.defaultPrevented||!active())return;
     if(place.menu.open&&!gatePanel.hidden){
       event.preventDefault();showGateChoices(false,true);return;
     }
+    const menu=overviewMenus.find(item=>item.open);
+    if(menu){
+      event.preventDefault();menu.open=false;menu.querySelector('summary').focus({preventScroll:true});return;
+    }
+    if(!canMarkTerritory())return;
     if(placementKind){event.preventDefault();setPlacement('');}
     else if(paintMode){event.preventDefault();setPaintMode('');}
   });
@@ -1680,16 +1694,20 @@ function cellAt(sx,sy){`);
   arrowMenu.addEventListener('toggle',()=>{
     if(!arrowMenu.open){editingArrow=null;return;}
     if(!canMarkTerritory()){arrowMenu.open=false;return;}
-    renderArrowChoices();positionArrowChoices();
+    renderArrowChoices();
     const panel=arrowChoices.parentElement;
     const selected=arrowChoices.querySelector('[aria-pressed="true"]');
     panel.scrollTop=selected?Math.max(0,selected.offsetTop+selected.offsetHeight+8-panel.clientHeight):0;
   });
-  window.addEventListener('resize',positionArrowChoices);
+  const repositionMenus=()=>overviewMenus.forEach(positionOverviewMenu);
+  window.addEventListener('resize',repositionMenus);
+  window.addEventListener('scroll',repositionMenus,{passive:true});
   document.addEventListener('pointerdown',event=>{
-    if(arrowMenu.open&&!arrowMenu.contains(event.target))arrowMenu.open=false;
+    for(const menu of overviewMenus)if(menu.open&&!menu.contains(event.target))menu.open=false;
   });
-  window.addEventListener('blur',()=>{if(arrowMenu.open)arrowMenu.open=false;});
+  window.addEventListener('blur',()=>requestAnimationFrame(()=>{
+    if(document.activeElement===frame)for(const menu of overviewMenus)menu.open=false;
+  }));
   arrowChoices.addEventListener('click',event=>{
     const ally=event.target.closest('button')?.dataset.arrowAlly;
     if(!canMarkTerritory()||!paintRoster.some(team=>team.id===ally))return;

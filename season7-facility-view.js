@@ -451,6 +451,7 @@ function season7GateBounds(angle){
   return [2*halfWidth/23,2*halfHeight/23];
 }
 function season7MarkerBoundsInAxes(marker,angle){
+  if(marker.miniPost)return [1,1];
   const cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
   if(marker.cell.poi==='gate')return season7GateBounds(marker.angle-angle);
   return [marker.widthRatio*cosine+marker.heightRatio*sine,marker.widthRatio*sine+marker.heightRatio*cosine];
@@ -539,6 +540,7 @@ function season7PositionSites(markers,cs){
     if(!sites.has(tile))sites.set(tile,[]);
     sites.get(tile).push(m);
   }
+  for(const group of sites.values())if(group.length>1)for(const site of group)site.sharesTile=true;
   for(const gate of markers){
     if(gate.cell.poi!=='gate')continue;
     if(gate.rect.edgeDir){
@@ -563,7 +565,10 @@ function season7PositionSites(markers,cs){
     if(!group)continue;
     // Two triangular banks in one square. Never change sides or borrow a
     // neighbouring tile as zoom changes. Saved offsets are left untouched.
-    const nx=-Math.sin(gate.angle),ny=Math.cos(gate.angle);
+    // The normal belongs to the water segment. Rotating only the gate
+    // artwork must not swap the posts or move the corner crystal.
+    const length=Math.hypot(end[0]-start[0],end[1]-start[1]);
+    const nx=(start[1]-end[1])/length,ny=(end[0]-start[0])/length;
     const across=m=>(m.cx-gate.cx)*nx+(m.cy-gate.cy)*ny;
     const sides=[[],[]];
     for(const site of group.slice().sort((a,b)=>Math.abs(across(b))-Math.abs(across(a)))){
@@ -594,6 +599,13 @@ function season7PositionSites(markers,cs){
         }
         site.displaced=true;
         site.size=site.largeSize=cs*.39;
+        // A round badge has the same diameter on the diagonal. This leaves
+        // more room for the level without moving either bank or the gate.
+        if(cs<60&&(site.cell.poi==='outpost'||site.cell.poi==='outpost_faction')){
+          site.miniPost=true;
+          site.widthRatio=site.heightRatio=site.along=site.across=1;
+          site.size=site.largeSize=cs*.35;
+        }
       }
     }
   }
@@ -727,30 +739,20 @@ function drawSeason7Level(target,cell,cx,cy,size,nameplate){
     target.restore();
   }
 }
-// At phone scale separate battlements and a corner badge would occupy
-// the same pixels. Put the level on the tower wall within its silhouette.
+// Keep the faction color and the level readable in a single small silhouette.
 function drawSeason7MiniPost(target,marker){
   const {cell,cx,cy,size}=marker;
-  // Keep the same roof, flag and side walls even in a crowded crossing.
-  if(target===ctx)drawSeason7ScreenIcon({...marker,nameplate:true});
-  else drawSeason7Node(target,cell,cx,cy,size,0,true);
+  const camp=cell.poi==='outpost_faction';
   target.save();
   target.translate(cx,cy);
-  target.scale(size/23,size/23);
-  // At fit zoom, keep the two banks distinguishable even when the roof
-  // is just a few pixels tall. Use the wall itself for the level.
-  const camp=cell.poi==='outpost_faction';
-  target.fillStyle='#172e34';
-  roundRectPath(target,-8,-4.7,16,13.8,2);target.fill();
-  target.fillStyle=camp?'#56e5c9':'#fff8dc';
-  roundRectPath(target,-6.8,-3.7,13.6,11.4,1.35);target.fill();
-  if(camp){
-    target.fillStyle='#ffbc38';
-    target.fillRect(-1.5,-9.2,8,3.9);
-  }
-  target.fillStyle='#11262d';target.textAlign='center';target.textBaseline='alphabetic';
-  target.font='850 12.8px "Pretendard Variable",Pretendard,Arial,sans-serif';
-  target.fillText(String(cell.lvl||POI_BY[cell.poi].lvlBase),0,6.6,10);
+  target.scale(size/24,size/24);
+  target.beginPath();target.arc(0,0,12,0,Math.PI*2);
+  target.fillStyle='#102822';target.fill();
+  target.beginPath();target.arc(0,0,10,0,Math.PI*2);
+  target.fillStyle=camp?'#53f2d6':'#fffae8';target.fill();
+  target.fillStyle='#0d231f';target.textAlign='center';target.textBaseline='alphabetic';
+  target.font='850 19px "Pretendard Variable",Pretendard,Arial,sans-serif';
+  target.fillText(String(cell.lvl||POI_BY[cell.poi].lvlBase),0,7,14);
   target.restore();
 }
 // Rasterize repeated artwork once. Keep level badges and gate names sharp
@@ -785,7 +787,7 @@ function drawSeason7WorldMarkers(target,transform,cellSize,textScale=1){
   if(target===ctx)target.imageSmoothingQuality='high';
   for(const marker of visible){
     const {cell,rect,cx,cy,size,nameplate}=marker;
-    if(marker.crossing&&size<20&&(cell.poi==='outpost'||cell.poi==='outpost_faction')){
+    if(marker.miniPost){
       drawSeason7MiniPost(target,marker);
     }else if(target===ctx&&size<=96&&season7Buildings.has(cell.poi)&&!rect.rotation){
       drawSeason7ScreenIcon(marker);
@@ -941,6 +943,7 @@ function drawSeason7Names(target,markers,textScale=1){
   target.restore();
 }
 function drawSeason7SiteLabels(markers,cellSize){
+  updateSeason7Focus(markers);
   drawSeason7Names(ctx,markers);
   if(!selKey&&!hoverKey)return;
   const bounds=markers.map(season7MarkerBox);

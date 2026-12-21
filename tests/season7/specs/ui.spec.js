@@ -89,3 +89,77 @@ test('@coords 전략 편집 8개 연맹과 8방향, 선택 색상과 화살표 �
   await map.tap(42.5,41.5);
   expect((await map.field()).routes).toMatchObject([{ dir:'U', color:allies[7].color, x:42.5, y:41.5 }]);
 });
+
+test('지도 메뉴 너비와 정렬 / 지우기 5종, 관문 7종과 방향 변경', async ({ map, page }) => {
+  const sizes = map.touch ? [[320,640],[568,320],[390,844]] : [[1024,768],[1440,960]];
+  for (const [width,height] of sizes) {
+    await page.setViewportSize({width,height});
+    await map.ready();
+    for (const [id,selector] of [
+      ['Erase','.season7-erase-panel'], ['Shared','.season7-shared-panel'],
+      ['Paint','.season7-paint-panel'], ['Arrow','.season7-arrow-panel'],
+      ['Facility','#season7FacilityPanel'], ['Facility','#season7GatePanel']
+    ]) {
+      const trigger = page.locator('#season7' + id + 'Menu > summary');
+      const gate = selector === '#season7GatePanel';
+      await map.click(gate ? page.locator('#season7FacilityChoices [data-season7-poi="gate"]') : trigger);
+      const panel = page.locator(selector);
+      await expect(panel).toBeVisible();
+      await map.ready();
+      await expect(page.locator('.season7-mode-tabs details[open]')).toHaveCount(1);
+      const rect = await panel.boundingBox(), anchor = await trigger.boundingBox();
+      expect(rect.x).toBeGreaterThanOrEqual(0);
+      expect(rect.y).toBeGreaterThanOrEqual(0);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(width);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(height);
+      expect(anchor.x + anchor.width / 2).toBeGreaterThan(rect.x);
+      expect(anchor.x + anchor.width / 2).toBeLessThan(rect.x + rect.width);
+      expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      if (id !== 'Erase' && !gate) continue;
+      const buttons = panel.locator(gate ? '.season7-gate-grid button' : 'button');
+      const boxes = await buttons.evaluateAll(items => items.map(el => {
+        const {y,width,height} = el.getBoundingClientRect();
+        return {y,width,height,overflow:el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight};
+      }));
+      expect(boxes).toHaveLength(gate ? 8 : 5);
+      for (const box of boxes) {
+        expect(box.overflow).toBe(false);
+        expect(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(44);
+        expect(Math.abs(box.width - boxes[0].width)).toBeLessThan(1);
+        expect(box.height).toBe(boxes[0].height);
+        if (!gate) {
+          expect(box.y).toBe(boxes[0].y);
+          expect(box.y).toBeGreaterThanOrEqual(rect.y);
+          expect(box.y + box.height).toBeLessThanOrEqual(rect.y + rect.height);
+        }
+      }
+      if (gate) {
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#season7FacilityPanel')).toBeVisible();
+      }
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+      await expect(page.locator('.season7-mode-tabs details[open]')).toHaveCount(0);
+    }
+  }
+});
+
+test('시설 지우기 잠금 표시와 해제 후 도구 선택', async ({ map, page }) => {
+  const lock = page.locator('#season7FacilityLock');
+  const erase = page.locator('#season7FacilityErase');
+  for (const locked of [true,false]) {
+    await map.click(page.locator('#season7FacilityMenu > summary'));
+    await map.click(lock);
+    await expect(lock).toHaveAttribute('aria-pressed', String(locked));
+    await map.click(page.locator('#season7EraseMenu > summary'));
+    if (locked) await expect(erase).toBeDisabled();
+    else await expect(erase).toBeEnabled();
+    await expect(erase).toHaveAccessibleName(locked ? '시설 삭제 잠김' : '시설 지우기');
+    await expect(erase.locator('svg:visible')).toHaveCount(1);
+  }
+  await map.click(erase);
+  await expect(erase).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.season7-erase-panel')).toBeHidden();
+  await map.click(page.locator('#season7PaintToggle'));
+  await expect(erase).toHaveAttribute('aria-pressed','false');
+});

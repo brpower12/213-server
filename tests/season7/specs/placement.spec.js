@@ -134,3 +134,83 @@ test('@coords 대각선 한 칸의 양쪽 초소, 교차점 크리스털과 실�
   expect(restored.walls).toEqual(before.walls);
   expect(restored.view).toEqual(view);
 });
+
+async function placeCrossing(map, sites) {
+  for (const [kind,x,y,index] of sites) {
+    await map.placement(kind);
+    if (kind === 'gate') await map.click(map.page.locator('#season7FacilityGate button').nth(index));
+    await map.tap(x,y);
+    await map.click(map.page.locator('#season7FacilityFinish'));
+  }
+  await map.control('zfit');
+}
+
+test('@coords 밀집 구간 확대 / 관문과 두 초소의 선택, 개별 삭제 및 좌표 복귀', async ({ map, page }) => {
+  const focus = map.frame.locator('#season7FocusCluster');
+  await expect(focus).toBeHidden();
+  await placeCrossing(map, [
+    ['gate',5.7,5.3,4], ['outpost',5.22,5.22],
+    ['outpost_faction',5.78,5.78], ['season7_crystal',6,6]
+  ]);
+  const fitted = await map.state();
+  expect(fitted.cells['6,6,v']).toMatchObject({poi:'season7_crystal',coordX:480,coordY:1120});
+  const gate = map.frame.locator('#season7MarkerGate');
+  const scale = map.frame.locator('#season7MarkerScaleName');
+  for (const [x,y,name] of [[5.5,5.5,gateNames[4]], [5.19,5.19,'초소'], [5.81,5.79,'진영 초소']]) {
+    await map.tap(x,y);
+    await expect(focus).toBeVisible();
+    if (name === gateNames[4]) await expect(gate).toHaveValue(name);
+    else await expect(scale).toHaveText(name);
+    await map.control('season7FocusCluster');
+    await expect(focus).toBeHidden();
+    const layout = await map.layout();
+    expect(layout.pitch).toBeGreaterThan(150);
+    for (const [offset,length] of [[layout.x,layout.box.width], [layout.y,layout.box.height]]) {
+      expect(Math.abs(offset + 5.5 * layout.pitch - length / 2)).toBeLessThan(1);
+    }
+    await map.control('zfit');
+    const restored = await map.state();
+    for (const key of ['view','cells','walls','territory','arrows','tacticalMaps']) {
+      expect(restored[key]).toEqual(fitted[key]);
+    }
+  }
+  await map.control('season7FocusCluster');
+  await map.click(page.locator('#season7EraseMenu > summary'));
+  await map.click(page.locator('#season7FacilityErase'));
+  await map.tap(5.81,5.79);
+  const remaining = { ...fitted.cells };
+  expect(remaining['5,5,p1'].poi).toBe('outpost_faction');
+  delete remaining['5,5,p1'];
+  expect((await map.state()).cells).toEqual(remaining);
+  await map.control('s7Undo');
+  expect((await map.state()).cells).toEqual(fitted.cells);
+});
+
+test('@coords 관문을 회전해도 수로 양쪽 초소와 추출지의 위치 유지', async ({ map, page }) => {
+  await placeCrossing(map, [
+    ['gate',14.4,5.4,1], ['outpost',14.25,5.75],
+    ['outpost_faction',14.75,5.25], ['season7_crystal',14,6]
+  ]);
+  const before = await map.state();
+  expect(before.cells['14,6,v'].poi).toBe('season7_crystal');
+  const [key,gate] = Object.entries(before.cells).find(([,c]) => c.poi === 'gate' && c.sub === gateNames[1]);
+  await map.tap(14.5,5.5);
+  await map.control('season7FocusCluster');
+  const scale = map.frame.locator('#season7MarkerScaleName');
+  for (const dir of ['horizontal','vertical','rising','falling','auto']) {
+    await map.placement('gate');
+    await page.locator('#season7GateDirection').selectOption(dir);
+    await map.click(page.locator('#season7GateRotate'));
+    await map.tap(14.5,5.5);
+    await expect(page.locator('#season7FacilityFinish')).toBeHidden();
+    const after = await map.state();
+    expect(after.cells).toEqual({ ...before.cells, [key]:dir === 'auto' ? gate : { ...gate, gateHeading:dir } });
+    expect(after.walls).toEqual(before.walls);
+    // Saved coordinates alone would miss markers that visually change banks.
+    for (const [x,y,name] of [[14.19,5.79,'초소'],[14.81,5.19,'진영 초소'],[14,6.16,'이중 크리스털 추출지']]) {
+      await map.tap(x,y);
+      await expect(map.frame.locator('#season7MarkerScale')).toBeVisible();
+      await expect(scale,dir).toHaveText(name);
+    }
+  }
+});
