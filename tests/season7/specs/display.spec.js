@@ -3,6 +3,14 @@ import { test, expect } from '../support/fixture.js';
 const mark = '#season7MarkMenu > summary';
 const credit = '213 NXT / 부앙(Bu-ang)';
 
+async function showBuildingTags(map){
+  const style=map.page.locator('#season7TerritoryStyle');
+  await map.click(map.page.locator(mark));
+  await style.selectOption('sites');
+  await expect.poll(async()=>(await map.state()).season7TerritoryStyle).toBe('sites');
+  await map.click(map.page.locator(mark));
+}
+
 // Observe both the on-screen and off-screen contexts while leaving rendering
 // and the app state intact. Some canvases store alpha at float32 precision.
 async function watchText(map, trackSizes = []) {
@@ -105,6 +113,7 @@ test('@creator 제작자 PIN 거부, 취소, 승인, PNG 숨김 및 자동 복�
 });
 
 test('@coords 같은 진영 색상의 NXT, AST / 무늬, 구역명, PNG, 두 지도 화살표와 복원', async ({ map, page }) => {
+  await showBuildingTags(map);
   const [a,b] = (await map.state()).allies;
   const paintMenu = page.locator('#season7PaintMenu > summary');
   const team = page.locator('#season7PaintAlliance');
@@ -307,6 +316,7 @@ function checkTags(items,areas,{x,y,pitch,box},blockedCorners=[]) {
 }
 
 test('@coords 관문 위 점령 칸, 2진영 네 연맹과 다른 진영의 이름 / 맞춤, 축소, 확대, PNG', async ({map,page}) => {
+  await showBuildingTags(map);
   const menu = () => map.click(page.locator('#season7PaintMenu > summary'));
   const original = await map.state();
   await menu();
@@ -347,6 +357,7 @@ test('@coords 관문 위 점령 칸, 2진영 네 연맹과 다른 진영의 이�
 });
 
 test('@coords 초소가 가득 찬 점령지 안쪽 약자와 고화질 저장, 다른 칸으로 밀리지 않음', async ({map,page})=>{
+  await showBuildingTags(map);
   await map.click(page.locator('#season7PaintMenu > summary'));
   await map.click(page.locator('#season7FactionTwo'));
   await map.click(page.locator('#season7PaintMenu > summary'));
@@ -415,6 +426,7 @@ test('@coords 초소가 가득 찬 점령지 안쪽 약자와 고화질 저장, 
 });
 
 test('@coords 400칸에 진영 초소와 연맹 약자를 하나씩 배치, 맞춤과 저장 좌표 일치', async ({map,page})=>{
+  await showBuildingTags(map);
   await map.click(page.locator('#season7PaintMenu > summary'));
   await map.click(page.locator('#season7FactionTwo'));
   await map.click(page.locator('#season7PaintMenu > summary'));
@@ -571,4 +583,82 @@ test('@coords 크리스털 소유 / 약자 충돌, 밀집 구간, 끌기와 취�
   expected['8,7,v'].ally=initial.allies[0].id;
   expect((await map.state()).cells).toEqual(expected);
   expect((await map.state()).territory).toEqual(initial.territory);
+});
+
+test('@coords 건물 가리기와 연맹명 가운데 표시, 작전 마커와 글자 크기, PNG와 복원', async ({map,page})=>{
+  const el=id=>page.locator('#season7'+id);
+  const click=id=>map.click(el(id));
+  const tools=()=>click('MarkMenu > summary');
+  await map.placement('market');
+  await map.tap(8.5,7.5);
+  await click('FacilityFinish');
+  await click('PaintMenu > summary');
+  await click('FactionTwo');
+  await expect(el('PaintPeers button')).toHaveCount(4);
+  const {allies,cells}=await map.state(),team=allies.find(t=>t.name==='AST');
+  await el('PaintAlliance').selectOption(team.id);
+  await click('PaintToggle');
+  await map.tap(8.5,7.5);
+  await expect(map.frame.locator('#season7MarkerScale')).toBeHidden();
+  await expect(map.frame.locator('#season7MarkerLevel')).toBeHidden();
+  await click('PaintToggle');
+  await map.control('zfit');
+  await watchText(map,['AST','내일 21시 점령','NXT']);
+  const measure=async()=>map.frame.evaluate(()=>{
+    const ctx=document.querySelector('#cv').getContext('2d');
+    const draw=ctx.drawImage, icons=[];
+    ctx.drawImage=function(img,x,y,w,h){
+      if(img.width===144&&img.height===144)icons.push([x+w/2,y+h/2]);
+      return draw.apply(this,arguments);
+    };
+    window.drawnText=[];
+    try{window.__app.draw();}finally{ctx.drawImage=draw;}
+    return {icons,text:window.drawnText.filter(t=>t.screen&&t.text==='AST')};
+  });
+  const {x,y,pitch}=await map.layout();
+  const near=([a,b])=>Math.abs(a-x-8.5*pitch)<.2&&Math.abs(b-y-7.5*pitch)<.2;
+  const before=await measure();
+  expect(before.icons.some(near)).toBe(false);
+  expect(before.text).toHaveLength(1);
+  expect(before.text[0].x).toBeCloseTo(x+8.5*pitch,2);
+  expect(before.text[0].y).toBeCloseTo(y+7.5*pitch+before.text[0].font*.045,2);
+  expect(before.text[0].width).toBeLessThan(pitch);
+  expect((await map.state()).cells).toEqual(cells);
+  await tools();
+  await el('NameSize').fill('130');
+  await el('NameSize').blur();
+  await el('PlanText').fill('내일 21시 점령');
+  await el('PlanSize').fill('23');
+  await click('PlanPlace');
+  await map.tap(10.5,6.5);
+  await map.tap(12.5,8.5);
+  await click('PaintToggle');
+  const placed=await map.state();
+  expect(placed.season7NameSize).toBe(130);
+  expect((await measure()).text[0].font).toBeGreaterThan(before.text[0].font);
+  for(const key of ['10,6','12,8'])expect(placed.season7Plans[key]).toEqual({ally:team.id,kind:'target',text:'내일 21시 점령',size:23});
+  const png=await save(map);
+  expect(png.filter(t=>t.text==='내일 21시 점령')).toHaveLength(2);
+  expect(png.find(t=>t.text==='AST').x).toBeCloseTo(18+8.5*264,2);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await map.open();
+  await map.control('zfit');
+  expect((await map.state()).season7Plans).toEqual(placed.season7Plans);
+  await tools();
+  await el('PlanKind').selectOption('text');
+  await el('PlanText').fill('방어');
+  await el('PlanSize').fill('25');
+  await click('PlanPlace');
+  await map.tap(10.5,6.5);
+  expect((await map.state()).season7Plans['10,6']).toMatchObject({kind:'text',size:25,text:'방어'});
+  await tools();await click('PlanErase');
+  await map.tap(10.5,6.5);
+  expect(Object.keys((await map.state()).season7Plans)).toEqual(['12,8']);
+  await click('EraseMenu > summary');await click('PaintErase');
+  await map.tap(8.5,7.5);
+  expect((await map.state()).territory).toEqual({});
+  expect((await map.state()).cells).toEqual(cells);
+  const restored=await map.layout();
+  expect((await measure()).icons.some(([a,b])=>Math.abs(a-restored.x-8.5*restored.pitch)<.2&&
+    Math.abs(b-restored.y-7.5*restored.pitch)<.2)).toBe(true);
 });

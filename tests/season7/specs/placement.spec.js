@@ -359,3 +359,38 @@ test('@coords 직선 관문 옆 초소 중심, 크기 일괄 변경 시 초소�
   }
   expect((await map.state()).walls).toEqual(initial.walls);
 });
+
+test('@coords 상회 표식과 겹침, 일반 크기 분리 적용 및 원래 위치 유지', async ({map,page})=>{
+  await placeCrossing(map,[['market',7.5,7.5],['market',11.5,7.5],['season7_crystal',12,7]]);
+  const before=await map.state();
+  const panel=await selectSize(map,7.5,7.5);
+  const match=async col=>{
+    const {x,y,pitch}=await map.layout();
+    return (await measureSprites(map)).find(([a,b])=>Math.abs(a-x-col*pitch)<.2&&Math.abs(b-y-7.5*pitch)<.2)[2];
+  };
+  const normal=await match(7.5),crowded=await match(11.5);
+  await expect(map.frame.locator('#season7ScaleCrowded')).toHaveText('겹침 1개 적용');
+  await expect(map.frame.locator('#season7ScaleNormal')).toHaveText('일반 3개 적용');
+  await panel.panel.locator('input[type=range]').fill('125');
+  await expect(panel.number).toHaveValue('125');
+  expect((await map.state()).cells).toEqual(before.cells);
+  await map.click(map.frame.locator('#season7ScaleCrowded'));
+  const after=await map.state();
+  const expected=structuredClone(before.cells);
+  expected['11,7'].markerScale=125;
+  expect(after.cells).toEqual(expected);
+  expect(await match(7.5)).toBeCloseTo(normal,3);
+  expect(await match(11.5)).toBeGreaterThan(crowded*1.15);
+  await panel.number.fill('65');
+  await map.click(map.frame.locator('#season7ScaleNormal'));
+  for(const key of ['7,7','13,13','2,12'])expected[key].markerScale=65;
+  expect((await map.state()).cells).toEqual(expected);
+  expect(await match(7.5)).toBeLessThan(normal*.8);
+  await map.click(panel.panel.locator('summary'));
+  await map.control('s7Undo');
+  expect((await map.state()).cells).toEqual(after.cells);
+  await map.control('s7Redo');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await map.open();
+  expect((await map.state()).cells).toEqual(expected);
+});

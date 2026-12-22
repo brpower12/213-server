@@ -2774,6 +2774,16 @@ body.migration-tab-open footer{display:none!important}
 #season7MarkMenu>summary svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 #season7MarkMenu[open]>summary,#season7MarkMenu[data-off="true"]>summary{color:#ffdfaa;border-color:var(--s7-active);background:#393327}
 #season7MarkMenu:not([open])>.season7-mark-panel{display:none}
+#season7MarkMenu .season7-mark-panel{--panel-width:350px}
+#season7MarkMenu #season7PlanTools{display:grid;gap:7px;grid-column:1/-1;padding-bottom:10px;border-bottom:1px solid #506159}
+#season7PlanTools label{font-weight:650;display:flex;align-items:center;gap:8px;justify-content:space-between}
+#season7MarkMenu #season7PlanTools :is(input,select){min-height:44px;min-width:0;width:100%;max-width:100%;padding:5px 8px;border:1px solid #63796c;border-radius:7px;background:#13241e;color:#f9f6e8;font:inherit;font-size:15px}
+#season7MarkMenu #season7PlanTools input[type="number"]{width:66px}
+#season7MarkMenu #season7PlanTools select{max-width:62%}
+#season7MarkMenu #season7PlanTools #season7PlanPlace{background:#9de0cc;color:#142b24}
+#season7MarkMenu #season7PlanTools [aria-pressed="true"]{border-color:#ecc06d}
+#season7PlanTools small{color:#98e6cf}
+#season7MarkMenu #season7PlanTools button{min-height:44px}
 .season7-mark-panel :is(strong,p,div){grid-column:1/-1;margin:0}
 .season7-mark-panel strong{font-size:14px}
 .season7-mark-panel p{font-size:12px;color:#bfcec8;word-break:keep-all;line-height:1.45;margin:0}
@@ -2925,7 +2935,12 @@ body.migration-tab-open footer{display:none!important}
 .season7-shared-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .season7-shared-buttons>:only-child,#season7PreviousPlanExport{grid-column:1/-1}
 #season7SharedCreateRow .season7-shared-buttons{margin-top:6px}
-#season7SharedStatus{margin:0;color:var(--s7-muted);line-height:1.4}
+#season7SharedStatus{position:sticky;top:0;z-index:2;background:#1a3029;padding:7px 9px;margin:0;color:#d5f2e7;line-height:1.4;border-radius:6px;overflow-wrap:anywhere}
+#season7SharedMenu #season7PublicPublish{color:#142b24;background:#9de0cc;font-weight:750}
+#season7SharedMenu #season7PublicPublish[data-confirm]{background:#ffda91}
+#season7DraftInfo{color:var(--s7-muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#season7SharedMenu .season7-save-options{border-top:1px solid var(--s7-line);padding-top:7px;display:grid;gap:6px}
+#season7SharedMenu .season7-save-options button{min-width:0}
 .season7-progress{display:grid;gap:6px;padding-top:8px;border-top:1px solid var(--s7-line)}
 .season7-progress h3{margin:0;font:inherit;font-weight:750}
 .season7-progress-fields{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:3px 6px}
@@ -3062,7 +3077,6 @@ body.migration-tab-open footer{display:none!important}
     display:block;position:static;flex:0 0 18px;width:18px;height:18px
   }
   #season7Panel #season7PaintCurrent{border-radius:4px;border:1px solid #ffffff75}
-  #season7Panel #season7MarkMenu>summary span{display:inline}
   #season7Panel .season7-editor-note:not(:has(.season7-map-tools>:not([hidden]))) :is(#season7MarkMenu,#season7SavePng){min-width:62px}
   #season7Panel .season7-map-tools:has(>:not([hidden]))~.season7-note-summary{
     grid-row:2;grid-column:1/-1;flex-wrap:wrap;gap:2px 9px;padding:0 2px
@@ -3923,6 +3937,18 @@ body.mem-modal-open{overflow:hidden}
         <summary>공유 작업본</summary>
         <div class="season7-shared-panel">
           <p id="season7SharedStatus" role="status">213 시즌 7 공유 작업본</p>
+          <button id="season7PublicPublish" class="btn sm" type="button" hidden>공용지도 게시</button>
+          <button id="season7CancelPublish" class="btn sm" type="button" hidden>게시 취소</button>
+          <div class="season7-save-options">
+            <output id="season7DraftInfo"></output>
+            <div class="season7-shared-buttons">
+              <button id="season7Backup" type="button" class="btn sm">JSON 백업</button>
+              <button id="season7Import" type="button" class="btn sm">복사본 열기</button>
+              <button id="season7Previous" type="button" class="btn sm" hidden>이전 저장본 받기</button>
+              <button id="season7Reopen" type="button" class="btn sm" hidden>최근 복사본</button>
+            </div>
+            <input type="file" id="season7BackupInput" accept=".json,application/json" hidden>
+          </div>
           <div>
             <label for="season7SharedProjects">저장된 작업본</label>
             <select id="season7SharedProjects" disabled><option value="">작업본 선택</option></select>
@@ -3939,7 +3965,6 @@ body.mem-modal-open{overflow:hidden}
             <input id="season7SharedName" type="text" maxlength="40" autocomplete="off">
             <div class="season7-shared-buttons"><button id="season7SharedCreate" class="btn sm" type="button" disabled>내 작업본 공유</button></div>
           </div>
-          <button id="season7PublicPublish" class="btn sm" type="button" hidden>공용지도 게시</button>
           <button id="season7AstPublish" class="btn sm" type="button" hidden>AST에 배치 게시</button>
           <section class="season7-progress" aria-labelledby="season7ProgressHeading">
             <h3 id="season7ProgressHeading">진행 기록</h3>
@@ -4084,10 +4109,39 @@ body.mem-modal-open{overflow:hidden}
           <ul class="season7-territory-legend" id="season7TerritoryLegend" aria-label="연맹별 진출 구역" tabindex="0" hidden></ul>
         </div>
         <details id="season7MarkMenu">
-          <summary aria-label="제작자 워터마크" title="제작자 워터마크">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M3 16v-2a2 2 0 0 1 2-2h4.5V9a4 4 0 1 1 5 0v3H19a2 2 0 0 1 2 2v2z"/></svg><span>워터마크</span>
+          <summary data-mobile="표시" aria-label="작전 표시 / 글자, 마커, 워터마크" title="작전 표시 / 글자, 마커, 워터마크">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0c6-6 9 5 15 0v11c-6 5-9-6-15 0"/></svg><span>작전 표시</span>
           </summary>
           <div class="season7-mark-panel">
+            <section id="season7PlanTools" hidden>
+              <label>점령지 표시
+                <select id="season7TerritoryStyle">
+                  <option value="names">연맹명 가운데</option>
+                  <option value="sites">건물과 작은 약자</option>
+                </select>
+              </label>
+              <label>연맹명 크기 (%)
+                <input type="number" min="60" max="150" step="1" inputmode="numeric" id="season7NameSize" value="100">
+              </label>
+              <strong>작전 표시 <small id="season7PlanTeam"></small></strong>
+              <label>마커
+                <select id="season7PlanKind">
+                  <option value="target">점령 목표</option>
+                  <option value="flag">집결</option>
+                  <option value="shield">방어</option>
+                  <option value="text">글자만</option>
+                </select>
+              </label>
+              <input type="text" maxlength="28" id="season7PlanText" aria-label="작전 문구" placeholder="예) AST 내일 21시 점령">
+              <label>글자와 마커 크기
+                <input type="number" min="10" max="44" step="1" inputmode="numeric" id="season7PlanSize" value="18">
+              </label>
+              <div>
+                <button id="season7PlanPlace" type="button">표시 찍기</button>
+                <button id="season7PlanErase" type="button">표시 지우기</button>
+              </div>
+              <p id="season7PlanTip">원하는 칸을 누르세요. 같은 칸에 다시 찍으면 문구와 크기가 바뀝니다.</p>
+            </section>
             <strong>213 NXT / 부앙(Bu-ang)</strong>
             <label for="season7MarkStrength">제작자 워터마크 진하기</label>
             <output id="season7MarkValue" for="season7MarkStrength">36%</output>
@@ -10399,16 +10453,16 @@ init();
 <script src="./power-screenshot-import.js?v=3"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./season7-shared.js?v=20261222-1"></script>
-<script src="./season7-progress.js?v=20261222-4"></script>
-<script src="./season7-tile-detail.js?v=20261222-2"></script>
+<script src="./season7-progress.js?v=20261222-5"></script>
+<script src="./season7-tile-detail.js?v=20261222-5"></script>
 <script src="./season7-world.js?v=20261209-3"></script>
-<script src="./season7-facility-view.js?v=20261222-4"></script>
+<script src="./season7-facility-view.js?v=20261222-5"></script>
 <script src="./season7-waterways.js?v=20261215-2"></script>
 <script src="./season7-overview-placement.js?v=20261221-3"></script>
 <script src="./season7-overview-arrows.js?v=20261222-4"></script>
 <script src="./season7-export.js?v=20261221-3"></script>
-<script src="./season7-display.js?v=20261222-3"></script>
-<script src="./season7-editor.js?v=20261222-4"></script>
+<script src="./season7-display.js?v=20261222-5"></script>
+<script src="./season7-editor.js?v=20261222-5"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

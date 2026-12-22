@@ -204,14 +204,23 @@ test('@coords 크리스털 소유 / 날짜별 점령과 해제, 공용지도와 
     await click('PaintToggle');
     await map.tap(8,7);
     expect((await map.state()).cells[key]).toEqual({...original.cells[key],ally:owner});
+    if(!i){
+      await map.click(button(page,'MarkMenu').locator('summary'));
+      await button(page,'PlanText').fill('내일 점령');
+      await button(page,'PlanSize').fill('24');
+      await click('PlanPlace');
+      await map.tap(9.5,6.5);
+    }
     await save();
     const record=(await stored())[i].state;
     expect(record).toMatchObject({season7ProgressDate:date,crystalOwners:{[key]:owner}});
+    expect(record.season7Plans).toEqual(i?{}:{'9,6':{kind:'target',text:'내일 점령',size:24,ally:owner}});
     expect(record.cells).toEqual({});
     expect(record.territory).toEqual({});
   }
   await open(0);
   expect((await map.state()).cells[key].ally).toBe(original.allies[0].id);
+  expect((await map.state()).season7Plans['9,6'].text).toBe('내일 점령');
   await map.click(button(page,'EraseMenu').locator('summary'));
   await click('PaintErase');
   await map.tap(8,7);
@@ -219,9 +228,11 @@ test('@coords 크리스털 소유 / 날짜별 점령과 해제, 공용지도와 
   expect((await stored())[0].state.crystalOwners).toEqual({});
   await open(1);
   expect((await map.state()).cells[key].ally).toBe(original.allies[1].id);
+  expect((await map.state()).season7Plans).toEqual({});
   await click('PublicOpen');
   await board(map,true);
   expect((await map.state()).cells).toEqual(original.cells);
+  expect((await map.state()).season7Plans||{}).toEqual({});
   expect(await page.evaluate(()=>window.__testSeason7.writes)).toEqual([]);
   // Re-reading an overlay is also used to verify a save after a timeout.
   const checks=await page.evaluate(key=>{
@@ -235,4 +246,77 @@ test('@coords 크리스털 소유 / 날짜별 점령과 해제, 공용지도와 
       api.overlayState(overlay,overlay.season7ProgressDate)];
   },key);
   expect(checks).toEqual([null,null,null,null,(await stored())[1].state]);
+});
+
+test('@coords 공용지도 게시 응답과 서버 대조, 파일 복구와 기존 작업본 보존', async({map,page})=>{
+  const key='nxt-213-season7-editor-v1:'+encodeURIComponent('지도테스트');
+  const click=name=>map.click(button(page,name));
+  const personal=()=>page.evaluate(key=>localStorage.getItem(key),key);
+  const status=button(page,'SharedStatus');
+  await map.placement('market');
+  await map.tap(8.5,7.5);
+  await click('FacilityFinish');
+  const saved=await personal();
+  expect(JSON.parse(saved).cells['8,7'].poi).toBe('market');
+  await page.evaluate(()=>{window.__testSeason7.failList=true;});
+  await menu(map);
+  await expect(status).toContainText('목록만');
+  const [file]=await Promise.all([page.waitForEvent('download'),click('Backup')]);
+  const backup=JSON.parse(await (await import('node:fs/promises')).readFile(await file.path(),'utf8'));
+  expect(backup.cells).toEqual(JSON.parse(saved).cells);
+  const copy={...backup,scenario:'복원 검증',territory:{'8,7':backup.allies[0].id}};
+  copy.cells['8,7'].markerScale=127;
+  await button(page,'BackupInput').setInputFiles({name:'복구.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(copy))});
+  await expect(button(page,'EditorStatus')).toContainText('복사본');
+  await map.ready();
+  await map.click(button(page,'PaintToggle'));
+  await map.tap(4.5,3.5);
+  expect(await personal()).toEqual(saved);
+  await menu(map);
+  await click('PublicPublish');
+  await expect(status).toContainText('교체');
+  expect(await page.evaluate(()=>window.__testSeason7.writes)).toEqual([]);
+  await click('CancelPublish');
+  await expect(status).toContainText('취소');
+  await page.evaluate(()=>{window.__testSeason7.ignorePublish=true;});
+  await click('PublicPublish');await click('PublicPublish');
+  await expect(status).toContainText('일치하지 않습니다');
+  await page.evaluate(()=>{window.__testSeason7.ignorePublish=false;});
+  await click('PublicPublish');await click('PublicPublish');
+  await expect(status).toContainText('공용지도를 게시했습니다');
+  const base=await page.evaluate(()=>window.__testSeason7.bases[700]);
+  expect(base.cells['8,7'].markerScale).toBe(127);
+  expect(base.territory).toEqual({});
+  expect(await personal()).toEqual(saved);
+  await click('SharedPersonal');await board(map,false);
+  expect((await map.state()).cells).toEqual(JSON.parse(saved).cells);
+  await click('PaintToggle');
+  await map.tap(8.5,7.5);
+  await menu(map);
+  const previous=await page.evaluate(key=>localStorage.getItem(key+':previous'),key);
+  expect(JSON.parse(previous).cells).toEqual(JSON.parse(saved).cells);
+  const edited=await personal();
+  expect(Object.keys(JSON.parse(edited).territory)).toContain('8,7');
+  await menu(map);await click('Reopen');await board(map,false);
+  expect((await map.state()).cells['8,7'].markerScale).toBe(127);
+  expect(await personal()).toEqual(edited);
+});
+
+test('공용지도 응답 누락 시 게시 중지와 안내, 다른 탭의 저장본 보호',async({map,page})=>{
+  await page.addInitScript(()=>window.addEventListener('message',e=>{
+    if(e.data?.type==='nxt-tactical-map:state'&&e.data.reason==='season7-shared-snapshot')e.stopImmediatePropagation();
+  },true));
+  await page.reload({waitUntil:'domcontentloaded'});
+  await map.open();
+  await menu(map);
+  await map.click(button(page,'PublicPublish'));
+  await expect(button(page,'SharedStatus')).toContainText('응답하지 않아',{timeout:9000});
+  expect(await page.evaluate(()=>window.__testSeason7.writes)).toEqual([]);
+  const key='nxt-213-season7-editor-v1:'+encodeURIComponent('지도테스트');
+  const newer=JSON.stringify({cells:{'4,4':{poi:'outpost',size:1,lvl:2}}});
+  await page.evaluate(([key,text])=>localStorage.setItem(key,text),[key,newer]);
+  await map.click(button(page,'PaintToggle'));
+  await map.tap(7.5,6.5);
+  await expect(button(page,'EditorStatus')).toContainText('저장 실패');
+  expect(await page.evaluate(key=>localStorage.getItem(key),key)).toEqual(newer);
 });

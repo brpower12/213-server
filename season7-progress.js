@@ -121,6 +121,9 @@
       cells: {},
       season7ProgressDate: date,
       crystalOwners: copy(owners),
+      season7Plans: record(state?.season7Plans) ? copy(state.season7Plans) : {},
+      season7TerritoryStyle: state?.season7TerritoryStyle === 'sites' ? 'sites' : 'names',
+      season7NameSize: state?.season7NameSize || 100,
       territory: record(state?.territory) ? copy(state.territory) : {},
       arrows: Array.isArray(state?.arrows) ? copy(state.arrows) : [],
       allies: Array.isArray(state?.allies) ? copy(state.allies) : []
@@ -133,6 +136,9 @@
     if (!record(overlay) || !parseDate(overlay.season7ProgressDate)) return result;
     result.territory = record(overlay.territory) ? copy(overlay.territory) : {};
     result.arrows = Array.isArray(overlay.arrows) ? copy(overlay.arrows) : [];
+    result.season7Plans = record(overlay.season7Plans) ? copy(overlay.season7Plans) : {};
+    result.season7TerritoryStyle = overlay.season7TerritoryStyle === 'sites' ? 'sites' : 'names';
+    result.season7NameSize = overlay.season7NameSize || 100;
     if (Array.isArray(overlay.allies)) result.allies = copy(overlay.allies);
     const owners = record(overlay.crystalOwners) ? overlay.crystalOwners : {};
     const allies = new Set(Array.isArray(result.allies) ? result.allies.map(team => team?.id) : []);

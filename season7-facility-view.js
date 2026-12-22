@@ -432,7 +432,8 @@ function season7FacilityScalePercent(cell){
 // Shrink only the artwork. Keep the space reserved for neighbours, touch
 // targets, and level-only badges on narrow crossings.
 function season7IconSize(poi,size){
-  if(poi!=='outpost'&&poi!=='outpost_faction'&&poi!=='market')return size;
+  if(poi==='market')return size*.9;
+  if(poi!=='outpost'&&poi!=='outpost_faction')return size;
   return Math.min(size,Math.max(8,size*.9));
 }
 function season7FacilitySize(cell,w,h,large,cellSize){
@@ -489,8 +490,9 @@ function season7CornerFit(crystal,site,fit,cellSize){
      site.displaced||site.rect.vertex||site.sharesTile||
      Math.abs(Math.abs(site.cx-crystal.cx)-cellSize/2)>.01||
      Math.abs(Math.abs(site.cy-crystal.cy)-cellSize/2)>.01)return fit;
-  if(site.cell.poi==='outpost'||site.cell.poi==='outpost_faction'){
+  if(site.cell.poi==='outpost'||site.cell.poi==='outpost_faction'||site.cell.poi==='market'){
     crystal.cornerFit=Math.min(crystal.cornerFit??1,fit);
+    site.cornerFit=Math.min(site.cornerFit??1,fit);
     return fit*season7MaxScale/100;
   }
   return fit;
@@ -533,8 +535,11 @@ function fitSeason7Markers(markers,cellSize){
           site.bankLimit=Math.min(site.bankLimit??Infinity,room/(horizontal?site.heightRatio:site.widthRatio));
         }else site.limit=Math.min(site.limit,room/extent);
       }else{
-        a.limit=Math.min(a.limit,season7CornerFit(a,b,fit,cellSize));
-        b.limit=Math.min(b.limit,season7CornerFit(b,a,fit,cellSize));
+        // Use the same reduced 100% reference on both sides of a corner.
+        // Previously the post/market hit its hard cap at that reference size.
+        const corner=Math.max(season7CornerFit(a,b,fit,cellSize),season7CornerFit(b,a,fit,cellSize));
+        a.limit=Math.min(a.limit,corner);
+        b.limit=Math.min(b.limit,corner);
       }
       if(season7LargeFacilities){
         const largeFit=season7MarkerPairFit(a,b,dx,dy,margin,a.largeSize,b.largeSize);
@@ -676,6 +681,19 @@ function season7PositionSites(markers,cs){
 // Reuse collision layout across panning, hover and hit tests. Export has
 // its own origin and scale. Cell edits and size previews invalidate the layout.
 let season7Layout=null;
+// Hide only the artwork. The original geometry still participates in fitting,
+// so painting one tile never resizes its unpainted neighbours.
+function season7VisibleSites(markers){
+  if(S.season7TerritoryStyle==='sites'||!Object.keys(S.territory||{}).length)return markers;
+  return markers.filter(({cell,key,rect})=>{
+    if(cell.poi==='gate'||rect.vertex||cell.poi==='season7_crystal')return true;
+    const [x,y]=key.split(',').map(Number);
+    for(let i=0;i<(rect.footprintW||1);i++)for(let j=0;j<(rect.footprintH||1);j++){
+      if(!S.territory[(x+i)+','+(y+j)])return true;
+    }
+    return false;
+  });
+}
 function season7WorldMarkers(transform,cellSize,textScale=1){
   const screen=transform===toScreen&&textScale===1;
   const preview=screen?season7FacilityScalePreview:null;
@@ -692,7 +710,7 @@ function season7WorldMarkers(transform,cellSize,textScale=1){
       if(label){label.x+=dx;label.y+=dy;}
     }
     season7Layout.x=left;season7Layout.y=top;
-    return markers;
+    return season7VisibleSites(markers);
   }
   const markers=[];
   for(const [key,cell] of Object.entries(S.cells)){
@@ -717,7 +735,7 @@ function season7WorldMarkers(transform,cellSize,textScale=1){
   arrangeSeason7Names(markers,cellSize,textScale,transform(0,0));
   arrangeSeason7Gates(markers,cellSize,textScale);
   if(screen)season7Layout={markers,x:left,y:top,signature};
-  return markers;
+  return season7VisibleSites(markers);
 }
 function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate){
   const owner=S.allies.find(a=>a.id===cell.ally);

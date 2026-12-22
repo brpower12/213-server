@@ -38,11 +38,17 @@
   const publicOpen=document.getElementById('season7PublicOpen');
   const savePng=document.getElementById('season7SavePng');
   const publicPublish=document.getElementById('season7PublicPublish');
+  const files=Object.fromEntries(['CancelPublish','Backup','Import','Previous','Reopen','BackupInput','DraftInfo'].map(id=>[
+    id,document.getElementById('season7'+id)
+  ]));
   const astPublish=document.getElementById('season7AstPublish');
   const progressUI=Object.fromEntries(['List','Open','Date','CreateRow','Create','Save'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Progress'+key)
   ]));
   const progress=window.Season7Progress;
+  const plan=Object.fromEntries(['PlanTools','PlanTeam','PlanText','PlanKind','PlanSize','PlanPlace','PlanErase','TerritoryStyle','NameSize'].map(id=>[
+    id,document.getElementById('season7'+id)
+  ]));
   let frame=document.getElementById('season7EditorFrame');
   if(!frame)return;
 
@@ -438,7 +444,7 @@ window.addEventListener('nxt-map:host-policy',()=>{
     replace(/function recordHistory\(next\)\{/,`let season7LastEdit='';
 function season7Content(){
   const maps=Object.entries(S.tacticalMaps||{}).map(([key,{panX,panY,zoom,...map}])=>[key,map]);
-  return JSON.stringify([S.cells,S.walls,S.arrows,S.territory,S.worldLabels,S.allies,S.scenario,S.levelPoints,S.wallStyle,maps]);
+  return JSON.stringify([S.cells,S.walls,S.arrows,S.territory,S.worldLabels,S.allies,S.scenario,S.levelPoints,S.wallStyle,maps,S.season7Plans,S.season7TerritoryStyle,S.season7NameSize]);
 }
 function recordHistory(next){
   const content=season7Content();
@@ -672,6 +678,11 @@ function applySeason7SecondFaction(){
 }
 function setSeason7Brush(mode,ally){
   season7Brush={mode,ally};season7PaintTap=null;
+  // The floating size and level controls can otherwise cover the next
+  // paint target on a phone and turn a series of taps into a bulk resize.
+  if(mode&&mode!=='place'&&selKey){
+    selKey=null;selWorldLabelId=null;renderInspector();draw();
+  }
 }
 function season7CanMark(){
   return HOST_POLICY.workspaceCanEdit&&S.mapMode==='world'&&document.body.classList.contains('season7-overview');
@@ -702,12 +713,25 @@ function applySeason7Tile(e){
     const id=owner?.id||null;
     if((cell.ally||null)===id)return;
     cell.ally=id;
-    selWorldLabelId=null;selKey=crystal;
+    selWorldLabelId=null;selKey=null;
     if(tile)season7WorldReadout(tile,sx,sy);
     historyLastRecordAt=0;commit();historyLastRecordAt=0;
     renderInspector();return;
   }
   if(!season7PlacingOnWater()&&tile?.key!==tap.key)return;
+  if(season7Brush.mode==='plan'||season7Brush.mode==='erase-plan'){
+    panStart=null;
+    if(!tile)return;
+    if(season7Brush.mode==='erase-plan'){
+      if(!S.season7Plans?.[tile.key])return;
+      delete S.season7Plans[tile.key];
+    }else{
+      if(!S.allies.some(a=>a.id===season7Brush.ally))return;
+      S.season7Plans??={};
+      S.season7Plans[tile.key]={...season7Brush.note,ally:season7Brush.ally};
+    }
+    selKey=null;selWorldLabelId=null;commit();renderInspector();return;
+  }
   panStart=null;
   if(season7Brush.mode==='erase'){
     if(!Object.hasOwn(S.territory,tap.key))return;
@@ -717,13 +741,26 @@ function applySeason7Tile(e){
     if(!ally||S.territory[tap.key]===ally.id)return;
     S.territory[tap.key]=ally.id;
   }
-  selWorldLabelId=null;selKey=tap.key;season7WorldReadout(tile,sx,sy);commit();renderInspector();
+  selWorldLabelId=null;selKey=null;season7WorldReadout(tile,sx,sy);commit();renderInspector();
 }
 function season7TerritoryCommand(data){
   if(!season7CanMark())return;
   if(HOST_POLICY.season7FacilitiesEditable===false&&
       (data.action==='placement'||data.action==='facility-lock'||data.mode==='erase-facility'))return;
   const ally=S.allies.find(team=>team.id===data.ally);
+  if(data.action==='territory-style'){
+    if(!['sites','names'].includes(data.style)||!Number.isInteger(data.size)||data.size<60||data.size>150)return;
+    S.season7TerritoryStyle=data.style;S.season7NameSize=data.size;
+    selKey=null;commit();renderInspector();return;
+  }
+  if(data.action==='plan'){
+    if(data.mode==='erase-plan'){setSeason7Brush('erase-plan',null);toast('지울 작전 표시의 칸을 누르세요.');return;}
+    if(!ally||!['text','target','shield','flag'].includes(data.kind)||typeof data.text!=='string'||
+      !Number.isInteger(data.size)||data.size<10||data.size>44)return;
+    setSeason7Brush('plan',ally.id);
+    season7Brush.note={kind:data.kind,text:data.text.trim().slice(0,28),size:data.size};
+    toast(ally.name+' / 작전 표시를 놓을 칸을 누르세요.');return;
+  }
   if(data.action==='brush'){
     const mode=data.mode==='erase'||(data.mode==='paint'&&ally)?data.mode:'';
     setSeason7Brush(mode,ally?.id||null);
@@ -775,13 +812,92 @@ function cellAt(sx,sy){`);
   function send(type,details={}){
     frame.contentWindow.postMessage({type:`nxt-tactical-map:${type}`,...details},origin);
   }
-  function readDraft(owner,alliance){
-    const raw=localStorage.getItem(storageKey(owner,alliance));
+  function draftKey(target){
+    return storageKey(target.owner,target.alliance)+(target.fileCopy?':copy':'');
+  }
+
+  function siteCount(state){
+    return Object.values(state?.cells||{}).filter(c=>c?.poi).length;
+  }
+
+  function readDraft(target){
+    const raw=localStorage.getItem(draftKey(target));
+    target.saved=raw;
+    target.preserved=!raw;
+    target.protectDraft=false;
+    target.unsaved=false;
     if(!raw)return null;
     if(raw.length>maxDraftLength)throw new Error('Draft is too large');
     const snapshot=JSON.parse(raw);
     if(!validState(snapshot))throw new Error('Invalid draft');
     return snapshot;
+  }
+
+  // Never write an imported file into the user's hand-built personal map.
+  // Keep the version that was on disk before this editing session, and
+  // reject stale tabs instead of letting a pagehide event replace a newer map.
+  function saveDraft(target,raw,state){
+    if(target.protectDraft)throw new Error('Protected draft');
+    const key=draftKey(target),current=localStorage.getItem(key);
+    if(current!==target.saved&&current!==raw)throw new Error('Newer draft');
+    if(current!==raw){
+      if(current&&!target.preserved&&snapshotContent(JSON.parse(current))!==snapshotContent(state)){
+        localStorage.setItem(key+':previous',current);
+        target.preserved=true;
+      }
+      localStorage.setItem(key,raw);
+    }
+    target.saved=raw;
+    target.unsaved=false;
+  }
+
+  function backupState(state,kind){
+    if(!validState(state))throw new Error('Invalid draft');
+    const blob=new Blob([JSON.stringify(state)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;
+    link.download=`213s7_${session.alliance}_${kind}_${siteCount(state)}개_${Date.now()}.json`;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+
+  function refreshFiles(){
+    const target=session;
+    const ready=!!(sessionCurrent()&&target.loaded&&!target.loading&&!target.busy);
+    files.Backup.disabled=!ready;
+    files.Import.disabled=!ready||!!(target.mapView||target.project||target.unsaved);
+    files.Previous.hidden=files.Reopen.hidden=true;
+    if(!ready)return;
+    const mode=target.mapView==='public'?'공용지도':target.mapView?'진행 기록':target.project?'공유 작업본':target.fileCopy?'별도 복사본':'내 작업본';
+    files.DraftInfo.textContent=`${target.alliance} / ${mode} / 시설 ${siteCount(target.snapshot||geography)}개`+
+      (target.unsaved?' / 기기 저장 실패, JSON 백업 필요':'');
+    try{
+      files.Previous.hidden=!!(target.project||target.mapView)||!localStorage.getItem(draftKey(target)+':previous');
+      files.Reopen.hidden=files.Import.disabled||target.fileCopy||!localStorage.getItem(draftKey(target)+':copy');
+    }catch(_){/* JSON export remains available even without browser storage. */}
+  }
+
+  function openFileCopy(target,raw){
+    if(!sessionCurrent()||session!==target||target.project||target.mapView||target.busy||target.unsaved)return;
+    try{
+      if(!raw||raw.length>maxDraftLength)throw new Error('File size');
+      const state=JSON.parse(raw,(key,value)=>{
+        if(['__proto__','prototype','constructor'].includes(key))throw new Error('Invalid key');
+        return value;
+      });
+      if(!validState(state)||!siteCount(state)||!Object.values(state.cells).every(record)||
+         !Object.keys(state.cells).every(key=>/^\d{1,2},\d{1,2}(,(?:v|p[1-8]))?$/.test(key)))throw new Error('Invalid map');
+      const key=storageKey(target.owner,target.alliance)+':copy';
+      const old=localStorage.getItem(key);
+      if(old&&old!==raw){
+        if(!confirm('최근 복사본을 별도 보관하고 이 파일을 열까요? 내 작업본은 그대로 유지됩니다.'))return;
+        localStorage.setItem(key+':previous',old);
+      }
+      localStorage.setItem(key,raw);
+      switchDraft(target,null,true);
+      if(old!==raw)target.preserved=true;
+      sharedUI.menu.open=false;
+    }catch(_){sharedMessage('복사본을 열지 못했습니다. 시즌 7 JSON 파일과 기기 저장 공간을 확인하세요. 내 작업본은 그대로입니다.');}
   }
 
   function addAtlasToPreviousDraft(state){
@@ -803,6 +919,9 @@ function cellAt(sx,sy){`);
   }
 
   function renderTerritory(state){
+    plan.TerritoryStyle.value=state?.season7TerritoryStyle==='sites'?'sites':'names';
+    plan.NameSize.disabled=plan.TerritoryStyle.value==='sites';
+    if(document.activeElement!==plan.NameSize)plan.NameSize.value=String(state?.season7NameSize||100);
     const counts=new Map(),crystals=new Map();
     for(const owner of Object.values(state?.territory||{}))counts.set(owner,(counts.get(owner)||0)+1);
     for(const cell of Object.values(state?.cells||{})){
@@ -829,7 +948,7 @@ function cellAt(sx,sy){`);
   }
 
   function snapshotContent(state){
-    const fields=['cells','territory','worldLabels','allies','points','levelPoints','walls','arrows','scenario','wallStyle','facilityDeletionLocked'];
+    const fields=['cells','territory','worldLabels','allies','points','levelPoints','walls','arrows','scenario','wallStyle','facilityDeletionLocked','season7Plans','season7TerritoryStyle','season7NameSize'];
     const maps=Object.fromEntries(Object.entries(state.tacticalMaps||{}).map(([key,map])=>{
       if(!record(map))return [key,map];
       const {zoom,panX,panY,...content}=map;
@@ -945,7 +1064,7 @@ function cellAt(sx,sy){`);
     facilityErase.setAttribute('aria-pressed',String(paintMode==='erase-facility'));
     const current=paintRoster.find(team=>team.id===paintAlliance);
     const activeLabel=document.getElementById('season7ActiveTool');
-    activeLabel.textContent=placementKind?placementSummary.querySelector('span').textContent:
+    activeLabel.textContent=paintMode==='plan'?'작전 표시':paintMode==='erase-plan'?'표시 지우기':placementKind?placementSummary.querySelector('span').textContent:
       paintMode.startsWith('erase')?'지우기':needsPaintAlliance(paintMode)&&current?paintTeamName(current)+' / '+(paintMode==='arrow'?'화살표':'색칠'):'';
   }
 
@@ -1078,6 +1197,10 @@ function cellAt(sx,sy){`);
     renderPlacementControls();
     paint.controls.hidden=eraseMenu.hidden=!canMarkTerritory();
     const current=paintRoster.find(ally=>ally.id===paintAlliance);
+    plan.PlanTools.hidden=!canMarkTerritory();
+    plan.PlanTeam.textContent=current?paintTeamName(current):'연맹 선택';
+    plan.PlanPlace.setAttribute('aria-pressed',String(paintMode==='plan'));
+    plan.PlanErase.setAttribute('aria-pressed',String(paintMode==='erase-plan'));
     const swatch=color(current?.color)?current.color.toLowerCase():'';
     if(current)season7Swatch(paint.current,paintRoster,current);
     else paint.current.removeAttribute('style');
@@ -1122,7 +1245,7 @@ function cellAt(sx,sy){`);
     if(arrowMenu.open)renderArrowChoices();
     paint.rename.disabled=!current||!paint.name.value.trim()||paint.name.value.trim()===current.name;
     paint.toggle.setAttribute('aria-pressed',String(!!paintMode));
-    paint.toggletext.textContent=paintMode.startsWith('erase')?'지우기 완료':paintMode==='arrow'?'화살표 완료':paintMode?'색칠 완료':'영역 색칠';
+    paint.toggletext.textContent=paintMode.startsWith('erase')?'지우기 완료':paintMode==='plan'?'표시 완료':paintMode==='arrow'?'화살표 완료':paintMode?'색칠 완료':'영역 색칠';
     paint.toggle.title=name?`${paint.toggletext.textContent} / ${name}`:paint.toggletext.textContent;
     paint.toggle.setAttribute('aria-label',paint.toggle.title);
     paint.toggle.dataset.mobile=paintMode?'완료':'색칠';
@@ -1145,7 +1268,8 @@ function cellAt(sx,sy){`);
     if(mode){placementKind='';place.menu.open=false;}
     paintMode=mode;
     arrowMenu.open=paint.menu.open=eraseMenu.open=false;
-    send('territory',{action:'brush',mode,ally:paintAlliance});
+    mark.menu.open=false;
+    sendBrush();
     const team=paintRoster.find(ally=>ally.id===paintAlliance);
     const name=team?paintTeamName(team):'선택한 연맹';
     const modeHelp={
@@ -1164,14 +1288,20 @@ function cellAt(sx,sy){`);
     return matches.find(team=>team.id===paintAlliance)||matches.find(team=>paintTeamName(team)!==fixed.name)||matches[0];
   }
 
-  function needsPaintAlliance(mode){return mode==='paint'||mode==='arrow';}
+  function needsPaintAlliance(mode){return mode==='paint'||mode==='arrow'||mode==='plan';}
+
+  function sendBrush(){
+    const note=paintMode==='plan'||paintMode==='erase-plan';
+    send('territory',{action:note?'plan':'brush',mode:paintMode,ally:paintAlliance,
+      kind:plan.PlanKind.value,text:plan.PlanText.value,size:plan.PlanSize.valueAsNumber});
+  }
 
   function selectPaintTeam(id){
     paintAlliance=id;
     paint.alliance.value=id;
     if(needsPaintAlliance(paintMode)){
       if(!id)paintMode='';
-      send('territory',{action:'brush',mode:paintMode,ally:id});
+      sendBrush();
     }
     renderPaintControls();
   }
@@ -1180,7 +1310,7 @@ function cellAt(sx,sy){`);
     if(paintRoster.length>=50)return;
     paintAlliance=`a${crypto.randomUUID()}`;
     send('territory',{action:'add',ally:paintAlliance,name,color:swatch});
-    if(needsPaintAlliance(paintMode))send('territory',{action:'brush',mode:paintMode,ally:paintAlliance});
+    if(needsPaintAlliance(paintMode))sendBrush();
   }
 
   function choosePaintColor(value){
@@ -1261,6 +1391,8 @@ function cellAt(sx,sy){`);
   }
 
   function sharedStatus(target=session){
+    if(target?.unsaved)return '기기 저장 실패 / 공유 작업본에서 JSON 백업을 받으세요.';
+    if(target?.fileCopy)return '별도 복사본 / 내 작업본 유지';
     if(target?.mapView==='public')return '공용지도 / 보기 전용';
     if(target?.mapView==='progress'){
       const label=progress.dateLabel(target.progressDate);
@@ -1286,7 +1418,7 @@ function cellAt(sx,sy){`);
     sharedUI.projects.disabled=!idle||sharedUI.projects.options.length<2;
     sharedUI.open.disabled=!idle||!session.workspace||!sharedUI.projects.value;
     sharedUI.reload.disabled=!idle;
-    sharedUI.personal.disabled=!idle||!(session.project||session.mapView);
+    sharedUI.personal.disabled=!idle||!(session.project||session.mapView||session.fileCopy);
     sharedUI.save.disabled=!idle||!canEditProject()||!session.dirty;
     sharedUI.createrow.hidden=!canCreate;
     sharedUI.name.disabled=!idle||!canCreate;
@@ -1304,6 +1436,7 @@ function cellAt(sx,sy){`);
     progressUI.create.disabled=!idle||!canCreateProgress||!progress.projectTitle(progressUI.date.value);
     progressUI.save.hidden=!canEditProgress();
     progressUI.save.disabled=!idle||!canEditProgress()||session.progressCreateUnknown||(!session.dirty&&!!session.progressProject);
+    refreshFiles();
     renderPaintControls();
   }
 
@@ -1326,6 +1459,9 @@ function cellAt(sx,sy){`);
   }
 
   function sharedErrorText(error){
+    if(error?.code==='snapshot')return '지도가 응답하지 않아 저장을 중단했습니다. 현재 화면을 유지한 채 JSON 백업을 받고 다시 시도하세요.';
+    if(error?.code==='verify')return '게시된 배치가 현재 지도와 일치하지 않습니다. 개인 작업본은 유지됩니다. 새로고침으로 게시 상태를 확인하세요.';
+    if(error?.code==='malformed')return '공유 작업공간 응답을 확인하지 못했습니다. 배치와 권한을 확인한 뒤 다시 시도하세요.';
     if(error?.code==='conflict')return '다른 운영진이 먼저 저장했습니다. 현재 편집본을 유지했습니다. 파일로 백업한 뒤 최신본을 열 수 있습니다.';
     if(error?.outcomeUnknown)return '서버의 저장 여부를 확인하지 못했습니다. 작업본 목록을 새로고침해 확인하세요.';
     if(error?.code==='timeout')return '공유 작업본 조회가 지연되고 있습니다. 다시 불러올 수 있습니다.';
@@ -1339,8 +1475,9 @@ function cellAt(sx,sy){`);
     return sessionCurrent()&&session===target&&target.busy===operation;
   }
 
-  async function withShared(task,writing=false){
-    if(!sessionCurrent()||!session.loaded||session.loading||session.busy||!sharedApi)return;
+  async function withShared(task,writing=false,local=false){
+    if(!sessionCurrent()||!session.loaded||session.loading||session.busy)return;
+    if(!local&&!sharedApi){sharedMessage('공유 기능을 불러오지 못했습니다. 현재 지도는 JSON 백업으로 받을 수 있습니다.');return;}
     const target=session,operation={writing};
     target.busy=operation;
     updateSharedControls();
@@ -1369,13 +1506,13 @@ function cellAt(sx,sy){`);
       sharedMessage(`시즌 7 / 213 ${target.alliance} 작업공간이 비어 있거나 이 계정에 배정되지 않았습니다.`);
       return false;
     }
-    const [projects,baseResult]=await Promise.all([
-      sharedApi.list(workspace),sharedApi.readBase(workspace).then(base=>({base}),error=>({error})),
+    const [list,baseResult]=await Promise.all([
+      sharedApi.list(workspace).then(projects=>({projects}),error=>({error})),sharedApi.readBase(workspace).then(base=>({base}),error=>({error})),
     ]);
     if(!stillCurrent())return false;
-    target.workspace=workspace;target.projects=projects;target.needsList=false;
+    target.workspace=workspace;target.projects=list.projects||[];target.needsList=!!list.error;
     target.base=baseResult.base??null;target.baseChecked=!baseResult.error;
-    target.createUnknown=false;target.progressCreateUnknown=false;
+    if(!list.error){target.createUnknown=false;target.progressCreateUnknown=false;}
     if(target.project||target.mapView)configureMode(target);
     status.textContent=sharedStatus(target);
     showSharedProjects(target);
@@ -1386,18 +1523,21 @@ function cellAt(sx,sy){`);
     await withShared(async(target,stillCurrent)=>{
       if(!await loadSharedWorkspace(target,stillCurrent))return;
       sharedMessage(!target.baseChecked?'공용지도를 확인하지 못했습니다. 다시 열어 주세요.':
+        target.needsList?'작업본 목록만 불러오지 못했습니다. 공용지도는 확인했습니다.':
+        target.workspace.role!=='manage'?'공용지도 게시에는 이 작업공간의 관리 권한이 필요합니다.':
         target.base?'공용지도와 진행 기록을 확인했습니다.':'게시된 공용지도가 없습니다.');
     });
   }
 
   function openSharedMenu(){
-    if(!session?.workspace||session.createUnknown||session.progressCreateUnknown){
+    if(!session?.workspace||!session.baseChecked||session.createUnknown||session.progressCreateUnknown){
       void reloadShared();
     }else if(session.needsList){
       // The opening bundle already authenticated this workspace and supplied the base.
       void withShared(async(target,stillCurrent)=>{
-        const projects=await sharedApi.list(target.workspace);
+        const projects=await sharedApi.list(target.workspace).catch(()=>null);
         if(!stillCurrent())return;
+        if(!projects){sharedMessage('작업본 목록만 불러오지 못했습니다. 공용지도는 확인했습니다.');return;}
         target.projects=projects;target.needsList=false;
         showSharedProjects(target);
         sharedMessage('공용지도와 진행 기록을 확인했습니다.');
@@ -1405,9 +1545,11 @@ function cellAt(sx,sy){`);
     }
   }
 
-  function switchDraft(target,project){
+  function switchDraft(target,project,fileCopy=false){
+    resetPublish();
+    target.fileCopy=fileCopy;
     let personal=null;
-    if(!project)try{personal=readDraft(target.owner,target.alliance);}catch(_){target.protectDraft=true;}
+    if(!project)try{personal=readDraft(target);}catch(_){target.protectDraft=true;}
     const snapshot=addAtlasToPreviousDraft(project?project.state:personal);
     const baseline=project?snapshotContent(snapshot):null;
     target.project=project;
@@ -1431,10 +1573,13 @@ function cellAt(sx,sy){`);
   }
 
   function allowDraftSwitch(target){
+    if(target.unsaved){sharedMessage('기기에 저장되지 않았습니다. 먼저 JSON 백업을 받으세요.');return false;}
     return !target.dirty||!(target.project||target.mapView==='progress')||confirm('저장하지 않은 변경사항이 있습니다. 현재 편집을 닫을까요?');
   }
 
   function openMapView(target,mapView,date='',project=null){
+    resetPublish();
+    target.fileCopy=false;
     const base=progress.publicState(target.base.state,geography.allies);
     const snapshot=project?progress.compose(base,project.state):base;
     target.project=null;target.projectWorkspace=null;
@@ -1469,17 +1614,40 @@ function cellAt(sx,sy){`);
     });
   }
 
+  function resetPublish(){
+    publicPublish.textContent='공용지도 게시';
+    publicPublish.removeAttribute('data-confirm');
+    files.CancelPublish.hidden=true;
+    if(session)session.publishCheck=null;
+  }
+
   async function publishPublic(){
     await withShared(async(target,stillCurrent)=>{
       if(target.workspace?.role!=='manage'||!target.baseChecked||target.mapView)return;
+      sharedMessage('게시할 지도의 시설과 수로를 확인하고 있습니다.');
       const draft=await requestSnapshot(target);
-      if(!stillCurrent()||!validState(draft))return;
-      if(target.base&&!confirm('현재 시설과 수로 배치로 공용지도를 다시 게시할까요?'))return;
-      sharedMessage('공용지도를 게시하는 중입니다.');
-      const state=progress.publicState(draft,geography.allies);
-      const base=await sharedApi.publishBase(target.workspace,state,target.base);
       if(!stillCurrent())return;
+      const state=progress.publicState(draft,geography.allies);
+      const count=siteCount(state),before=siteCount(target.base?.state);
+      if(!count){sharedMessage('시설이 없는 지도는 게시하지 않았습니다. 내 작업본을 확인하세요.');return;}
+      const check=tacticalCanonical([target.base?.state,state]);
+      if(target.base&&target.publishCheck!==check){
+        target.publishCheck=check;
+        publicPublish.textContent=target.alliance+' 공용지도 교체 확정';
+        publicPublish.dataset.confirm='true';
+        files.CancelPublish.hidden=false;
+        sharedMessage(`${target.alliance} 기존 시설 ${before}개 → ${count}개 / 땅과 작전 표시는 제외됩니다. 교체하려면 확정을 누르세요.`);
+        return;
+      }
+      resetPublish();
+      sharedMessage(`${target.alliance} 시설 ${count}개 게시 중 / 서버에서 다시 확인합니다.`);
+      await sharedApi.publishBase(target.workspace,state,target.base);
+      if(!stillCurrent())return;
+      const base=await sharedApi.readBase(target.workspace);
+      if(!stillCurrent())return;
+      if(!base||tacticalCanonical(base.state)!==tacticalCanonical(state))throw Object.assign(new Error(),{code:'verify'});
       target.base=base;
+      status.textContent=`${target.alliance} 공용지도 게시 확인 / 시설 ${count}개`;
       sharedMessage(target.workspace.canPublishAst?'NXT 공용지도를 게시했습니다. 공용지도를 열고 공유 작업본에서 AST에도 게시할 수 있습니다.':
         '공용지도를 게시했습니다. 위의 공용지도 버튼으로 열 수 있습니다.');
     },true);
@@ -1502,7 +1670,12 @@ function cellAt(sx,sy){`);
         '\n개인 작업본, 점령 기록, 상세 전투 계획은 복사하지 않습니다.'))return;
       sharedMessage('AST 공용지도를 게시하는 중입니다.');
       await sharedApi.publishBase(destination.workspace,state,destination.base);
-      if(stillCurrent())sharedMessage('AST에 게시했습니다. AST 작업공간을 열면 공용지도가 먼저 표시됩니다.');
+      if(!stillCurrent())return;
+      const base=await sharedApi.readBase(destination.workspace);
+      if(!stillCurrent())return;
+      if(!base||tacticalCanonical(base.state)!==tacticalCanonical(state))throw Object.assign(new Error(),{code:'verify'});
+      status.textContent=`AST 공용지도 게시 확인 / 시설 ${siteCount(state)}개`;
+      sharedMessage('AST에 게시했습니다. AST 작업공간을 열면 공용지도가 먼저 표시됩니다.');
     },true);
   }
 
@@ -1596,13 +1769,14 @@ function cellAt(sx,sy){`);
 
   function requestSnapshot(target){
     const id=`s7-${++snapshotSeq}`;
-    return new Promise((resolve)=>{
+    return new Promise((resolve,reject)=>{
       const settle=(state)=>{
         clearTimeout(timer);
         if(target.waiter?.id===id)target.waiter=null;
-        resolve(state);
+        if(validState(state))resolve(state);
+        else reject(Object.assign(new Error(),{code:'snapshot'}));
       };
-      const timer=setTimeout(()=>settle(null),1800);
+      const timer=setTimeout(()=>settle(null),5000);
       target.waiter={id,settle};
       send('get-state',{reason:sharedReason,requestId:id});
     });
@@ -1684,11 +1858,11 @@ function cellAt(sx,sy){`);
       session.snapshot=snapshot;
       renderTerritory(snapshot);
       renderPaintOptions(snapshot.allies);
-      if(session.protectDraft)throw new Error('Stored draft could not be read');
-      if(raw!==session.saved) localStorage.setItem(storageKey(session.owner,session.alliance),raw);
-      session.saved=raw;saved=true;
-    }catch(_){}
-    status.textContent=saved?'기기에 저장됨':'브라우저 저장 실패 / JSON 백업을 사용하세요.';
+      saveDraft(session,raw,snapshot);
+      saved=true;
+    }catch(_){if(!session.project&&!session.mapView)session.unsaved=true;}
+    status.textContent=saved?(session.fileCopy?'복사본에 저장됨':'기기에 저장됨'):'브라우저 저장 실패 / JSON 백업을 사용하세요.';
+    if(sharedUI.menu.open)refreshFiles();
     frame.contentWindow.postMessage({type:'season7-editor:saved',ok:saved},origin);
   }
 
@@ -1763,7 +1937,7 @@ function cellAt(sx,sy){`);
       if(session!==request||!sessionCurrent())return;
       const automatic=request.alliance!=='AST';
       const readPersonal=()=>{
-        try{request.snapshot=addAtlasToPreviousDraft(readDraft(request.owner,request.alliance));}
+        try{request.snapshot=addAtlasToPreviousDraft(readDraft(request));}
         catch(_){request.protectDraft=true;}
       };
       if(automatic)readPersonal();
@@ -1831,6 +2005,12 @@ function cellAt(sx,sy){`);
   }
   function resetSharedPanel(){
     status.textContent='이 기기에 저장';
+    resetPublish();
+    plan.PlanText.value='';
+    plan.PlanText.setCustomValidity('');
+    plan.PlanKind.value='target';
+    plan.PlanSize.value='18';
+    mark.menu.open=false;
     sharedUI.menu.open=false;
     sharedUI.name.value='';
     progressUI.date.value='';
@@ -1901,6 +2081,11 @@ function cellAt(sx,sy){`);
     status.textContent=sharedStatus();
   }
   const overviewMenus=[sharedUI.menu,paint.menu,arrowMenu,place.menu,eraseMenu,mark.menu];
+  window.addEventListener('beforeunload',event=>{
+    if(sessionCurrent()&&(session.unsaved||session.dirty||session.busy?.writing)){
+      event.preventDefault();event.returnValue=true;
+    }
+  });
   savePng.addEventListener('click',()=>{
     if(!active()||!sessionCurrent()||!session.loaded||session.loading||session.busy)return;
     for(const menu of overviewMenus)menu.open=false;
@@ -1910,6 +2095,15 @@ function cellAt(sx,sy){`);
     if(!place.menu.open)showGateChoices(false);
   });
   for(const menu of overviewMenus)menu.addEventListener('toggle',()=>{
+    if(menu===sharedUI.menu){
+      if(!menu.open){
+        if(session?.publishCheck)sharedMessage('교체 확인이 취소되었습니다. 기존 공용지도는 그대로입니다.');
+        resetPublish();
+      }else{
+        menu.querySelector('.season7-shared-panel').scrollTop=0;
+        refreshFiles();
+      }
+    }
     if(menu===paint.menu&&!menu.open)toggleTeamEntry(false);
     if(!menu.open)return;
     for(const other of overviewMenus)if(other!==menu)other.open=false;
@@ -2006,6 +2200,21 @@ function cellAt(sx,sy){`);
     if(canMarkTerritory()&&paintAlliance&&paint.color.value)send('territory',{action:'color',ally:paintAlliance,color:paint.color.value});
   });
   paint.toggle.addEventListener('click',()=>setPaintMode(paintMode?'':'paint'));
+  for(const field of [plan.TerritoryStyle,plan.NameSize])field.addEventListener('change',()=>{
+    if(!canMarkTerritory())return;
+    if(!plan.NameSize.value||!plan.NameSize.reportValidity()){plan.NameSize.value=String(session.snapshot?.season7NameSize||100);return;}
+    send('territory',{action:'territory-style',style:plan.TerritoryStyle.value,size:plan.NameSize.valueAsNumber});
+  });
+  plan.PlanPlace.addEventListener('click',()=>{
+    if(!plan.PlanSize.value||!plan.PlanSize.reportValidity()){plan.PlanSize.focus();return;}
+    if(plan.PlanKind.value==='text'&&!plan.PlanText.value.trim()){
+      plan.PlanText.setCustomValidity('표시할 문구를 입력하세요.');plan.PlanText.reportValidity();return;
+    }
+    setPaintMode('plan');
+  });
+  plan.PlanText.addEventListener('input',()=>plan.PlanText.setCustomValidity(''));
+  plan.PlanKind.addEventListener('change',()=>plan.PlanText.setCustomValidity(''));
+  plan.PlanErase.addEventListener('click',()=>setPaintMode('erase-plan'));
   paint.erase.addEventListener('click',()=>setPaintMode('erase'));
   facilityErase.addEventListener('click',()=>setPaintMode('erase-facility'));
   arrowDraw.addEventListener('click',()=>setPaintMode('arrow'));
@@ -2072,6 +2281,35 @@ function cellAt(sx,sy){`);
   sharedUI.save.addEventListener('click',()=>void saveShared());
   publicOpen.addEventListener('click',()=>void openPublic());
   publicPublish.addEventListener('click',()=>void publishPublic());
+  files.CancelPublish.addEventListener('click',()=>{resetPublish();sharedMessage('게시를 취소했습니다. 기존 공용지도를 유지합니다.');});
+  files.Backup.addEventListener('click',()=>void withShared(async(target,stillCurrent)=>{
+    sharedMessage('현재 지도를 파일로 준비하고 있습니다.');
+    const draft=await requestSnapshot(target).catch(()=>null);
+    if(!stillCurrent())return;
+    try{
+      const state=draft||target.snapshot;
+      backupState(state,'지도');
+      sharedMessage(`${draft?'현재 지도':'마지막으로 수신한 지도'}의 JSON 백업을 요청했습니다. 시설 ${siteCount(state)}개입니다.`);
+    }catch(_){sharedMessage('백업 파일을 만들 수 없습니다. 현재 탭을 유지하고 다시 시도하세요.');}
+  },false,true));
+  files.Previous.addEventListener('click',()=>{
+    if(!sessionCurrent()||session.project||session.mapView)return;
+    try{backupState(JSON.parse(localStorage.getItem(draftKey(session)+':previous')),'이전');}
+    catch(_){sharedMessage('이전 저장본을 읽지 못했습니다. 현재 작업본은 그대로입니다.');}
+  });
+  files.Import.addEventListener('click',()=>files.BackupInput.click());
+  files.BackupInput.addEventListener('change',async()=>{
+    const file=files.BackupInput.files[0],target=session;
+    files.BackupInput.value='';
+    if(!file||!sessionCurrent())return;
+    try{openFileCopy(target,file.size<=maxDraftLength?await file.text():null);}
+    catch(_){sharedMessage('JSON 파일을 읽지 못했습니다. 내 작업본은 그대로입니다.');}
+  });
+  files.Reopen.addEventListener('click',()=>{
+    if(!sessionCurrent())return;
+    try{openFileCopy(session,localStorage.getItem(storageKey(session.owner,session.alliance)+':copy'));}
+    catch(_){sharedMessage('최근 복사본을 읽지 못했습니다.');}
+  });
   astPublish.addEventListener('click',()=>void publishAstLayout());
   progressUI.list.addEventListener('change',updateSharedControls);
   progressUI.date.addEventListener('input',updateSharedControls);
@@ -2079,7 +2317,7 @@ function cellAt(sx,sy){`);
   progressUI.create.addEventListener('click',()=>void openProgress(true));
   progressUI.save.addEventListener('click',()=>void saveProgress());
   sharedUI.personal.addEventListener('click',()=>{
-    if(!sessionCurrent()||!(session.project||session.mapView)||session.busy||!allowDraftSwitch(session))return;
+    if(!sessionCurrent()||!(session.project||session.mapView||session.fileCopy)||session.busy||!allowDraftSwitch(session))return;
     switchDraft(session,null);
     sharedUI.menu.open=false;
   });
@@ -2094,10 +2332,6 @@ function cellAt(sx,sy){`);
     link.click();
     link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-  });
-  window.addEventListener('beforeunload',event=>{
-    if(!sessionCurrent()||!(session.project||session.mapView==='progress')||!session.dirty)return;
-    event.preventDefault();event.returnValue=true;
   });
   overviewTab.addEventListener('click',()=>select(false));
   editorTab.addEventListener('click',()=>select(true));

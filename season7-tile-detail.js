@@ -38,6 +38,10 @@
       .season7-local #season7MarkerScaleNumber:invalid{border-color:#e99484}
       .season7-local #season7MarkerScale #season7MarkerScaleApply{border-color:#ad9063;background:#393327;color:#f4dca8}
       .season7-local #season7MarkerScale #season7MarkerScaleAll{grid-column:1/-1;border-color:#669b8e;background:#213f38;color:#c6f6e9}
+      .season7-local #season7ScaleGroups{display:grid;grid-column:1/-1;grid-template-columns:1fr 1fr;gap:5px}
+      .season7-local #season7ScaleGroups button{padding:0 4px;font-size:12px}
+      .season7-local #season7ScaleGroups button[data-here]{border-color:#d8bb82;color:#ffdf99}
+      .season7-local .season7-marker-scale-panel{max-height:calc(100vh - 92px);overflow-y:auto;overscroll-behavior:contain}
       .season7-local #season7MarkerScale :is(summary,input,button):focus-visible{outline:2px solid #d8bb82;outline-offset:2px}
       @media(max-width:760px){
         .season7-local .season7-marker-scale-panel{
@@ -53,6 +57,8 @@
           top:calc(100% + 1px);grid-auto-flow:column;width:min(550px,calc(100vw - 24px));padding:2px
         }
         .season7-local #season7MarkerScale #season7MarkerScaleAll{grid-column:auto}
+        .season7-local #season7ScaleGroups{grid-column:1/-1;grid-row:2}
+        .season7-local .season7-marker-scale-panel{max-height:calc(100vh - 50px)}
       }
     </style></head>`);
     replace(/(<div class="tools" id="tools">)/,
@@ -71,6 +77,10 @@
               <output id="season7MarkerScaleOutput" for="season7MarkerScaleRange season7MarkerScaleNumber" hidden>100%</output>
               <button id="season7MarkerScaleReset" type="button">기본 크기</button>
               <button id="season7MarkerScaleApply" type="button">적용</button>
+              <div id="season7ScaleGroups" hidden>
+                <button type="button" id="season7ScaleCrowded"></button>
+                <button type="button" id="season7ScaleNormal"></button>
+              </div>
               <button id="season7MarkerScaleAll" type="button" hidden></button>
             </div>
           </details>
@@ -116,6 +126,9 @@ const season7MarkerScaleMenu=document.getElementById("season7MarkerScale");
 const season7MarkerScaleName=document.getElementById("season7MarkerScaleName");
 const season7MarkerScaleRange=document.getElementById("season7MarkerScaleRange");
 const season7MarkerScaleAll=document.getElementById("season7MarkerScaleAll");
+const season7ScaleGroups=document.getElementById("season7ScaleGroups");
+const season7ScaleCrowded=document.getElementById("season7ScaleCrowded");
+const season7ScaleNormal=document.getElementById("season7ScaleNormal");
 const season7MarkerScaleOutput=document.getElementById("season7MarkerScaleOutput");
 let season7MarkerScaleTarget=null;
 function season7EditableMarker(){
@@ -188,9 +201,34 @@ function closeSeason7MarkerScale(){
   season7MarkerScaleMenu.open=false;
   clearSeason7MarkerScalePreview();
 }
-function season7ScaleGroup(cell){
+// Use the saved layout, not the current zoom, preview size or paint layer.
+function season7CrowdedSites(){
+  const tiles=new Map(),crowded=new Set(),corners=[];
+  for(const [key,item] of Object.entries(S.cells)){
+    if(!item.poi)continue;
+    const [x,y,slot]=key.split(',');
+    if(slot==='v'&&item.poi==='season7_crystal'){corners.push([Number(x),Number(y),item]);continue;}
+    if(item.poi==='gate'||slot==='v')continue;
+    const tile=x+','+y;
+    if(!tiles.has(tile))tiles.set(tile,[]);
+    tiles.get(tile).push(item);
+  }
+  for(const group of tiles.values())if(group.length>1)for(const site of group)crowded.add(site);
+  for(const [x,y,crystal] of corners){
+    for(const col of [x-1,x])for(const row of [y-1,y]){
+      for(const site of tiles.get(col+','+row)||[]){
+        if(!season7IsPointFacility(site))continue;
+        crowded.add(crystal);crowded.add(site);
+      }
+    }
+  }
+  return crowded;
+}
+function season7ScaleGroup(cell,scope){
   const subtype=item=>item.sub||POI_BY.gate.sub[0];
+  const crowded=typeof scope==='string'?season7CrowdedSites():null;
   return Object.values(S.cells).filter(other=>other.poi===cell.poi&&
+    (!crowded||crowded.has(other)===(scope==='crowded'))&&
     (cell.poi!=="gate"||subtype(other)===subtype(cell)));
 }
 function updateSeason7MarkerScale(){
@@ -221,7 +259,15 @@ function updateSeason7MarkerScale(){
     season7MarkerScaleRange.setAttribute("aria-label",name+" 표식 크기");
   }
   if(season7MarkerScaleMenu.open){
-    const count=season7ScaleGroup(cell).length;
+    const group=season7ScaleGroup(cell),count=group.length;
+    const crowded=season7CrowdedSites(),n=group.filter(item=>crowded.has(item)).length;
+    season7ScaleGroups.hidden=!n||n===count;
+    if(!season7ScaleGroups.hidden){
+      season7ScaleCrowded.textContent="겹침 "+n+"개 적용";
+      season7ScaleNormal.textContent="일반 "+(count-n)+"개 적용";
+      season7ScaleCrowded.toggleAttribute("data-here",crowded.has(cell));
+      season7ScaleNormal.toggleAttribute("data-here",!crowded.has(cell));
+    }
     season7MarkerScaleAll.hidden=count<2;
     const text=name+" "+count+"개 모두 적용";
     if(season7MarkerScaleAll.textContent!==text)season7MarkerScaleAll.textContent=text;
@@ -235,7 +281,7 @@ function activeSeason7MarkerScale(){
 function saveSeason7MarkerScale(percent,all=false){
   const cell=activeSeason7MarkerScale();
   if(!cell||!Number.isInteger(percent)||percent<50||percent>season7MaxScale)return;
-  const group=all?season7ScaleGroup(cell):[cell],hadPreview=!!season7FacilityScalePreview;
+  const group=all?season7ScaleGroup(cell,all):[cell],hadPreview=!!season7FacilityScalePreview;
   season7FacilityScalePreview=null;
   season7ShowMarkerScale(percent);
   let changed=false;
@@ -278,14 +324,21 @@ season7MarkerScaleNumber.addEventListener("input",()=>{
 season7MarkerScaleNumber.addEventListener("keydown",event=>{
   if(event.key==="Enter"){event.preventDefault();applySeason7ScaleNumber();season7MarkerScaleNumber.select();}
 });
-// A number followed by the group button must be a single undoable change.
-season7MarkerScaleNumber.addEventListener("blur",event=>{
-  if(!season7MarkerScaleMenu.contains(event.relatedTarget))applySeason7ScaleNumber();
-});
+// Defer a mixed group's slider until the user picks the scope. Touch browsers
+// can blur an input without focusing the button that was tapped.
+for(const field of [season7MarkerScaleNumber,season7MarkerScaleRange]){
+  field.addEventListener("blur",event=>{
+    if(event.relatedTarget&& !season7MarkerScaleMenu.contains(event.relatedTarget)&&season7FacilityScalePreview)applySeason7ScaleNumber();
+  });
+}
 document.getElementById("season7MarkerScaleApply").addEventListener("click",()=>applySeason7ScaleNumber());
 season7MarkerScaleAll.addEventListener("click",()=>applySeason7ScaleNumber(true));
+season7ScaleCrowded.addEventListener("click",()=>applySeason7ScaleNumber("crowded"));
+season7ScaleNormal.addEventListener("click",()=>applySeason7ScaleNumber("normal"));
 season7MarkerScaleRange.addEventListener("input",()=>previewSeason7MarkerScale(season7MarkerScaleRange.valueAsNumber));
-season7MarkerScaleRange.addEventListener("change",()=>saveSeason7MarkerScale(Number(season7MarkerScaleRange.value)));
+season7MarkerScaleRange.addEventListener("change",()=>{
+  if(season7ScaleGroups.hidden)saveSeason7MarkerScale(Number(season7MarkerScaleRange.value));
+});
 document.getElementById("season7MarkerScaleReset").addEventListener("click",()=>{
   const cell=activeSeason7MarkerScale();
   if(cell)saveSeason7MarkerScale(season7DefaultScale(cell));
@@ -304,9 +357,10 @@ season7MarkerScaleMenu.addEventListener("toggle",()=>{
   updateSeason7MarkerScale();
 });
 document.addEventListener("pointerdown",event=>{
-  if(season7MarkerScaleMenu.open&&!season7MarkerScaleMenu.contains(event.target)){
-    if(document.activeElement===season7MarkerScaleNumber)applySeason7ScaleNumber();
-    closeSeason7MarkerScale();
+  if(season7MarkerScaleMenu.open){
+    const outside=!season7MarkerScaleMenu.contains(event.target);
+    if((outside||event.target.closest("#season7MarkerScale > summary"))&&season7FacilityScalePreview)applySeason7ScaleNumber();
+    if(outside)closeSeason7MarkerScale();
   }
 },true);
 document.addEventListener("keydown",event=>{

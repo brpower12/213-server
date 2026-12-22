@@ -42,9 +42,10 @@
           case 'publish_tactical_workspace_default_v2':
             store.writes.push(id);
             if (target.role !== 'manage') return unexpected(name);
-            store.bases[id] = structuredClone(args.p_state);
+            if (!store.ignorePublish) store.bases[id] = structuredClone(args.p_state);
             return ok({workspace_id:id, updated_at:new Date().toISOString(), updated_by:'지도테스트'});
           case 'get_tactical_shared_projects_v325':
+            if (store.failList) return {data:null,error:{message:'unavailable'}};
             return ok(store.records.filter(item => item.workspace_id === id));
           case 'get_tactical_shared_project_v325':
             return ok(store.records.find(item => item.workspace_id === id && item.id === args.p_project_id));

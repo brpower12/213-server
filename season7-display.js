@@ -220,10 +220,11 @@
   function season7LabelSpace(target,T,cs){
     if(season7Reservations.has(target))return season7Reservations.get(target);
     const markers=season7WorldMarkers(T,cs,target===ctx?1:cs/CELL*.65);
-    const boxes=[],obstacles=[];
+    const boxes=[],obstacles=[],landmarks=[];
     for(const m of markers){
       const bounds=season7MarkerBox(m);
       boxes.push(bounds);
+      if(m.cell.poi==='gate'||m.cell.poi==='season7_crystal')landmarks.push(bounds);
       // On a large post the space beside the narrower roof is still clear.
       if(!m.miniPost&&(m.cell.poi==='outpost'||m.cell.poi==='outpost_faction')){
         const unit=m.size/23;
@@ -240,19 +241,97 @@
       const b=worldLabelMetrics(target,label,T,cs/CELL);
       boxes.push(b);obstacles.push(b);
     }
-    const space={boxes,obstacles,left,top,side};
+    const space={boxes,obstacles,landmarks,left,top,side};
     season7Reservations.set(target,space);
     return space;
   }
 
-  // Every painted square owns one small tag, independent of its neighbours.
-  // Keep its anchor in world space even when the viewport cuts through a tile.
+  function season7CenterName(target,name,x,y,cs,boxes,landmarks){
+    // Keep the badge centred in the usable part of this square. A vertical
+    // gate covers part of its bank and a crystal can cover either corner.
+    const gap=cs*.026;
+    let left=x+gap,right=x+cs-gap,top=y+gap,bottom=y+cs-gap;
+    for(const b of landmarks){
+      const r=b.x+b.w,d=b.y+b.h;
+      if(r<x||d<y||b.x>x+cs||b.y>y+cs)continue;
+      if(d<=y+cs*.43)top=Math.max(top,d+gap);
+      else if(b.y>=y+cs*.57)bottom=Math.min(bottom,b.y-gap);
+      else if(r<=x+cs*.43)left=Math.max(left,r+gap);
+      else if(b.x>=x+cs*.57)right=Math.min(right,b.x-gap);
+      else if(b.y-y>=cs*.22)bottom=Math.min(bottom,b.y-gap);
+    }
+    const characters=Array.from(name);
+    const split=characters.length>5?Math.ceil(characters.length/2):0;
+    const lines=split?[characters.slice(0,split).join(''),characters.slice(split).join('')]:[name];
+    const ratio=clamp(+S.season7NameSize||100,60,150)/100;
+    const font=Math.min(Math.max(cs*.22,bottom-top)/(lines.length+.25),cs*(split ? .32 : .52),
+      cs*(split ? .24 : .36)*ratio,target===ctx?34*ratio:Infinity);
+    target.font='820 '+font+'px "Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif';
+    const width=Math.min(right-left,Math.max(...lines.map(line=>target.measureText(line).width))+font*.43);
+    const height=font*(lines.length+.25);
+    const cx=clamp(x+cs/2,left+width/2,right-width/2),cy=clamp(y+cs/2,top+height/2,bottom-height/2);
+    target.fillStyle='rgba(10,29,24,.90)';
+    roundRectPath(target,cx-width/2,cy-height/2,width,height,font*.24);target.fill();
+    target.fillStyle='#fffdf4';
+    lines.forEach((line,i)=>target.fillText(line,cx,cy+font*(i+(1-lines.length)/2+.045),width-font*.26));
+    boxes.push({x:cx-width/2,y:cy-height/2,w:width,h:height});
+  }
+
+  // Plan positions are cells, independent of camera position and export scale.
+  function season7PlanMarks(target,T,cs){
+    const [left,top]=T(0,0),side=cs*GRID;
+    target.save();
+    target.beginPath();target.rect(left,top,side,side);target.clip();
+    target.textAlign='center';target.textBaseline='middle';
+    target.lineJoin='round';target.lineCap='round';
+    for(const [key,note] of Object.entries(S.season7Plans||{})){
+      if(!note||!/^\d{1,2},\d{1,2}$/.test(key))continue;
+      const [col,row]=key.split(',').map(Number);
+      if(col>=GRID||row>=GRID)continue;
+      const color=S.allies.find(a=>a.id===note.ally)?.color||'#ffcd73';
+      const size=clamp(+note.size||18,10,44)/44;
+      const fs=Math.min(cs*size,target===ctx?64:Infinity);
+      const text=String(note.text||'').slice(0,28).trim();
+      const cx=left+(col+.5)*cs,cy=top+(row+.5)*cs;
+      const icon=note.kind!=='text';
+      const r=Math.min(text?cs*.26:cs*.44,fs*.91);
+      if(icon){
+        target.save();target.translate(cx,cy);target.scale(r,r);
+        target.fillStyle='#132622';target.strokeStyle=color;target.lineWidth=.13;
+        target.beginPath();target.arc(0,0,.92,0,2*Math.PI);target.fill();target.stroke();
+        target.strokeStyle=target.fillStyle='#fffbea';target.lineWidth=.12;
+        if(note.kind==='flag'){
+          target.beginPath();target.moveTo(-.35,.52);target.lineTo(-.35,-.53);target.stroke();
+          target.beginPath();target.moveTo(-.32,-.52);target.lineTo(.56,-.22);target.lineTo(-.32,.12);target.fill();
+        }else if(note.kind==='shield'){
+          target.beginPath();target.moveTo(0,-.54);target.lineTo(.45,-.35);
+          target.quadraticCurveTo(.5,.27,0,.57);target.quadraticCurveTo(-.5,.27,-.45,-.35);
+          target.closePath();target.stroke();
+        }else{
+          target.beginPath();target.arc(0,0,.48,0,2*Math.PI);target.stroke();
+          target.beginPath();target.arc(0,0,.17,0,2*Math.PI);target.fill();
+          for(let i=0;i<4;i++){target.rotate(Math.PI/2);target.beginPath();target.moveTo(0,.4);target.lineTo(0,.68);target.stroke();}
+        }
+        target.restore();
+      }
+      if(!text)continue;
+      target.font='780 '+fs+'px "Pretendard Variable",Pretendard,sans-serif';
+      const w=Math.min(side-.2*cs,target.measureText(text).width+fs*.95),h=fs*1.44;
+      const tx=clamp(cx,left+w/2+cs*.05,left+side-w/2-cs*.05);
+      const dy=r+h/2+fs*.06;
+      const ty=icon?cy+(cy+dy+h/2>top+side?-dy:dy):clamp(cy,top+h/2,top+side-h/2);
+      season7NameChip(target,text,tx,ty,w,fs,color);
+    }
+    target.restore();
+  }
+
   function season7TerritoryNames(target,T,cs){
     const territory=Object.entries(S.territory||{});
     if(!territory.length)return;
     const screen=target===ctx;
     const codes=season7TerritoryCodes(S.allies);
-    const {boxes,left,top,obstacles}=season7LabelSpace(target,T,cs);
+    const names=new Map(S.allies.map(a=>[a.id,a.name.match(/\[([^\]]+)\]/)?.[1]||a.name]));
+    const {boxes,left,top,obstacles,landmarks}=season7LabelSpace(target,T,cs);
     const routes=S.arrows.map(a=>[...T(a.x1,a.y1),...T(a.x2,a.y2)]);
     const size=screen?Math.min(17,cs*.245,Math.max(8,cs*.23)):cs*.23;
     const sizes=[size,size*.83,size*.60];
@@ -265,6 +344,10 @@
       const [col,row]=key.split(',').map(Number);
       const x=left+col*cs,y=top+row*cs;
       if(screen&&(x+cs<=0||y+cs<=0||x>=W||y>=H))continue;
+      if(S.season7TerritoryStyle!=='sites'){
+        season7CenterName(target,names.get(id),x,y,cs,boxes,landmarks);
+        continue;
+      }
       const tile={x,y,w:cs,h:cs};
       const nearby=obstacles.filter(b=>season7BoxesOverlap(tile,b,gap));
       // A gate or a vertex crystal can occupy the exact corner. Slide only
@@ -358,7 +441,7 @@
     replace(/if\(map\.watermark!==false\)drawCreatorWatermark\(/g,'drawCreatorWatermark(');
     replace(/function drawCreatorWatermark\([\s\S]*?\n\}(?=\nfunction label\()/,
       'const season7PatternNames='+JSON.stringify(season7PatternNames)+';\n'+
-      [installMark,season7ValidPattern,season7Grouped,season7TeamStyle,season7PatternSwatch,season7Swatch,season7Texture,season7NameChip,season7LabelSpace,season7TerritoryNames,season7RouteMark]
+      [installMark,season7ValidPattern,season7Grouped,season7TeamStyle,season7PatternSwatch,season7Swatch,season7Texture,season7NameChip,season7LabelSpace,season7CenterName,season7TerritoryNames,season7RouteMark,season7PlanMarks]
         .map(fn=>fn.toString()).join('\n')+'\nconst creatorMark=installMark(),drawCreatorWatermark=creatorMark.draw,season7Reservations=new WeakMap();');
     replace(/if\(event\.data\.type==="nxt-tactical-map:configure"\)\{/,`
     if(event.data.type==='nxt-tactical-map:creator-mark'&&event.source===parent&&event.origin===${JSON.stringify(origin)}){
@@ -379,6 +462,8 @@
     // Paint text after the grid and waterways on both screen and full PNGs.
     replace(/  const siteMarkers=drawSeason7WorldMarkers\((ctx|c),(toScreen|T),cs/g,
       '  season7TerritoryNames($1,$2,cs);\n$&');
+    replace(/drawSeason7SiteLabels\(siteMarkers,cs\);/,'$&\n  season7PlanMarks(ctx,toScreen,cs);');
+    replace(/drawSeason7Names\(c,siteMarkers,scale\*\.65\);/,'$&\n  season7PlanMarks(c,T,cs);');
     replace(/(function drawWorldArrow\([\s\S]*?)(?=  target\.restore\(\);\n\})/,`$1  season7RouteMark(target,a.ally,x1,y1,bx,by,shaft,CELL*scale,T);
 `);
     replace(/const route=\{id:"route-"\+Date\.now\(\)\.toString\(36\),/,`$&

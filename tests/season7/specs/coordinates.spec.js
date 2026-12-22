@@ -109,8 +109,9 @@ test('@coords 새 초소의 중심에 표시되는 게임 좌표와 저장 좌�
   await map.click(map.page.locator('#season7FacilityFinish'));
   const s = await map.state();
   await expect.poll(() => map.page.evaluate(() => {
-    const draft = Object.entries(localStorage).find(([key]) => key.includes('season7-editor-v1:'));
-    return draft && JSON.parse(draft[1]).cells;
+    // The previous session and an imported copy can also exist on this device.
+    const draft = localStorage.getItem('nxt-213-season7-editor-v1:' + encodeURIComponent('지도테스트'));
+    return draft && JSON.parse(draft).cells;
   })).toEqual(s.cells);
   const points = cells.map(([col,row]) => {
     const site = s.cells[[col,row].join(',')];
