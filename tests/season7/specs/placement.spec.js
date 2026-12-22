@@ -145,24 +145,28 @@ async function placeCrossing(map, sites) {
   await map.control('zfit');
 }
 
+async function measureSprites(map) {
+  // Measure the actual rendered sprites without changing selections or view.
+  return map.frame.evaluate(() => {
+    const ctx = document.querySelector('#cv').getContext('2d');
+    const original = ctx.drawImage, icons = [];
+    ctx.drawImage = function(...args) {
+      const [image,x,y,w,h] = args;
+      if (args.length === 5 && image.width === 144 && image.height === 144) icons.push([x+w/2,y+h/2,w*128/144]);
+      return original.apply(this,args);
+    };
+    try { window.__app.draw(); } finally { ctx.drawImage = original; }
+    return icons;
+  });
+}
+
 test('@coords 두 초소와 상회 그림 크기, 기본과 확대에서 칸 중심 고정', async ({ map }) => {
   await placeCrossing(map, [['outpost',8.5,7.5],['outpost_faction',9.5,7.5],['market',10.5,7.5]]);
   const {cells} = await map.state();
   for (const large of [false,true]) {
     if (large) await map.control('season7FacilitySize');
     const {x,y,pitch} = await map.layout();
-    // Measure the actual rendered sprites without changing selections or view.
-    const icons = await map.frame.evaluate(() => {
-      const ctx = document.querySelector('#cv').getContext('2d');
-      const original = ctx.drawImage, icons = [];
-      ctx.drawImage = function(...args) {
-        const [image,x,y,w,h] = args;
-        if (args.length === 5 && image.width === 144 && image.height === 144) icons.push([x+w/2,y+h/2,w*128/144]);
-        return original.apply(this,args);
-      };
-      try { window.__app.draw(); } finally { ctx.drawImage = original; }
-      return icons;
-    });
+    const icons = await measureSprites(map);
     const symbol = pitch*(large ? .79 : .69);
     const post = Math.max(Math.min(16,pitch),symbol*23/18.6);
     for (const [col,size] of [[8.5,post],[9.5,post],[10.5,symbol*.92]]) {
@@ -242,4 +246,116 @@ test('@coords 관문을 회전해도 수로 양쪽 초소와 추출지의 위치
       await expect(scale,dir).toHaveText(name);
     }
   }
+});
+
+async function selectSize(map,col,row) {
+  await map.tap(col,row);
+  const panel = map.frame.locator('#season7MarkerScale');
+  await map.click(panel.locator('summary'));
+  const number = panel.locator('input[type=number]');
+  await expect(number).toBeVisible();
+  return {panel,number,all:panel.locator('#season7MarkerScaleAll')};
+}
+
+test('@coords 크리스털 150%와 160%, 개별 조정, 같은 종류 일괄 적용과 한 번에 복구', async ({map,page}) => {
+  await placeCrossing(map,[['season7_crystal',8,7],['season7_crystal',12,7]]);
+  // Simulate an existing hand-adjusted plan, including two different levels.
+  await map.frame.evaluate(()=>{
+    const {S,draw} = window.__app;
+    for (const col of [7,8,9,10,11,12]) for (const row of [6,7]) {
+      S.cells[[col,row]]={poi:'outpost_faction',size:1,lvl:1,ally:null,markerScale:[9,10].includes(col)?70:95};
+    }
+    S.cells['12,7,v'].lvl=3;
+    draw();
+  });
+  // A real placement records the fixture in undo history.
+  await placeCrossing(map,[['market',10.5,5.5]]);
+  const original = await map.state();
+  const {x,y,pitch} = await map.layout();
+  const measure = async () => {
+    const sprites=await measureSprites(map);
+    return [[8,7],[12,7],[8.5,6.5],[9.5,6.5],[10.5,5.5]].map(([col,row])=>{
+      const sprite = sprites.find(([cx,cy])=>Math.abs(cx-x-col*pitch)<.01 && Math.abs(cy-y-row*pitch)<.01);
+      expect(sprite,'시설 중심 '+col+','+row).toBeDefined();
+      return sprite[2];
+    });
+  };
+  const post = Math.max(Math.min(16,pitch),pitch*.69*23/18.6);
+  const ratio = (pitch-2*Math.min(1.5,pitch*.035))/(post*18/23+pitch*.69);
+  const base = pitch*.69/.86*ratio;
+  const before = await measure();
+  expect(before[0]).toBeCloseTo(base*1.5,3);
+  expect(before[1]).toBeCloseTo(before[0],3);
+  expect(before[2]).toBeCloseTo(post*ratio*.95*.9,3);
+  expect(before[3]).toBeCloseTo(post*.70*.9,3);
+  const {number,panel,all}=await selectSize(map,8,7);
+  await expect(number).toHaveValue('150');
+  await expect(all).toContainText('3개 모두 적용');
+  await expect(all).toBeInViewport({ratio:.99});
+  await expect(panel.locator('input[type=range]')).toHaveAttribute('max','160');
+  await number.fill('161');
+  await map.click(all);
+  expect((await map.state()).cells).toEqual(original.cells);
+  await number.fill('100');
+  await map.click(panel.locator('#season7MarkerScaleApply'));
+  const one = await map.state();
+  expect(one.cells).toEqual({...original.cells,'8,7,v':{...original.cells['8,7,v'],markerScale:100}});
+  const single = await measure();
+  expect(single[0]).toBeCloseTo(base,3);
+  expect(single.slice(1)).toEqual(before.slice(1));
+  await number.fill('160');
+  await map.click(all);
+  const after = await map.state();
+  const expected = structuredClone(original.cells);
+  for (const site of Object.values(expected)) if (site.poi==='season7_crystal') site.markerScale=160;
+  expect(after.cells).toEqual(expected);
+  const both = await measure();
+  expect(both[0]).toBeCloseTo(base*1.6,3);
+  expect(both[1]).toBeCloseTo(both[0],3);
+  expect(both.slice(2)).toEqual(before.slice(2));
+  for (const key of ['territory','walls','arrows','tacticalMaps']) expect(after[key]).toEqual(original[key]);
+  await map.click(panel.locator('summary'));
+  await map.control('s7Undo');
+  expect((await map.state()).cells).toEqual(one.cells);
+  await map.control('s7Redo');
+  expect((await map.state()).cells).toEqual(expected);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await map.open();
+  expect((await map.state()).cells).toEqual(expected);
+  const reopened=await selectSize(map,12,7);
+  await expect(reopened.number).toHaveValue('160');
+  await map.click(reopened.panel.locator('#season7MarkerScaleReset'));
+  await expect(reopened.number).toHaveValue('150');
+  expect((await map.state()).cells['12,7,v']).toEqual(original.cells['12,7,v']);
+});
+
+test('@coords 직선 관문 옆 초소 중심, 크기 일괄 변경 시 초소와 관문 종류 분리', async ({map})=>{
+  await placeCrossing(map,[
+    ['gate',18.5,6,0],['gate',5,9.5,0],['gate',5,11.5,1],
+    ['outpost_faction',18.5,5.5],['outpost_faction',17.5,5.5],
+    ['outpost',4.5,9.5],['outpost',3.5,9.5]
+  ]);
+  const initial = await map.state();
+  const expected = structuredClone(initial.cells);
+  for (const [x,y,name,percent,count] of [[18.5,5.5,'진영 초소',70,7],[4.5,9.5,'초소',70,2],[18.5,6,'진영 관문 I',80,3]]) {
+    const {number,panel,all}=await selectSize(map,x,y);
+    await expect(all).toHaveText(name+' '+count+'개 모두 적용');
+    await number.fill(String(percent));
+    await map.click(all);
+    await map.click(panel.locator('summary'));
+    for (const cell of Object.values(expected)) {
+      if (cell.poi==='outpost_faction'&&name==='진영 초소'||cell.poi==='outpost'&&name==='초소'||
+        cell.poi==='gate'&&cell.sub===name) cell.markerScale=percent;
+    }
+    expect((await map.state()).cells).toEqual(expected);
+    if (name==='진영 관문 I') continue;
+    const {x:ox,y:oy,pitch}=await map.layout(),sprites=await measureSprites(map);
+    const widths = [x,x-1].map(col=>{
+      const sprite=sprites.find(([cx,cy])=>Math.abs(cx-ox-col*pitch)<.01 && Math.abs(cy-oy-y*pitch)<.01);
+      expect(sprite,'관문 옆 칸 중심 '+col+','+y).toBeDefined();
+      return sprite[2];
+    });
+    expect(widths[0]).toBeCloseTo(widths[1],4);
+  }
+  expect((await map.state()).walls).toEqual(initial.walls);
 });

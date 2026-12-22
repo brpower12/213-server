@@ -421,9 +421,13 @@ const season7Thumbs=new Map();
 ${season7Icon.toString()}
 ${drawSeason7Symbol.toString()}
 let season7FacilityScalePreview=null;
+const season7MaxScale=160;
+function season7DefaultScale(cell){
+  return cell.poi==='season7_crystal'&&cell.anchor==='v'?150:100;
+}
 function season7FacilityScalePercent(cell){
   const scale=cell?.markerScale;
-  return Number.isInteger(scale)&&scale>=50&&scale<=150?scale:100;
+  return Number.isInteger(scale)&&scale>=50&&scale<=season7MaxScale?scale:season7DefaultScale(cell);
 }
 // Shrink only the artwork. Keep the space reserved for neighbours, touch
 // targets, and level-only badges on narrow crossings.
@@ -478,6 +482,19 @@ function season7MarkerPairFit(a,b,dx,dy,margin,sizeA,sizeB){
   }
   return fit;
 }
+// The tapered crystal and a centred post meet at their open corners. Allow
+// the crystal to use that space without changing the post's reference size.
+function season7CornerFit(crystal,site,fit,cellSize){
+  if(!crystal.rect.vertex||crystal.cell.poi!=='season7_crystal'||crystal.displaced||
+     site.displaced||site.rect.vertex||site.sharesTile||
+     Math.abs(Math.abs(site.cx-crystal.cx)-cellSize/2)>.01||
+     Math.abs(Math.abs(site.cy-crystal.cy)-cellSize/2)>.01)return fit;
+  if(site.cell.poi==='outpost'||site.cell.poi==='outpost_faction'){
+    crystal.cornerFit=Math.min(crystal.cornerFit??1,fit);
+    return fit*season7MaxScale/100;
+  }
+  return fit;
+}
 // Measure the shared space once using unscaled symbols. A slider change must never
 // free up extra room for a neighbor, even one that has a saved enlargement.
 function fitSeason7Markers(markers,cellSize){
@@ -488,7 +505,7 @@ function fitSeason7Markers(markers,cellSize){
     const a=sorted[i];
     for(let j=i+1;j<sorted.length;j++){
       const b=sorted[j],dx=b.cx-a.cx,dy=b.cy-a.cy;
-      if(dx>1.5*(a.largeSize*a.widthRatio/2+widest)+gap+3)break;
+      if(dx>season7MaxScale/100*(a.largeSize*a.widthRatio/2+widest)+gap+3)break;
       const margin=a.crossing&&a.crossing===b.crossing?cellSize*.014:gap;
       const fit=season7MarkerPairFit(a,b,dx,dy,margin,a.size,b.size);
       const gate=a.rect.edgeDir?a:b,site=gate===a?b:a;
@@ -498,16 +515,26 @@ function fitSeason7Markers(markers,cellSize){
       // building fits in the remaining space on its bank. Free placements and
       // rotated crossings still share the space using their projected shapes.
       const distance=Math.abs(horizontal?dy:dx);
-      const room=2*distance-gate.size*depth-2*margin;
+      const centeredBank=site.bank===gate.key&&!site.displaced;
+      const bankGap=centeredBank?Math.min(margin,cellSize*.018):margin;
+      // At phone widths the minimum post and gate sizes can exceed one
+      // cell together. Reserve a half-cell for the post before fitting it.
+      const available=2*distance-2*bankGap;
+      const gateDepth=gate.size*depth;
+      const cap=centeredBank?Math.min(1,(available-Math.min(cellSize*.51,8.16))/gateDepth):1;
+      const room=available-gateDepth*cap;
       if(fit<1&&gate.rect.edgeDir&&Math.abs(depth-season7GateAcross)<.001&&
-        !site.rect.vertex&&season7IsPointFacility(site.cell)&&room>=Math.min(16,cellSize*.58)&&
+        !site.rect.vertex&&season7IsPointFacility(site.cell)&&room>=(centeredBank?cellSize*.4:Math.min(16,cellSize*.58))&&
         Math.abs(horizontal?dx:dy)<.01&&(site.bank===gate.key||Math.abs(distance-cellSize/2)<.01)){
         const extent=site.size*(horizontal?site.heightRatio:site.widthRatio);
-        gate.limit=Math.min(gate.limit,1);
-        site.limit=Math.min(site.limit,room/extent);
+        gate.limit=Math.min(gate.limit,cap);
+        if(centeredBank){
+          // A custom 70% post already fits. Limit only what would touch the gate.
+          site.bankLimit=Math.min(site.bankLimit??Infinity,room/(horizontal?site.heightRatio:site.widthRatio));
+        }else site.limit=Math.min(site.limit,room/extent);
       }else{
-        a.limit=Math.min(a.limit,fit);
-        b.limit=Math.min(b.limit,fit);
+        a.limit=Math.min(a.limit,season7CornerFit(a,b,fit,cellSize));
+        b.limit=Math.min(b.limit,season7CornerFit(b,a,fit,cellSize));
       }
       if(season7LargeFacilities){
         const largeFit=season7MarkerPairFit(a,b,dx,dy,margin,a.largeSize,b.largeSize);
@@ -520,10 +547,15 @@ function fitSeason7Markers(markers,cellSize){
     const large=season7LargeFacilities&&marker.largeLimit>=1;
     const limit=Math.max(.001,large?marker.largeLimit:marker.limit);
     const base=large?marker.largeSize:marker.size;
-    const requested=Math.min(1,limit)*marker.percent/100;
+    const requested=Math.min(marker.cornerFit??1,limit)*marker.percent/100;
     marker.scaleLimited=requested>limit;
     marker.hitSize=base*Math.min(limit,requested);
     marker.size=marker.miniPost?marker.hitSize:season7IconSize(marker.cell.poi,marker.hitSize);
+    if(marker.bankLimit!==undefined){
+      if(marker.size>marker.bankLimit)marker.scaleLimited=true;
+      marker.size=Math.min(marker.size,marker.bankLimit);
+      marker.hitSize=Math.min(marker.hitSize,marker.bankLimit);
+    }
   }
 }
 // Reserve the original tile for a point, the edge midpoint for a straight
@@ -558,9 +590,11 @@ function season7PositionSites(markers,cs){
         if(bank?.length!==1||season7SiteOffset(bank[0].cell))continue;
         const site=bank[0];
         if(site.bank)continue;
+        site.bank=gate.key;
+        if(site.cell.poi==='outpost'||site.cell.poi==='outpost_faction')continue;
         if(horizontal)site.cy+=Math.sign(site.cy-gate.cy)*cs*.12;
         else site.cx+=Math.sign(site.cx-gate.cx)*cs*.12;
-        site.displaced=true;site.bank=gate.key;
+        site.displaced=true;
       }
       continue;
     }
@@ -635,8 +669,8 @@ function season7PositionSites(markers,cs){
       2*(halfH-Math.abs(m.cy-slot.cy))/m.heightRatio);
     m.size=Math.min(m.size,maxSize);
     m.largeSize=Math.min(m.largeSize,maxSize);
-    m.limit=Math.min(1.5,maxSize/m.size);
-    m.largeLimit=Math.min(1.5,maxSize/m.largeSize);
+    m.limit=Math.min(season7MaxScale/100,maxSize/m.size);
+    m.largeLimit=Math.min(season7MaxScale/100,maxSize/m.largeSize);
   }
 }
 // Reuse collision layout across panning, hover and hit tests. Export has

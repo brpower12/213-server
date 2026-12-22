@@ -230,120 +230,100 @@
     return space;
   }
 
-  // One label per connected holding. Prefer the center, then the upper left.
-  // A narrow holding may borrow empty grass, never another team's territory.
+  // Keep one label wholly inside each connected holding, including concave
+  // boundaries. At fit use the same short tags as the toolbar legend.
   function season7TerritoryNames(target,T,cs){
     const teams=new Map(S.allies.map(team=>[team.id,team]));
     const keys=new Set(Object.keys(S.territory||{}).filter(k=>teams.has(S.territory[k])));
     if(!keys.size)return;
+    const codes=season7TerritoryCodes(S.allies);
     const {boxes,left,top,side}=season7LabelSpace(target,T,cs);
     const routes=S.arrows.map(a=>[...T(a.x1,a.y1),...T(a.x2,a.y2)]);
-    const screen=target===ctx;
-    const ideal=screen?clamp(cs*.40,13,36):cs*.58;
-    const minimum=screen?Math.min(ideal,Math.max(12,cs*.26)):cs*.48;
-    const gap=Math.min(cs*.025,ideal*.14);
+    const screen=target===ctx,fit=screen&&S.view.scale<=season7FitScale(W,H)*1.01;
     const x0=screen?Math.max(0,left):left,y0=screen?Math.max(0,top):top;
     const x1=screen?Math.min(W,left+side):left+side,y1=screen?Math.min(H,top+side):top+side;
     const cellKey=(x,y)=>x+','+y;
     target.save();
-    target.font='780 '+ideal+'px "Pretendard Variable",Pretendard,sans-serif';
     while(keys.size){
       const first=keys.values().next().value,team=teams.get(S.territory[first]);
       const queue=[first],cells=[];
       keys.delete(first);
-      let ax=0,ay=0;
       for(const key of queue){
         const [x,y]=key.split(',').map(Number);
         const px=left+x*cs,py=top+y*cs;
-        if(px<x1&&px+cs>x0&&py<y1&&py+cs>y0){
-          cells.push([px,py]);ax+=px+cs/2;ay+=py+cs/2;
-        }
+        if(px<x1&&px+cs>x0&&py<y1&&py+cs>y0)cells.push([px,py]);
         for(const next of [cellKey(x+1,y),cellKey(x-1,y),cellKey(x,y+1),cellKey(x,y-1)]){
           if(keys.has(next)&&S.territory[next]===team.id){keys.delete(next);queue.push(next);}
         }
       }
       if(!cells.length)continue;
-      ax/=cells.length;ay/=cells.length;
-      const em=target.measureText(team.name).width/ideal+.86;
+      // Try corners first, then the clear strips between rows or columns
+      // of posts. A hidden badge is preferable to hiding a neighbouring tile.
+      cells.sort(([x,y],[u,v])=>x+y-u-v||y-v);
       let best=null;
-      // Include the largest size fitting one square. A zoomed-in outpost
-      // should not force its neighbour straight back to the minimum size.
-      const single=clamp((cs-2*gap)/em,minimum,ideal);
-      for(const font of new Set([ideal,single,minimum])){
-        const w=Math.min(em*font,Math.max(2*cs-4*gap,em*font*.80)),h=font*1.32;
-        if(w+2*gap>x1-x0||h+2*gap>y1-y0)continue;
-        function consider(x,y,pin=null){
-          const gutter=pin&&screen;
-          const cx=clamp(x,(gutter?0:x0)+w/2+gap,(gutter?W:x1)-w/2-gap);
-          const cy=clamp(y,(gutter?0:y0)+h/2+gap,(gutter?H:y1)-h/2-gap);
-          const box={x:cx-w/2,y:cy-h/2,w,h};
-          const col=Math.floor((cx-left)/cs),row=Math.floor((cy-top)/cs);
-          if(!pin&&S.territory[cellKey(col,row)]!==team.id)return;
-          let score=Math.hypot(cx-ax,cy-ay)/cs+(ideal-font)/ideal*4;
-          if(best&&score>=best.score)return;
-          let outside=false;
-          for(let i=Math.floor((box.x-left)/cs);i<=(box.x+w-left)/cs;i++){
-            for(let j=Math.floor((box.y-top)/cs);j<=(box.y+h-top)/cs;j++){
-              const id=S.territory[cellKey(i,j)];
-              if(id&&id!==team.id)return;
-              if(!id)outside=true;
+      for(const compact of fit?[true]:[false,true]){
+        const text=compact?codes.get(team.id):team.name;
+        const ideal=screen?clamp(cs*.44,13,compact?24:36):cs*.56;
+        const min=screen?(compact?clamp(cs*.4,10,12):12):cs*(compact ? .36:.48);
+        const sizes=new Set([ideal,clamp(cs*.36,min,ideal)]);
+        if(!compact&&screen){
+          target.font='780 '+ideal+'px "Pretendard Variable",Pretendard,sans-serif';
+          const em=target.measureText(text).width/ideal+.95;
+          sizes.add(clamp(cs*.89/em,min,ideal));
+          sizes.add(clamp(cs*.24,min,ideal));
+          sizes.add(clamp(cs*.15,min,ideal));
+        }
+        sizes.add(min);
+        for(const font of [...sizes].sort((a,b)=>b-a)){
+          target.font='780 '+font+'px "Pretendard Variable",Pretendard,sans-serif';
+          const natural=target.measureText(text).width;
+          const w=compact?Math.max(font*1.04,natural+font*.32):natural+font*.95;
+          const narrow=compact&&font<=11&&cs<18.5&&/^[A-Z0-9]+$/.test(text);
+          const h=compact?font*(narrow ? .86:font<=11?1:1.12):font*1.32;
+          const pad=Math.min(cs*.05,font*.22),gap=cs*(compact ? .009:.02);
+          if(w+2*gap>x1-x0||h+2*gap>y1-y0)continue;
+          function consider(x,y){
+            const bx=clamp(x,x0+gap,x1-gap-w),by=clamp(y,y0+gap,y1-gap-h);
+            const score=bx+by;
+            if(best&&score>=best.score)return;
+            const lastX=Math.floor((bx+w-left)/cs),lastY=Math.floor((by+h-top)/cs);
+            for(let i=Math.floor((bx-left)/cs);i<=lastX;i++){
+              for(let j=Math.floor((by-top)/cs);j<=lastY;j++){
+                if(S.territory[cellKey(i,j)]!==team.id)return;
+              }
             }
+            const box={x:bx,y:by,w,h};
+            if(boxes.some(b=>season7BoxesOverlap(box,b,gap)))return;
+            const cx=bx+w/2,cy=by+h/2;
+            if(routes.some(line=>seg(cx,cy,...line)<Math.hypot(w,h)/2+cs*.12))return;
+            best={box,score};
           }
-          if(outside)score+=GRID*2;
-          if(pin){
-            pin.endX=clamp(pin.x,box.x,box.x+w);
-            pin.endY=clamp(pin.y,box.y,box.y+h);
-            const length=Math.hypot(pin.x-pin.endX,pin.y-pin.endY);
-            if(length<cs*.22||length>cs*.8)return;
-            const line={x:Math.min(pin.x,pin.endX),y:Math.min(pin.y,pin.endY),
-              w:Math.abs(pin.x-pin.endX),h:Math.abs(pin.y-pin.endY)};
-            if(boxes.some(b=>season7BoxesOverlap(line,b,font*.13)))return;
-            score+=GRID*4;
-          }
-          if(best&&score>=best.score)return;
-          if(boxes.some(b=>season7BoxesOverlap(box,b,gap)))return;
-          if(routes.some(line=>seg(cx,cy,...line)<Math.hypot(w,h)/2+cs*.12))return;
-          best={cx,cy,w,font,score,box,pin};
-        }
-        consider(ax,ay);
-        for(const [x,y] of cells){
-          if(best?.score===0)break;
-          consider(x+cs/2,y+cs/2);
-          if(w>cs){
-            consider(x+gap+w/2,y+cs/2);
-            consider(x+cs-gap-w/2,y+cs/2);
-            consider(x+cs*.1,y+cs/2);
-            consider(x+cs*.9,y+cs/2);
-          }
-          consider(x+gap+w/2,y+gap+h/2);
-          consider(x+cs-gap-w/2,y+cs-gap-h/2);
-        }
-        // A gate can leave less than one line of clear space in a single
-        // square. Point back to that square from the closest empty margin.
-        if(!best&&font===minimum){
           for(const [x,y] of cells){
-            const mx=x+cs/2,my=y+cs/2;
-            for(const dir of [1,-1]){
-              consider(mx+dir*(w/2+cs*.65),my,{x:mx,y:my});
-              consider(mx,my-dir*(h/2+cs*.65),{x:mx,y:my});
-            }
+            if(best&&x+y>=best.score)break;
+            consider(x+pad,y+pad);
+            consider(x+cs-w-pad,y+pad);
+            consider(x+pad,y+cs-h-pad);
+            consider(x+cs-w-pad,y+cs-h-pad);
+            consider(x+pad,y+cs-h/2);
+            consider(x+cs-w-pad,y+cs-h/2);
+            consider(x+cs-w/2,y+pad);
+            consider(x+cs-w/2,y+cs-h-pad);
+            consider(x+cs-w/2,y+cs-h/2);
+            consider(x+(cs-w)/2,y+(cs-h)/2);
           }
+          if(!best)continue;
+          const {x,y}=best.box;
+          if(compact){
+            target.fillStyle='#0b1d1a';
+            roundRectPath(target,x,y,w,h,h*.2);target.fill();
+            target.fillStyle='#fffcf4';
+            target.textAlign='center';target.textBaseline='middle';
+            target.fillText(text,x+w/2,y+h/2+font*.04,w-font*.25);
+          }else season7NameChip(target,text,x+w/2,y+h/2,w,font,team.color,true);
+          boxes.push(best.box);
+          break;
         }
-        if(best?.score===0)break;
-      }
-      if(best){
-        const {cx,cy,w,font,pin}=best;
-        if(pin){
-          target.save();
-          target.strokeStyle='#102320';target.lineWidth=font*.24;
-          target.beginPath();target.moveTo(pin.x,pin.y);target.lineTo(pin.endX,pin.endY);target.stroke();
-          target.strokeStyle=team.color;target.lineWidth=font*.10;target.stroke();
-          target.fillStyle=team.color;target.strokeStyle='#102320';
-          target.beginPath();target.arc(pin.x,pin.y,font*.17,0,Math.PI*2);target.fill();target.stroke();
-          target.restore();
-        }
-        season7NameChip(target,team.name,cx,cy,w,font,team.color,true);
-        boxes.push(best.box);
+        if(best)break;
       }
     }
     target.restore();

@@ -12,7 +12,7 @@ async function watchText(map, trackSizes = []) {
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
       if (trackSizes.includes(text)) {
         const font = Number(this.font.match(/([\d.]+)px/)[1]);
-        window.drawnText.push({ text, font, screen: this.canvas.id === 'cv', x:args[0], y:args[1] });
+        window.drawnText.push({ text, font, screen: this.canvas.id === 'cv', x:args[0], y:args[1], width:args[2] });
       } else if (['213 NXT / 부앙(Bu-ang)', 'NXT', 'AST'].includes(text)) {
         window.drawnText.push({ text, screen: this.canvas.id === 'cv', level: Math.round(this.globalAlpha * 100) });
       }
@@ -122,7 +122,7 @@ test('@coords 같은 진영 색상의 NXT, AST / 무늬, 구역명, PNG, 두 지
   await expect(peers.nth(1)).toContainText('사선');
   await map.click(peers.first());
   await expect(team).toHaveValue(a.id);
-  await watchText(map);
+  await watchText(map,['N','A']);
   await map.click(page.locator('#season7PaintToggle'));
   for (const x of [2,3,4]) await map.tap(x + .5, 8.5);
   await map.click(paintMenu);
@@ -132,14 +132,14 @@ test('@coords 같은 진영 색상의 NXT, AST / 무늬, 구역명, PNG, 두 지
   for (const x of [2,3,4]) await map.tap(x + .5, 9.5);
   await map.click(page.locator('#season7PaintToggle'));
   const legend = page.locator('#season7TerritoryLegend li');
-  await expect(legend).toHaveText(['NXT 3칸','AST 3칸']);
+  await expect(legend).toHaveText(['N NXT 3칸','A AST 3칸']);
   const [first,second] = await legend.locator('i').evaluateAll(nodes =>
     nodes.map(el => [getComputedStyle(el).backgroundColor,getComputedStyle(el).backgroundImage]));
   expect(first[0]).toBe(second[0]);
   expect(first[1]).toBe('none');
   expect(second[1]).toContain('gradient');
   const draw = await drawn(map);
-  expect(draw.map(d=>d.text)).toEqual(expect.arrayContaining(['NXT','AST']));
+  expect(draw.map(d=>d.text)).toEqual(expect.arrayContaining(['N','A']));
   for (const [i,y] of [11.5,13.5].entries()) {
     await map.click(page.locator('#season7QuickArrow'));
     await map.click(page.locator('#season7ArrowChoices button').nth(i));
@@ -263,6 +263,31 @@ test('2진영 노랑 / 등록된 연맹과 기존 점령 칸을 유지하고 한
   expect((await map.state()).territory).toEqual(before.territory);
 });
 
+const tags = {N:'NXT',A:'AST',J:'Jam',J2:'JamF','보':'보라'};
+const namesAndTags = [...Object.keys(tags),...Object.values(tags)];
+async function territoryText(map) {
+  await map.frame.evaluate(()=>{ window.drawnText.length=0; window.__app.draw(); });
+  return (await drawn(map)).filter(item=>namesAndTags.includes(item.text));
+}
+
+// Test every cell touched by the dark backing, including the notch of an
+// L-shaped holding. A correct text anchor alone would miss a hanging edge.
+function checkLabel(item,areas,{x,y,pitch}) {
+  const {font,text,width} = item, compact = Object.hasOwn(tags,text);
+  const w = width + font*(compact ? .25 : .73);
+  const narrow = compact && font<=11 && pitch<18.5 && /^[A-Z0-9]+$/.test(text);
+  const h = font*(compact ? (narrow ? .86 : font<=11 ? 1 : 1.12) : 1.32);
+  const left = item.x - (compact ? 0 : font*.1) - w/2;
+  const top = item.y - font*(compact ? .04 : .045) - h/2;
+  const cells = areas[tags[text]||text];
+  for (let i=Math.floor((left-x)/pitch); i<=Math.floor((left+w-x)/pitch); i++) {
+    for (let j=Math.floor((top-y)/pitch); j<=Math.floor((top+h-y)/pitch); j++) {
+      expect(cells,text+' 영역 밖 '+i+','+j).toContainEqual([i,j]);
+    }
+  }
+  return {left,top,w,h};
+}
+
 test('@coords 관문 위 점령 칸, 2진영 네 연맹과 다른 진영의 이름 / 맞춤, 축소, 확대, PNG', async ({map,page}) => {
   const menu = () => map.click(page.locator('#season7PaintMenu > summary'));
   const original = await map.state();
@@ -284,18 +309,17 @@ test('@coords 관문 위 점령 칸, 2진영 네 연맹과 다른 진영의 이�
     await menu();
   }
   await menu();
-  await watchText(map,names);
-  const read = async () => {
-    await map.frame.evaluate(()=>{ window.drawnText.length=0; window.__app.draw(); });
-    return (await drawn(map)).filter(item=>names.includes(item.text));
-  };
+  await watchText(map,namesAndTags);
   for (const control of ['zfit','zout']) {
     await map.control(control);
-    const labels = await read();
-    expect(labels.map(item=>item.text).sort()).toEqual(names);
-    for (const item of labels) expect(item.font).toBeGreaterThanOrEqual(12);
+    const labels = await territoryText(map);
+    expect(labels.map(item=>item.text).sort()).toEqual(Object.keys(tags).sort());
     const {x,y,pitch} = await map.layout();
-    const ast = labels.find(item=>item.text==='AST');
+    for (const item of labels) {
+      expect(item.font).toBeGreaterThanOrEqual(map.touch ? 10 : 12);
+      checkLabel(item,areas,{x,y,pitch});
+    }
+    const ast = labels.find(item=>item.text==='A');
     expect((ast.x-x)/pitch).toBeGreaterThan(15);
     expect((ast.x-x)/pitch).toBeLessThan(18);
     expect((ast.y-y)/pitch).toBeGreaterThan(12);
@@ -303,9 +327,86 @@ test('@coords 관문 위 점령 칸, 2진영 네 연맹과 다른 진영의 이�
   }
   await map.control('zfit');
   for (let step=0; step<6; step++) await map.control('zin');
-  expect((await read()).find(item=>item.text==='Jam').font).toBeGreaterThan(15);
-  const output = (await save(map)).filter(item=>names.includes(item.text));
-  expect(output.map(item=>item.text).sort()).toEqual(names);
-  for (const item of output) expect(item.font).toBeGreaterThanOrEqual(44*6*.48);
+  const zoomed = await territoryText(map);
+  const layout = await map.layout();
+  for (const item of zoomed) checkLabel(item,areas,layout);
+  expect(zoomed.find(item=>item.text==='Jam').font).toBeGreaterThan(15);
+  const output = (await save(map)).filter(item=>namesAndTags.includes(item.text));
+  expect(output.map(item=>tags[item.text]||item.text).sort()).toEqual(names);
+  for (const item of output) {
+    expect(item.font).toBeGreaterThanOrEqual(44*6*(tags[item.text] ? .36 : .48));
+    checkLabel(item,areas,{x:18,y:18,pitch:264});
+  }
   expect((await map.state()).cells).toEqual(original.cells);
+});
+
+test('@coords 초소가 가득 찬 점령지 안쪽 약자와 고화질 저장, 다른 칸으로 밀리지 않음', async ({map,page})=>{
+  await map.click(page.locator('#season7PaintMenu > summary'));
+  await map.click(page.locator('#season7FactionTwo'));
+  await map.click(page.locator('#season7PaintMenu > summary'));
+  const areas = {JamF:[[14,0],[14,1],[14,2]], Jam:[[15,0],[15,1],[15,2]],
+    NXT:[[18,0],[18,1],[18,2]], AST:[[19,0],[19,1],[19,2]]};
+  await map.frame.evaluate(areas=>{
+    const {S,draw}=window.__app;
+    for (const [name,tiles] of Object.entries(areas)) {
+      const team=S.allies.find(a=>a.name===name);
+      for (const [x,y] of tiles) {
+        S.territory[[x,y]]=team.id;
+        S.cells[[x,y]]={poi:'outpost_faction',lvl:1,size:1,ally:null,markerScale:y<2?95:70};
+      }
+    }
+    for (const x of [15,19]) S.cells[[x,1,'v']]={poi:'season7_crystal',anchor:'v',lvl:1,size:1,ally:null};
+    // An isolated, entirely blocked square must not get an external label.
+    S.cells['3,9']={poi:'outpost',lvl:2,size:1,markerScale:145};
+    S.territory['3,9']=S.territory['18,0'];
+    draw();
+  },areas);
+  await map.placement('gate');
+  await map.click(page.locator('#season7FacilityGate button').first());
+  await map.tap(18.5,6);
+  await map.click(page.locator('#season7FacilityFinish'));
+  await map.control('zfit');
+  await expect(page.locator('#season7TerritoryLegend li')).toHaveText(['N NXT 4칸','A AST 3칸','J Jam 3칸','J2 JamF 3칸']);
+  const original=await map.state();
+  await watchText(map,namesAndTags);
+  const results=[[await territoryText(map),await map.layout()]];
+  if (map.touch) {
+    await page.setViewportSize({width:360,height:800});
+    await map.ready();
+    await map.control('zfit');
+    results.push([await territoryText(map),await map.layout()]);
+  }
+  const exported=(await save(map)).filter(item=>namesAndTags.includes(item.text));
+  for (const [list,grid] of [...results,[exported,{x:18,y:18,pitch:264}]]) {
+    expect(list.map(item=>item.text).sort()).toEqual(['A','J','J2','N']);
+    for (const item of list) {
+      const box=checkLabel(item,areas,grid);
+      expect(item.font).toBeGreaterThanOrEqual(item.screen ? (map.touch ? 10 : 12) : .36*264);
+      const left=(box.left-grid.x)/grid.pitch,top=(box.top-grid.y)/grid.pitch;
+      const right=left+box.w/grid.pitch,bottom=top+box.h/grid.pitch;
+      for (const [x,y] of areas[tags[item.text]]) {
+        // Test against an inscribed 42% square in each post silhouette.
+        expect(left>=x+.71||right<=x+.29||top>=y+.71||bottom<=y+.29).toBeTruthy();
+      }
+      for (const x of [15,19]) {
+        expect(left>=x+.35||right<=x-.35||top>=1.35||bottom<=.65).toBeTruthy();
+      }
+    }
+  }
+  const after=await map.state();
+  for (const field of ['allies','cells','walls','territory','arrows']) expect(after[field]).toEqual(original[field]);
+  if (map.touch) {
+    for (const [width,height] of [[320,640],[568,320]]) {
+      await page.setViewportSize({width,height});
+      await map.ready();
+      const legend=page.locator('#season7TerritoryLegend');
+      expect(await legend.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+      await map.click(map.frame.locator('#season7MarkerScale summary'));
+      const button=map.frame.locator('#season7MarkerScaleAll');
+      await expect(button).toBeVisible();
+      const rect=await button.boundingBox(),stage=await map.stage.boundingBox();
+      expect(rect.y+rect.height).toBeLessThanOrEqual(stage.y+stage.height);
+      await map.click(map.frame.locator('#season7MarkerScale summary'));
+    }
+  }
 });

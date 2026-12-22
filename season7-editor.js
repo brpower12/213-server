@@ -608,9 +608,32 @@ $&
     });
   }
 
+  // Derive tags from the entire roster, so painting a second territory
+  // never renumbers an existing tag. No new fields in saved maps.
+  function season7TerritoryCodes(teams){
+    const codes=new Map(),used=new Set();
+    const preferred={NXT:'N',AST:'A',Jam:'J',JamF:'J2'};
+    for(const {name,team} of season7SecondFaction(teams)){
+      if(!team)continue;
+      codes.set(team.id,preferred[name]);
+      used.add(preferred[name]);
+    }
+    for(const team of teams){
+      if(codes.has(team.id))continue;
+      const tag=team.name.match(/\[([^\]]+)\]/)?.[1]||team.name;
+      const initial=(tag.match(/[\p{L}\p{N}]/u)?.[0]||'?').toUpperCase();
+      let code=initial;
+      for(let i=2;used.has(code);i++)code=initial+i;
+      codes.set(team.id,code);
+      used.add(code);
+    }
+    return codes;
+  }
+
   function adaptTerritory(replace){
     replace(/function cellAt\(sx,sy\)\{/,String.raw`let season7Brush={mode:'',ally:null},season7PaintTap=null;
 ${season7SecondFaction.toString()}
+${season7TerritoryCodes.toString()}
 function season7TeamColor(team,color){
   if(team===season7SelectedTeam()){
     if(S.tacticalRouteColor===team.color)S.tacticalRouteColor=color;
@@ -751,16 +774,19 @@ function cellAt(sx,sy){`);
     for(const owner of Object.values(state?.territory||{}))counts.set(owner,(counts.get(owner)||0)+1);
     const roster=(Array.isArray(state?.allies)?state.allies:[]).filter(team=>team?.name&&color(team.color));
     const teams=season7Grouped(roster.filter(team=>counts.has(team.id)));
-    const summary=teams.map(team=>[paintTeamName(team),team.color,counts.get(team.id),season7TeamStyle(roster,team).pattern]);
+    const codes=season7TerritoryCodes(roster);
+    const summary=teams.map(team=>[paintTeamName(team),team.color,counts.get(team.id),season7TeamStyle(roster,team).pattern,codes.get(team.id)]);
     const signature=JSON.stringify(summary);
     if(legend.dataset.summary===signature)return;
     legend.dataset.summary=signature;
     legend.hidden=!summary.length;
-    legend.replaceChildren(...summary.map(([name,,count],i)=>{
+    legend.replaceChildren(...summary.map(([name,,count,,code],i)=>{
       const item=document.createElement('li'),key=document.createElement('i');
       season7Swatch(key,roster,teams[i]);
       key.setAttribute('aria-hidden','true');
-      item.append(key,document.createTextNode(`${name} ${count}칸`));
+      const badge=document.createElement('b');
+      badge.textContent=code;
+      item.append(key,badge,document.createTextNode(` ${name} ${count}칸`));
       return item;
     }));
   }

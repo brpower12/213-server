@@ -37,6 +37,7 @@
       .season7-local #season7MarkerScaleNumber{box-sizing:border-box;width:62px;height:44px;padding:0 3px;border-radius:6px;border:1px solid #86907e;background:#17221d;color:#fff1c8;font-size:16px;text-align:center;font-variant-numeric:tabular-nums}
       .season7-local #season7MarkerScaleNumber:invalid{border-color:#e99484}
       .season7-local #season7MarkerScale #season7MarkerScaleApply{border-color:#ad9063;background:#393327;color:#f4dca8}
+      .season7-local #season7MarkerScale #season7MarkerScaleAll{grid-column:1/-1;border-color:#669b8e;background:#213f38;color:#c6f6e9}
       .season7-local #season7MarkerScale :is(summary,input,button):focus-visible{outline:2px solid #d8bb82;outline-offset:2px}
       @media(max-width:760px){
         .season7-local .season7-marker-scale-panel{
@@ -45,6 +46,13 @@
         .season7-local #season7MarkerScaleName{display:none}
         .season7-local #season7MarkerScale button{min-width:44px;padding-inline:5px;white-space:nowrap}
         .season7-local #season7MarkerScaleNumber{width:58px}
+      }
+      @media(min-width:480px) and (max-width:760px) and (max-height:320px){
+        .season7-local.season7-overview .season7-marker-tools:has(#season7MarkerScale[open]){top:1px}
+        .season7-local .season7-marker-scale-panel{
+          top:calc(100% + 1px);grid-auto-flow:column;width:min(550px,calc(100vw - 24px));padding:2px
+        }
+        .season7-local #season7MarkerScale #season7MarkerScaleAll{grid-column:auto}
       }
     </style></head>`);
     replace(/(<div class="tools" id="tools">)/,
@@ -58,11 +66,12 @@
             <summary>표식 크기</summary>
             <div class="season7-marker-scale-panel">
               <label id="season7MarkerScaleName" for="season7MarkerScaleRange"></label>
-              <input id="season7MarkerScaleRange" type="range" min="50" max="150" step="1" value="100" aria-label="표식 크기">
-              <label class="season7-scale-value"><input id="season7MarkerScaleNumber" type="number" min="50" max="150" step="1" inputmode="numeric" enterkeyhint="done" required value="100" aria-label="표식 크기 백분율" title="50~150% 정수 입력">%</label>
+              <input id="season7MarkerScaleRange" type="range" min="50" max="160" step="1" value="100" aria-label="표식 크기">
+              <label class="season7-scale-value"><input id="season7MarkerScaleNumber" type="number" min="50" max="160" step="1" inputmode="numeric" enterkeyhint="done" required value="100" aria-label="표식 크기 백분율" title="50~160% 정수 입력">%</label>
               <output id="season7MarkerScaleOutput" for="season7MarkerScaleRange season7MarkerScaleNumber" hidden>100%</output>
               <button id="season7MarkerScaleReset" type="button">기본 크기</button>
               <button id="season7MarkerScaleApply" type="button">적용</button>
+              <button id="season7MarkerScaleAll" type="button" hidden></button>
             </div>
           </details>
         </div>`);
@@ -106,6 +115,7 @@ const season7MarkerScaleNumber=document.getElementById("season7MarkerScaleNumber
 const season7MarkerScaleMenu=document.getElementById("season7MarkerScale");
 const season7MarkerScaleName=document.getElementById("season7MarkerScaleName");
 const season7MarkerScaleRange=document.getElementById("season7MarkerScaleRange");
+const season7MarkerScaleAll=document.getElementById("season7MarkerScaleAll");
 const season7MarkerScaleOutput=document.getElementById("season7MarkerScaleOutput");
 let season7MarkerScaleTarget=null;
 function season7EditableMarker(){
@@ -178,6 +188,11 @@ function closeSeason7MarkerScale(){
   season7MarkerScaleMenu.open=false;
   clearSeason7MarkerScalePreview();
 }
+function season7ScaleGroup(cell){
+  const subtype=item=>item.sub||POI_BY.gate.sub[0];
+  return Object.values(S.cells).filter(other=>other.poi===cell.poi&&
+    (cell.poi!=="gate"||subtype(other)===subtype(cell)));
+}
 function updateSeason7MarkerScale(){
   const cell=season7EditableMarker(),overview=document.body.classList.contains("season7-overview");
   if(season7MarkerScaleTarget?.cell!==cell||season7MarkerScaleTarget?.key!==selKey||season7MarkerScaleTarget?.overview!==overview){
@@ -205,26 +220,38 @@ function updateSeason7MarkerScale(){
     season7MarkerScaleName.textContent=name;
     season7MarkerScaleRange.setAttribute("aria-label",name+" 표식 크기");
   }
+  if(season7MarkerScaleMenu.open){
+    const count=season7ScaleGroup(cell).length;
+    season7MarkerScaleAll.hidden=count<2;
+    const text=name+" "+count+"개 모두 적용";
+    if(season7MarkerScaleAll.textContent!==text)season7MarkerScaleAll.textContent=text;
+  }
   if(!season7FacilityScalePreview)season7ShowMarkerScale(season7FacilityScalePercent(cell));
 }
 function activeSeason7MarkerScale(){
   const cell=season7EditableMarker();
   return season7MarkerScaleMenu.open&&cell&&season7MarkerScaleTarget?.cell===cell&&season7MarkerScaleTarget.key===selKey?cell:null;
 }
-function saveSeason7MarkerScale(percent){
+function saveSeason7MarkerScale(percent,all=false){
   const cell=activeSeason7MarkerScale();
-  if(!cell||!Number.isInteger(percent)||percent<50||percent>150)return;
-  const next=percent===100?undefined:percent,hadPreview=!!season7FacilityScalePreview;
+  if(!cell||!Number.isInteger(percent)||percent<50||percent>season7MaxScale)return;
+  const group=all?season7ScaleGroup(cell):[cell],hadPreview=!!season7FacilityScalePreview;
   season7FacilityScalePreview=null;
   season7ShowMarkerScale(percent);
-  if(cell.markerScale===next){if(hadPreview)draw();return;}
-  if(next===undefined)delete cell.markerScale;
-  else cell.markerScale=next;
-  historyLastRecordAt=0;commit();historyLastRecordAt=0;
-  if(percent>100){
-    const marker=season7WorldMarkers(toScreen,CELL*S.view.scale).find(item=>item.key===selKey);
-    if(marker&&marker.scaleLimited)toast("칸 경계와 주변 시설에 맞춰 표시 크기를 제한했습니다.");
+  let changed=false;
+  for(const item of group){
+    const next=percent===season7DefaultScale(item)?undefined:percent;
+    if(item.markerScale===next)continue;
+    if(next===undefined)delete item.markerScale;
+    else item.markerScale=next;
+    changed=true;
   }
+  if(!changed){if(hadPreview)draw();if(all)toast("이미 모두 "+percent+"%입니다.");return;}
+  historyLastRecordAt=0;commit();historyLastRecordAt=0;
+  const members=new Set(group);
+  const limited=season7WorldMarkers(toScreen,CELL*S.view.scale).filter(m=>members.has(m.cell)&&m.scaleLimited).length;
+  if(all)toast(group.length+"개에 "+percent+"% 적용"+(limited?" / "+limited+"개는 주변 공간에 맞춰 표시":""));
+  else if(limited)toast("칸 경계와 주변 시설에 맞춰 표시 크기를 제한했습니다.");
 }
 function previewSeason7MarkerScale(percent){
   if(!activeSeason7MarkerScale())return;
@@ -232,16 +259,16 @@ function previewSeason7MarkerScale(percent){
   season7ShowMarkerScale(percent);
   draw();
 }
-function applySeason7ScaleNumber(){
+function applySeason7ScaleNumber(all=false){
   const cell=activeSeason7MarkerScale();
   if(!cell)return;
   if(!season7MarkerScaleNumber.validity.valid){
     clearSeason7MarkerScalePreview();
     season7ShowMarkerScale(season7FacilityScalePercent(cell));
-    toast("50~150 사이의 정수를 입력해 주세요.");
+    toast("50~"+season7MaxScale+" 사이의 정수를 입력해 주세요.");
     return;
   }
-  saveSeason7MarkerScale(season7MarkerScaleNumber.valueAsNumber);
+  saveSeason7MarkerScale(season7MarkerScaleNumber.valueAsNumber,all);
 }
 season7MarkerScaleNumber.addEventListener("focus",()=>season7MarkerScaleNumber.select());
 season7MarkerScaleNumber.addEventListener("input",()=>{
@@ -251,11 +278,18 @@ season7MarkerScaleNumber.addEventListener("input",()=>{
 season7MarkerScaleNumber.addEventListener("keydown",event=>{
   if(event.key==="Enter"){event.preventDefault();applySeason7ScaleNumber();season7MarkerScaleNumber.select();}
 });
-season7MarkerScaleNumber.addEventListener("change",applySeason7ScaleNumber);
-document.getElementById("season7MarkerScaleApply").addEventListener("click",applySeason7ScaleNumber);
+// A number followed by the group button must be a single undoable change.
+season7MarkerScaleNumber.addEventListener("blur",event=>{
+  if(!season7MarkerScaleMenu.contains(event.relatedTarget))applySeason7ScaleNumber();
+});
+document.getElementById("season7MarkerScaleApply").addEventListener("click",()=>applySeason7ScaleNumber());
+season7MarkerScaleAll.addEventListener("click",()=>applySeason7ScaleNumber(true));
 season7MarkerScaleRange.addEventListener("input",()=>previewSeason7MarkerScale(season7MarkerScaleRange.valueAsNumber));
 season7MarkerScaleRange.addEventListener("change",()=>saveSeason7MarkerScale(Number(season7MarkerScaleRange.value)));
-document.getElementById("season7MarkerScaleReset").addEventListener("click",()=>saveSeason7MarkerScale(100));
+document.getElementById("season7MarkerScaleReset").addEventListener("click",()=>{
+  const cell=activeSeason7MarkerScale();
+  if(cell)saveSeason7MarkerScale(season7DefaultScale(cell));
+});
 for(const type of ["pointerdown","pointermove","pointerup","pointercancel","dblclick","wheel","keydown"]){
   season7FocusCluster.addEventListener(type,event=>event.stopPropagation());
   season7MarkerScaleMenu.addEventListener(type,event=>event.stopPropagation());
@@ -266,7 +300,8 @@ season7MarkerScaleRange.addEventListener("pointercancel",()=>{
   clearSeason7MarkerScalePreview();updateSeason7MarkerScale();
 });
 season7MarkerScaleMenu.addEventListener("toggle",()=>{
-  if(!season7MarkerScaleMenu.open){clearSeason7MarkerScalePreview();updateSeason7MarkerScale();}
+  if(!season7MarkerScaleMenu.open)clearSeason7MarkerScalePreview();
+  updateSeason7MarkerScale();
 });
 document.addEventListener("pointerdown",event=>{
   if(season7MarkerScaleMenu.open&&!season7MarkerScaleMenu.contains(event.target)){
