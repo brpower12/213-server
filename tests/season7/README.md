@@ -24,7 +24,8 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | PNG만 검사 | `npm test -- export.spec.js` |
 | AST 공용지도, 권한, 연맹별 배치 게시와 날짜별 점령 기록 | `npm test -- public.spec.js` |
 | 워터마크 1% 저장, 제작자 PIN, 같은 색 6개와 4개 연맹의 무늬 선택 및 복원 | `npm test -- display.spec.js` |
-| 2진영 노랑 지정, 연맹명 크기와 관문 주변의 표시 | `npm test -- display.spec.js --grep '2진영'` |
+| 2진영 색상과 점령 칸별 약자, 초소 주변과 전체 400칸의 PNG 위치 | `npm test -- display.spec.js --grep '2진영\|약자'` |
+| 크리스털 150%와 160%, 같은 종류의 시설 크기 일괄 변경 및 복구 | `npm test -- placement.spec.js --grep '일괄'` |
 | 모바일 상단 두 줄과 하단 도구의 간격, 터치 영역 및 메뉴 | `npm test -- ui.spec.js` |
 | 마지막 실패 항목 재실행 | `npm test -- --last-failed` |
 | 같은 조건으로 3회 반복 | `npm test -- --repeat-each=3` |
@@ -57,7 +58,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 
 | 파일 | 검사 대상 |
 | --- | --- |
-| `specs/display.spec.js` | 진하기 조절과 복원, 제작자 권한, PIN 오류와 승인, 숨김 만료, 같은 색의 영역과 화살표, PNG에 표시되는 이름 |
+| `specs/display.spec.js` | 진하기 조절과 복원, 제작자 권한, PIN 오류와 승인, 숨김 만료, 같은 색의 영역과 화살표, 화면과 PNG의 칸별 약자 |
 | `specs/coordinates.spec.js` | 기본 시설 17곳, 모든 칸 중심, 축별 게임 좌표, 내부 경계의 양옆과 선 위, 화면과 저장값 |
 | `specs/public.spec.js` | AST 첫 화면, 내 작업본 복귀, 게시 취소와 권한 확인, 연맹별 전투 계획 분리, 날짜별 저장과 복원 |
 | `specs/placement.spec.js` | 신전, 관문 7종과 방향, 쉘터, 방주 코어, 대각선 양쪽 초소, 교차점 추출지, 구간 확대와 맞춤 복귀, 개별 삭제와 복원 |

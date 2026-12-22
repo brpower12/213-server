@@ -153,7 +153,11 @@ test('@coords 같은 진영 색상의 NXT, AST / 무늬, 구역명, PNG, 두 지
   });
   expect(before.arrows).toMatchObject([{ally:a.id,color:a.color},{ally:b.id,color:a.color}]);
   const exportText = (await save(map)).map(item => item.text);
-  for (const name of ['NXT','AST']) expect(exportText.filter(text=>text===name)).toHaveLength(2);
+  // Three tile tags per alliance. Arrow captions keep their full names.
+  for (const name of ['NXT','AST']) {
+    expect(exportText.filter(text=>text===name)).toHaveLength(1);
+    expect(exportText.filter(text=>text===name[0])).toHaveLength(3);
+  }
   await page.reload({waitUntil:'domcontentloaded'});
   await map.open();
   const after = await map.state();
@@ -270,22 +274,36 @@ async function territoryText(map) {
   return (await drawn(map)).filter(item=>namesAndTags.includes(item.text));
 }
 
-// Test every cell touched by the dark backing, including the notch of an
-// L-shaped holding. A correct text anchor alone would miss a hanging edge.
-function checkLabel(item,areas,{x,y,pitch}) {
-  const {font,text,width} = item, compact = Object.hasOwn(tags,text);
-  const w = width + font*(compact ? .25 : .73);
-  const narrow = compact && font<=11 && pitch<18.5 && /^[A-Z0-9]+$/.test(text);
-  const h = font*(compact ? (narrow ? .86 : font<=11 ? 1 : 1.12) : 1.32);
-  const left = item.x - (compact ? 0 : font*.1) - w/2;
-  const top = item.y - font*(compact ? .04 : .045) - h/2;
-  const cells = areas[tags[text]||text];
-  for (let i=Math.floor((left-x)/pitch); i<=Math.floor((left+w-x)/pitch); i++) {
-    for (let j=Math.floor((top-y)/pitch); j<=Math.floor((top+h-y)/pitch); j++) {
-      expect(cells,text+' 영역 밖 '+i+','+j).toContainEqual([i,j]);
+// Compare the owner and extent of each individual corner tag, even when
+// adjacent cells have the same owner. All coordinates are in grid units.
+function checkTags(items,areas,{x,y,pitch,box},blockedCorners=[]) {
+  const expected=[];
+  for (const [name,tiles] of Object.entries(areas)) {
+    for (const [col,row] of tiles) {
+      const px=x+col*pitch, py=y+row*pitch;
+      if (box && (px+pitch<=0 || py+pitch<=0 || px>=box.width || py>=box.height)) continue;
+      expected.push([col,row,name]);
     }
   }
-  return {left,top,w,h};
+  const actual=[];
+  const bounds=items.map(item=>{
+    const {font,text,width}=item;
+    const h=font/pitch, w=(width+font*.22)/pitch;
+    const left=(item.x-x)/pitch-w/2, top=(item.y-y)/pitch-h*.54;
+    const col=Math.floor(left),row=Math.floor(top),dx=left-col,dy=top-row;
+    actual.push([col,row,tags[text]]);
+    expect(font).toBeLessThanOrEqual(item.screen ? 17.001 : pitch*.25);
+    expect(h).toBeLessThanOrEqual(.25);
+    expect(w).toBeLessThan(.46);
+    expect(dx+w).toBeLessThan(1);
+    expect(dy+h).toBeLessThan(1);
+    expect(Math.min(dx,dy)).toBeLessThan(.04);
+    const blocked=blockedCorners.includes(col+','+row);
+    expect(Math.max(dx,dy)).toBeLessThan(blocked ? .5 : .04);
+    return {left,top,right:left+w,bottom:top+h};
+  });
+  expect(actual.sort()).toEqual(expected.sort());
+  return bounds;
 }
 
 test('@coords 관문 위 점령 칸, 2진영 네 연맹과 다른 진영의 이름 / 맞춤, 축소, 확대, PNG', async ({map,page}) => {
@@ -299,7 +317,6 @@ test('@coords 관문 위 점령 칸, 2진영 네 연맹과 다른 진영의 이�
     AST:[[15,12],[16,12],[17,12],[15,13],[16,13]], NXT:[[17,13]],
     Jam:[[8,8],[8,9]], JamF:[[1,7],[2,7],[3,7]], '보라':[[17,11],[18,11],[19,11]]
   };
-  const names = Object.keys(areas).sort();
   for (const [name,tiles] of Object.entries(areas)) {
     const team = roster.find(t=>t.name===name);
     await page.locator('#season7PaintAlliance').selectOption(team.id);
@@ -313,30 +330,19 @@ test('@coords 관문 위 점령 칸, 2진영 네 연맹과 다른 진영의 이�
   for (const control of ['zfit','zout']) {
     await map.control(control);
     const labels = await territoryText(map);
-    expect(labels.map(item=>item.text).sort()).toEqual(Object.keys(tags).sort());
     const {x,y,pitch} = await map.layout();
-    for (const item of labels) {
-      expect(item.font).toBeGreaterThanOrEqual(map.touch ? 10 : 12);
-      checkLabel(item,areas,{x,y,pitch});
-    }
-    const ast = labels.find(item=>item.text==='A');
-    expect((ast.x-x)/pitch).toBeGreaterThan(15);
-    expect((ast.x-x)/pitch).toBeLessThan(18);
-    expect((ast.y-y)/pitch).toBeGreaterThan(12);
-    expect((ast.y-y)/pitch).toBeLessThan(14);
+    checkTags(labels,areas,{x,y,pitch});
+    for (const item of labels) expect(item.font/pitch).toBeGreaterThan(.2);
   }
   await map.control('zfit');
   for (let step=0; step<6; step++) await map.control('zin');
   const zoomed = await territoryText(map);
   const layout = await map.layout();
-  for (const item of zoomed) checkLabel(item,areas,layout);
-  expect(zoomed.find(item=>item.text==='Jam').font).toBeGreaterThan(15);
+  checkTags(zoomed,areas,layout);
+  expect(zoomed.filter(item=>item.text==='J')).toHaveLength(2);
   const output = (await save(map)).filter(item=>namesAndTags.includes(item.text));
-  expect(output.map(item=>tags[item.text]||item.text).sort()).toEqual(names);
-  for (const item of output) {
-    expect(item.font).toBeGreaterThanOrEqual(44*6*(tags[item.text] ? .36 : .48));
-    checkLabel(item,areas,{x:18,y:18,pitch:264});
-  }
+  checkTags(output,areas,{x:18,y:18,pitch:264});
+  for (const item of output) expect(item.font).toBeGreaterThan(264*.2);
   expect((await map.state()).cells).toEqual(original.cells);
 });
 
@@ -356,7 +362,7 @@ test('@coords 초소가 가득 찬 점령지 안쪽 약자와 고화질 저장, 
       }
     }
     for (const x of [15,19]) S.cells[[x,1,'v']]={poi:'season7_crystal',anchor:'v',lvl:1,size:1,ally:null};
-    // An isolated, entirely blocked square must not get an external label.
+    // Even a large outpost has a little clearance next to its roof.
     S.cells['3,9']={poi:'outpost',lvl:2,size:1,markerScale:145};
     S.territory['3,9']=S.territory['18,0'];
     draw();
@@ -377,14 +383,11 @@ test('@coords 초소가 가득 찬 점령지 안쪽 약자와 고화질 저장, 
     results.push([await territoryText(map),await map.layout()]);
   }
   const exported=(await save(map)).filter(item=>namesAndTags.includes(item.text));
+  areas.NXT.push([3,9]);
   for (const [list,grid] of [...results,[exported,{x:18,y:18,pitch:264}]]) {
-    expect(list.map(item=>item.text).sort()).toEqual(['A','J','J2','N']);
-    for (const item of list) {
-      const box=checkLabel(item,areas,grid);
-      expect(item.font).toBeGreaterThanOrEqual(item.screen ? (map.touch ? 10 : 12) : .36*264);
-      const left=(box.left-grid.x)/grid.pitch,top=(box.top-grid.y)/grid.pitch;
-      const right=left+box.w/grid.pitch,bottom=top+box.h/grid.pitch;
-      for (const [x,y] of areas[tags[item.text]]) {
+    const bounds=checkTags(list,areas,grid,['15,1','19,1']);
+    for (const {left,top,right,bottom} of bounds) {
+      for (const [x,y] of Object.values(areas).flat()) {
         // Test against an inscribed 42% square in each post silhouette.
         expect(left>=x+.71||right<=x+.29||top>=y+.71||bottom<=y+.29).toBeTruthy();
       }
@@ -409,4 +412,48 @@ test('@coords 초소가 가득 찬 점령지 안쪽 약자와 고화질 저장, 
       await map.click(map.frame.locator('#season7MarkerScale summary'));
     }
   }
+});
+
+test('@coords 400칸에 진영 초소와 연맹 약자를 하나씩 배치, 맞춤과 저장 좌표 일치', async ({map,page})=>{
+  await map.click(page.locator('#season7PaintMenu > summary'));
+  await map.click(page.locator('#season7FactionTwo'));
+  await map.click(page.locator('#season7PaintMenu > summary'));
+  const areas={NXT:[],AST:[],Jam:[],JamF:[]};
+  const names=Object.keys(areas);
+  for (let y=0;y<20;y++) for (let x=0;x<20;x++) {
+    areas[names[(x>=10?1:0)+(y>=10?2:0)]].push([x,y]);
+  }
+  await map.frame.evaluate(areas=>{
+    const {S,draw}=window.__app;
+    S.cells={};
+    S.territory={};
+    for (const [name,tiles] of Object.entries(areas)) {
+      const team=S.allies.find(t=>t.name===name);
+      team.name=(name.startsWith('J')?'#225':'#213')+'['+name+']';
+      for (const [x,y] of tiles) {
+        S.cells[[x,y]]={poi:'outpost_faction',lvl:1,size:1,ally:null,markerScale:70};
+        S.territory[[x,y]]=team.id;
+      }
+    }
+    draw();
+  },areas);
+  await map.control('zfit');
+  const before=await map.state();
+  await watchText(map,namesAndTags);
+  const labels=await territoryText(map);
+  const layout=await map.layout();
+  const exported=(await save(map)).filter(item=>namesAndTags.includes(item.text));
+  for (const [list,{x,y,pitch}] of [[labels,layout],[exported,{x:18,y:18,pitch:264}]]) {
+    const cells=list.map(item=>{
+      const dx=(item.x-x)/pitch,dy=(item.y-y)/pitch;
+      const col=Math.floor(dx),row=Math.floor(dy);
+      // Include the last row and column as well as the inner boundaries.
+      if (dx-col>.22||dy-row>.18||item.font>pitch*.25) throw Error('약자 위치 또는 크기 오류 '+col+','+row);
+      return [col,row,tags[item.text]];
+    });
+    const expected=Object.entries(areas).flatMap(([name,tiles])=>tiles.map(([i,j])=>[i,j,name]));
+    expect(cells.sort()).toEqual(expected.sort());
+  }
+  expect((await map.state()).cells).toEqual(before.cells);
+  expect((await map.state()).territory).toEqual(before.territory);
 });
