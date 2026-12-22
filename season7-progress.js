@@ -111,9 +111,16 @@
 
   function overlayState(state, date) {
     if (!parseDate(date)) return null;
+    // A saved overlay can also be passed back here to verify a timed-out write.
+    const sites = Object.entries(state?.cells || {});
+    const owners = !sites.length && state?.season7ProgressDate === date && record(state.crystalOwners)
+      ? state.crystalOwners
+      : Object.fromEntries(sites.filter(([,site]) => site?.poi === 'season7_crystal' && site.ally)
+        .map(([key,site]) => [key,site.ally]));
     return {
       cells: {},
       season7ProgressDate: date,
+      crystalOwners: copy(owners),
       territory: record(state?.territory) ? copy(state.territory) : {},
       arrows: Array.isArray(state?.arrows) ? copy(state.arrows) : [],
       allies: Array.isArray(state?.allies) ? copy(state.allies) : []
@@ -127,6 +134,13 @@
     result.territory = record(overlay.territory) ? copy(overlay.territory) : {};
     result.arrows = Array.isArray(overlay.arrows) ? copy(overlay.arrows) : [];
     if (Array.isArray(overlay.allies)) result.allies = copy(overlay.allies);
+    const owners = record(overlay.crystalOwners) ? overlay.crystalOwners : {};
+    const allies = new Set(Array.isArray(result.allies) ? result.allies.map(team => team?.id) : []);
+    for (const [key,site] of Object.entries(result.cells || {})) {
+      if (site?.poi !== 'season7_crystal') continue;
+      const owner = owners[key];
+      site.ally = typeof owner === 'string' && allies.has(owner) ? owner : null;
+    }
     return result;
   }
 

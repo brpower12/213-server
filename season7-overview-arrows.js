@@ -81,7 +81,8 @@ $&`);
     }
     if(mode==='erase-arrow')toast('지울 화살표의 선을 누르세요.');
     if(mode==='erase-facility')toast('지울 시설 표식을 누르세요.');
-    if(mode==='erase')toast('색을 지울 칸을 누르세요.');`);
+    if(mode==='paint')toast(ally.name+' 점령 / 땅이나 크리스털을 누르세요.');
+    if(mode==='erase')toast('점령 표시를 지울 땅이나 크리스털을 누르세요.');`);
     replace(/if\(ptrs\.size===2\)\{season7PaintTap=null;/, '$&season7ArrowInput=null;');
     replace(/(if\(season7CanMark\(\)&&season7Brush\.mode&&e\.button===0&&ptrs\.size===1\)\{\n    const tile=cellAt\(sx,sy\);)/,
       `$1

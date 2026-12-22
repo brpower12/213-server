@@ -457,3 +457,118 @@ test('@coords 400칸에 진영 초소와 연맹 약자를 하나씩 배치, 맞�
   expect((await map.state()).cells).toEqual(before.cells);
   expect((await map.state()).territory).toEqual(before.territory);
 });
+
+test('@coords 크리스털 소유 / 네 칸 교차점과 칸 중앙, 같은 진영 재점령, PNG, 복원과 해제', async ({map,page})=>{
+  const click = id=>map.click(page.locator('#season7'+id));
+  const menu = ()=>click('PaintMenu > summary');
+  const legend = page.locator('#season7TerritoryLegend');
+  await map.placement('season7_crystal');
+  await map.tap(8,7);
+  await map.tap(12.5,7.5);
+  await click('FacilityFinish');
+  await map.control('zfit');
+  await menu();
+  await click('FactionTwo');
+  await expect(page.locator('#season7PaintPeers button')).toHaveCount(4);
+  const {allies,cells} = await map.state();
+  const id = name=>allies.find(team=>team.name===name).id;
+  const select = name=>page.locator('#season7PaintAlliance').selectOption(id(name));
+  await select('NXT');
+  await click('PaintToggle');
+  const territory = {};
+  for (const col of [7,8]) for (const row of [6,7]) {
+    await map.tap(col+.5,row+.5);
+    territory[[col,row]]=id('NXT');
+    expect((await map.state()).cells).toEqual(cells);
+  }
+  await map.tap(7.95,6.95);
+  await map.tap(12.5,7.5);
+  const claimed = structuredClone(cells);
+  for (const key of ['8,7,v','12,7']) claimed[key].ally=id('NXT');
+  expect((await map.state()).cells).toEqual(claimed);
+  expect((await map.state()).territory).toEqual(territory);
+  await expect(legend).toHaveText('N NXT 4칸 / 크리스털 2개');
+  await menu();
+  await select('AST');
+  await menu();
+  // Release across both grid lines, within the same visible crystal.
+  await map.drag([7.98,6.98],[8.02,7.02]);
+  const retaken = structuredClone(claimed);
+  retaken['8,7,v'].ally=id('AST');
+  expect((await map.state()).cells).toEqual(retaken);
+  await expect(legend).toContainText('A AST 크리스털 1개');
+  await click('PaintToggle');
+  await map.control('s7Undo');
+  expect((await map.state()).cells).toEqual(claimed);
+  await map.control('s7Redo');
+  expect((await map.state()).cells).toEqual(retaken);
+  await watchText(map,['A','N','1','L1']);
+  function checkCrystal(items,{x,y,pitch},col,row,code) {
+    const badge=items.filter(t=>Math.abs(t.x-x-col*pitch)<pitch*.42&&Math.abs(t.y-y-row*pitch)<pitch*.45);
+    expect(badge.map(t=>t.text)).toEqual([code,expect.stringMatching(/^L?1$/)]);
+    expect(badge[0].x+badge[0].width/2).toBeLessThan(badge[1].x-badge[1].width/2);
+  }
+  for (const zoom of ['zfit','zin']) {
+    await map.control(zoom);
+    const layout=await map.layout();
+    await map.frame.evaluate(()=>{window.drawnText.length=0;window.__app.draw();});
+    const screen=(await drawn(map)).filter(t=>t.screen);
+    checkCrystal(screen,layout,8,7,'A');
+    checkCrystal(screen,layout,12.5,7.5,'N');
+  }
+  const png=await save(map);
+  checkCrystal(png,{x:18,y:18,pitch:264},8,7,'A');
+  checkCrystal(png,{x:18,y:18,pitch:264},12.5,7.5,'N');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await map.open();
+  await map.control('zfit');
+  await map.tap(8,7);
+  expect((await map.state()).cells).toEqual(retaken);
+  await click('EraseMenu > summary');
+  await click('PaintErase');
+  await map.tap(7.95,6.95);
+  await map.tap(7.95,6.95);
+  retaken['8,7,v'].ally=null;
+  expect((await map.state()).cells).toEqual(retaken);
+  expect((await map.state()).territory).toEqual(territory);
+  await expect(legend).toHaveText('N NXT 4칸 / 크리스털 1개');
+});
+
+test('@coords 크리스털 소유 / 약자 충돌, 밀집 구간, 끌기와 취소', async ({map,page})=>{
+  await map.frame.evaluate(()=>{
+    const {S,draw}=window.__app;
+    for(const [id,name] of [['north','#251[Nova]'],['river','Nile']]){
+      S.allies.push({id,name,color:S.allies[0].color});
+    }
+    for (const x of [7,8,11,12]) for (const y of [6,7]) {
+      S.cells[[x,y]]={poi:'outpost_faction',lvl:1,size:1,ally:null,markerScale:95};
+    }
+    for(const [key,ally] of [['8,7,v','north'],['12,7,v','river']]){
+      S.cells[key]={poi:'season7_crystal',anchor:'v',markerScale:160,ally, size:1,lvl:3};
+    }
+    draw();
+  });
+  await watchText(map,['NO','NI','3','L3']);
+  await map.control('zfit');
+  const {x,y,pitch}=await map.layout();
+  await map.frame.evaluate(()=>{window.drawnText.length=0;window.__app.draw();});
+  const labels=(await drawn(map)).filter(t=>t.screen&&t.font);
+  for(const [col,code] of [[8,'NO'],[12,'NI']]){
+    const badge=labels.filter(t=>Math.abs(t.x-x-col*pitch)<pitch*.42&&Math.abs(t.y-y-7*pitch)<pitch*.45);
+    expect(badge.map(t=>t.text)).toEqual([code,expect.stringMatching(/^L?3$/)]);
+  }
+  const initial=await map.state();
+  await map.click(page.locator('#season7PaintToggle'));
+  await map.drag([8,7],[9,7.5]);
+  await map.control('zfit');
+  if(map.touch)await map.drag([12,7],[12.05,7.05],true);
+  const after=await map.state();
+  expect(after.cells).toEqual(initial.cells);
+  expect(after.territory).toEqual(initial.territory);
+  await map.control('zfit');
+  await map.tap(8,7);
+  const expected=structuredClone(initial.cells);
+  expected['8,7,v'].ally=initial.allies[0].id;
+  expect((await map.state()).cells).toEqual(expected);
+  expect((await map.state()).territory).toEqual(initial.territory);
+});

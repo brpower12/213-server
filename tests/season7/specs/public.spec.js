@@ -168,3 +168,71 @@ test('AST 공용지도 최초 게시와 날짜별 점령 기록 분리', async (
   await menu(map);
   await expect(button(page,'ProgressList').locator('option')).toHaveCount(1);
 });
+
+test('@coords 크리스털 소유 / 날짜별 점령과 해제, 공용지도와 이전 기록 분리', async ({map,page})=>{
+  const key='8,7,v';
+  await page.evaluate(key=>{
+    window.__testSeason7.bases[701].cells[key]={poi:'season7_crystal',anchor:'v',lvl:4,markerScale:160,ally:null,size:1};
+  },key);
+  await switchTo(map,'AST',true);
+  const original=await map.state();
+  const click = name=>map.click(button(page,name));
+  const stored = ()=>page.evaluate(()=>window.__testSeason7.records);
+  const open = async index=>{
+    await menu(map);
+    await button(page,'ProgressList').selectOption(String((await stored())[index].id));
+    await click('ProgressOpen');
+    await board(map,false);
+  };
+  const save = async ()=>{
+    await menu(map);
+    await expect(button(page,'ProgressSave')).toBeEnabled();
+    await click('ProgressSave');
+    await expect(button(page,'SharedStatus')).toContainText('진행상황을 저장했습니다.');
+    await expect(button(page,'ProgressSave')).toBeDisabled();
+  };
+  const dates=['2026-12-30','2027-01-02'];
+  for (const [i,date] of dates.entries()) {
+    await menu(map);
+    await button(page,'ProgressDate').fill(date);
+    await click('ProgressCreate');
+    await board(map,false);
+    expect((await map.state()).cells).toEqual(original.cells);
+    await map.click(button(page,'PaintMenu').locator('summary'));
+    const owner=original.allies[i].id;
+    await button(page,'PaintAlliance').selectOption(owner);
+    await click('PaintToggle');
+    await map.tap(8,7);
+    expect((await map.state()).cells[key]).toEqual({...original.cells[key],ally:owner});
+    await save();
+    const record=(await stored())[i].state;
+    expect(record).toMatchObject({season7ProgressDate:date,crystalOwners:{[key]:owner}});
+    expect(record.cells).toEqual({});
+    expect(record.territory).toEqual({});
+  }
+  await open(0);
+  expect((await map.state()).cells[key].ally).toBe(original.allies[0].id);
+  await map.click(button(page,'EraseMenu').locator('summary'));
+  await click('PaintErase');
+  await map.tap(8,7);
+  await save();
+  expect((await stored())[0].state.crystalOwners).toEqual({});
+  await open(1);
+  expect((await map.state()).cells[key].ally).toBe(original.allies[1].id);
+  await click('PublicOpen');
+  await board(map,true);
+  expect((await map.state()).cells).toEqual(original.cells);
+  expect(await page.evaluate(()=>window.__testSeason7.writes)).toEqual([]);
+  // Re-reading an overlay is also used to verify a save after a timeout.
+  const checks=await page.evaluate(key=>{
+    const api=window.Season7Progress;
+    const overlay=window.__testSeason7.records[1].state;
+    const claimed=api.compose(window.__testSeason7.bases[701],overlay);
+    const base=api.publicState(claimed,overlay.allies);
+    const old=api.compose(base,{...overlay,crystalOwners:undefined});
+    const changed=api.compose(base,{...overlay,crystalOwners:{[key]:'deleted','3,3':overlay.allies[0].id}});
+    return [base.cells[key].ally,old.cells[key].ally,changed.cells[key].ally,changed.cells['3,3'].ally,
+      api.overlayState(overlay,overlay.season7ProgressDate)];
+  },key);
+  expect(checks).toEqual([null,null,null,null,(await stored())[1].state]);
+});

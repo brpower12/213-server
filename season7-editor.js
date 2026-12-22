@@ -618,13 +618,23 @@ $&
       codes.set(team.id,preferred[name]);
       used.add(preferred[name]);
     }
+    const prefixes=new Map(),initials=new Map();
     for(const team of teams){
       if(codes.has(team.id))continue;
       const tag=team.name.match(/\[([^\]]+)\]/)?.[1]||team.name;
-      const initial=(tag.match(/[\p{L}\p{N}]/u)?.[0]||'?').toUpperCase();
-      let code=initial;
-      for(let i=2;used.has(code);i++)code=initial+i;
-      codes.set(team.id,code);
+      const [first='?',second='']=tag.toUpperCase().match(/[\p{L}\p{N}]/gu)||[];
+      prefixes.set(team.id,[first,second]);
+      initials.set(first,(initials.get(first)||0)+1);
+    }
+    for(const [id,[first,second]] of prefixes){
+      let code=initials.get(first)>1||used.has(first)?first+second:first;
+      // Even identical prefixes must stay distinct within a two-character badge.
+      if(used.has(code)){
+        const suffix=Array.from('2345678901ABCDEFGHIJKLMNOPQRSTUVWXYZ').find(s=>!used.has(first+s));
+        code=suffix?first+suffix:codes.size.toString(36).toUpperCase();
+        for(let i=36;used.has(code);i++)code=i.toString(36).toUpperCase();
+      }
+      codes.set(id,code);
       used.add(code);
     }
     return codes;
@@ -669,12 +679,34 @@ function season7CanMark(){
 function season7PlacingOnWater(){
   return season7Brush.mode==='place'&&['gate','pass','water','erase-water','erase-pass'].includes(season7Brush.placement?.poi);
 }
+function season7BrushCrystal(sx,sy){
+  if(season7Brush.mode!=='paint'&&season7Brush.mode!=='erase')return null;
+  const key=siteAtScreen(sx,sy,true);
+  return S.cells[key]?.poi==='season7_crystal'?key:null;
+}
 function applySeason7Tile(e){
   if(season7PaintTap?.pointer!==e.pointerId)return;
   const tap=season7PaintTap;season7PaintTap=null;
   if(!season7CanMark()||e.type!=='pointerup'||panning||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>6)return;
   const bounds=stage.getBoundingClientRect();
   const sx=e.clientX-bounds.left,sy=e.clientY-bounds.top,tile=cellAt(sx,sy);
+  // A vertex belongs to the crystal even if the tap crosses a grid line.
+  // A tap that leaves the icon must never paint the adjacent square.
+  const crystal=season7BrushCrystal(sx,sy);
+  if(tap.crystal||crystal){
+    panStart=null;
+    if(!crystal||crystal!==tap.crystal)return;
+    const cell=S.cells[crystal];
+    const owner=season7Brush.mode==='paint'?S.allies.find(team=>team.id===season7Brush.ally):null;
+    if(!owner&&season7Brush.mode==='paint')return;
+    const id=owner?.id||null;
+    if((cell.ally||null)===id)return;
+    cell.ally=id;
+    selWorldLabelId=null;selKey=crystal;
+    if(tile)season7WorldReadout(tile,sx,sy);
+    historyLastRecordAt=0;commit();historyLastRecordAt=0;
+    renderInspector();return;
+  }
   if(!season7PlacingOnWater()&&tile?.key!==tap.key)return;
   panStart=null;
   if(season7Brush.mode==='erase'){
@@ -718,7 +750,8 @@ function cellAt(sx,sy){`);
       'if(ptrs.size===2){season7PaintTap=null;const p=[...ptrs.values()];pinch=');
     replace(/  const worldLabel=worldLabelAtScreen\(sx,sy\);\n  if\(tool===/,`  if(season7CanMark()&&season7Brush.mode&&e.button===0&&ptrs.size===1){
     const tile=cellAt(sx,sy);
-    if(tile||season7PlacingOnWater())season7PaintTap={pointer:e.pointerId,key:tile?.key,x:e.clientX,y:e.clientY};
+    const crystal=season7BrushCrystal(sx,sy);
+    if(tile||crystal||season7PlacingOnWater())season7PaintTap={pointer:e.pointerId,key:tile?.key,crystal,x:e.clientX,y:e.clientY};
     panStart={sx,sy,ox:S.view.ox,oy:S.view.oy,candidate:true};
     return;
   }
@@ -770,23 +803,27 @@ function cellAt(sx,sy){`);
   }
 
   function renderTerritory(state){
-    const counts=new Map();
+    const counts=new Map(),crystals=new Map();
     for(const owner of Object.values(state?.territory||{}))counts.set(owner,(counts.get(owner)||0)+1);
+    for(const cell of Object.values(state?.cells||{})){
+      if(cell?.poi==='season7_crystal'&&cell.ally)crystals.set(cell.ally,(crystals.get(cell.ally)||0)+1);
+    }
     const roster=(Array.isArray(state?.allies)?state.allies:[]).filter(team=>team?.name&&color(team.color));
-    const teams=season7Grouped(roster.filter(team=>counts.has(team.id)));
+    const teams=season7Grouped(roster.filter(team=>counts.has(team.id)||crystals.has(team.id)));
     const codes=season7TerritoryCodes(roster);
-    const summary=teams.map(team=>[paintTeamName(team),team.color,counts.get(team.id),season7TeamStyle(roster,team).pattern,codes.get(team.id)]);
+    const summary=teams.map(team=>[paintTeamName(team),team.color,counts.get(team.id),season7TeamStyle(roster,team).pattern,codes.get(team.id),crystals.get(team.id)]);
     const signature=JSON.stringify(summary);
     if(legend.dataset.summary===signature)return;
     legend.dataset.summary=signature;
     legend.hidden=!summary.length;
-    legend.replaceChildren(...summary.map(([name,,count,,code],i)=>{
+    legend.replaceChildren(...summary.map(([name,,count,,code,sites],i)=>{
       const item=document.createElement('li'),key=document.createElement('i');
       season7Swatch(key,roster,teams[i]);
       key.setAttribute('aria-hidden','true');
       const badge=document.createElement('b');
       badge.textContent=code;
-      item.append(key,badge,document.createTextNode(` ${name} ${count}칸`));
+      const totals=[count&&`${count}칸`,sites&&`크리스털 ${sites}개`].filter(Boolean).join(' / ');
+      item.append(key,badge,document.createTextNode(` ${name} ${totals}`));
       return item;
     }));
   }
@@ -1112,8 +1149,8 @@ function cellAt(sx,sy){`);
     const team=paintRoster.find(ally=>ally.id===paintAlliance);
     const name=team?paintTeamName(team):'선택한 연맹';
     const modeHelp={
-      paint:`${name} 색칠 중 / 지도에서 칸을 하나씩 누르세요.`,
-      erase:'색을 지울 칸을 하나씩 누르세요.',
+      paint:`${name} 점령 / 땅이나 크리스털을 누르세요.`,
+      erase:'점령 표시를 지울 땅이나 크리스털을 누르세요.',
       arrow:`${name} 진출 화살표 / 출발점에서 목표 방향으로 끌어 주세요.`,
       'erase-arrow':'지울 화살표의 선을 누르세요.',
       'erase-facility':'지울 시설 표식을 누르세요.',

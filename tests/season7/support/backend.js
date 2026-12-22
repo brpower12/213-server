@@ -53,6 +53,13 @@
             store.records.push(row);
             return ok(row);
           }
+          case 'save_tactical_shared_project_v325': {
+            const row = store.records.find(item => item.workspace_id === id && item.id === args.p_project_id);
+            if (!row || row.revision !== args.p_expected_revision || target.role !== 'manage') return unexpected(name);
+            row.state = structuredClone(args.p_state);
+            row.revision++;
+            return ok(row);
+          }
         }
       }
       switch (name) {

@@ -741,7 +741,8 @@ function drawSeason7BattleSite(target,st,parent,name,x,y,w,h){
   const poi=st.kind==='turret'?'fort':st.kind;
   const site=st.main&&parent?.poi===poi?parent:{...st,poi};
   const level=st.kind!=='turret'&&markerLevelText(site);
-  const suffix=level?' '+level:'';
+  const code=poi==='season7_crystal'&&site.ally&&season7TerritoryCodes(S.allies).get(site.ally);
+  const suffix=(level?' '+level:'')+(code?' / '+code:'');
   let caption=name+suffix;
   const maxFont=Math.min(19,Math.min(w,h)*.13);
   const pad=Math.min(w,h)*.045;
@@ -806,8 +807,8 @@ function drawSeason7MiniPost(target,marker){
 // Rasterize repeated artwork once. Keep level badges and gate names sharp
 // at the current zoom, and render original paths for large icons and PNGs.
 const season7Sprites=new Map();
-function drawSeason7ScreenIcon(marker){
-  const {cell,cx,cy,size,nameplate}=marker;
+function drawSeason7ScreenIcon(marker,nameplate){
+  const {cell,cx,cy,size}=marker;
   const owner=S.allies.find(a=>a.id===cell.ally);
   const key=[cell.poi,cell.sub,owner?.color].join('/');
   let sprite=season7Sprites.get(key);
@@ -835,11 +836,14 @@ function drawSeason7WorldMarkers(target,transform,cellSize,textScale=1){
   if(target===ctx)target.imageSmoothingQuality='high';
   for(const marker of visible){
     const {cell,rect,cx,cy,size,nameplate}=marker;
+    // Owned crystals get a single live badge above the routes, outside the
+    // color-keyed sprite cache shared by allies in the same faction.
+    const labeled=nameplate||(cell.poi==='season7_crystal'&&cell.ally);
     if(marker.miniPost){
       drawSeason7MiniPost(target,marker);
     }else if(target===ctx&&size<=96&&season7Buildings.has(cell.poi)&&!rect.rotation){
-      drawSeason7ScreenIcon(marker);
-    }else drawSeason7Node(target,cell,cx,cy,size,rect.rotation,nameplate);
+      drawSeason7ScreenIcon(marker,labeled);
+    }else drawSeason7Node(target,cell,cx,cy,size,rect.rotation,labeled);
   }
   if(target===ctx)target.imageSmoothingQuality=smoothing;
   return markers;
@@ -967,14 +971,49 @@ function arrangeSeason7Names(markers,cellSize,textScale,[left,top]){
     }
   }
 }
+function drawSeason7CrystalOwner(target,marker,code,textScale){
+  const {cell,cx,cy,size,nameplate}=marker;
+  const owner=S.allies.find(team=>team.id===cell.ally);
+  if(!owner||!code){
+    drawSeason7Level(target,cell,cx,cy,size,nameplate);
+    return;
+  }
+  // The existing nameplate already shows the level at high zoom.
+  const compact=size<36*textScale;
+  const level=nameplate?'':compact?String(cell.lvl||1):markerLevelText(cell);
+  const font=Math.min(18*textScale,size*(compact ? .38 : .29));
+  target.font='850 '+font+'px "Pretendard Variable",Pretendard,Arial,sans-serif';
+  const codeW=target.measureText(code).width,levelW=target.measureText(level).width;
+  const gap=level?font*.34:0;
+  const w=Math.min(size*.82,codeW+levelW+gap+font*.42),h=font*1.13;
+  const x=cx-w/2,y=cy+size*.42-h;
+  const textW=w-gap-font*.32,tagW=textW*codeW/(codeW+levelW);
+  const divider=x+font*.16+tagW+gap/2;
+  target.fillStyle='#101e1bf5';
+  roundRectPath(target,x,y,w,h,h*.22);target.fill();
+  target.fillStyle=owner.color;
+  if(level)target.fillRect(divider-font*.045,y+h*.15,font*.09,h*.70);
+  else target.fillRect(x+w*.15,y+h*.91,w*.7,h*.09);
+  target.fillStyle='#fff';
+  target.fillText(code,x+font*.16+tagW/2,y+h*.54,tagW);
+  if(level){
+    target.fillStyle='#ffdf99';
+    target.fillText(level,divider+gap/2+(textW-tagW)/2,y+h*.54,textW-tagW);
+  }
+}
 function drawSeason7Names(target,markers,textScale=1){
   target.save();
   target.textAlign='center';target.textBaseline='middle';
+  let codes;
   for(const marker of markers){
     if(marker.cell.poi==='gate'){
       if(target===ctx&&(marker.cx+marker.size<0||marker.cy+marker.size<0||marker.cx-marker.size>W||marker.cy-marker.size>H))continue;
       drawSeason7GateInscription(target,marker,textScale);
       continue;
+    }
+    if(marker.cell.poi==='season7_crystal'&&marker.cell.ally){
+      codes??=season7TerritoryCodes(S.allies);
+      drawSeason7CrystalOwner(target,marker,codes.get(marker.cell.ally),textScale);
     }
     if(!marker.nameplate)continue;
     const {text,font,level,x,y,w,h}=marker.nameplate;
@@ -1078,6 +1117,10 @@ ${original}
     const pad=visibleOnly?Math.min(3,Math.max(1,size*.08)):gate?Math.max(1,size*.08):5;
     if(nameplate&&sx>=nameplate.x&&sx<=nameplate.x+nameplate.w&&sy>=nameplate.y&&sy<=nameplate.y+nameplate.h)return key;
     if(Math.abs(x)>width/2+pad||Math.abs(y)>height/2+pad)continue;
+    // A vertex's rectangular touch padding overlaps the centers of four
+    // squares on narrow screens. Leave those corners available to the grid.
+    if(visibleOnly&&rect.vertex&&cell.poi==='season7_crystal'&&
+        Math.min(Math.abs(sx-slot.cx),Math.abs(sy-slot.cy))>cellSize*.39)continue;
     if(gate&&!season7GateHit(x,y,size,pad))continue;
     const delta=Math.hypot(dx,dy);
     if(delta<distance){best=key;distance=delta;}
