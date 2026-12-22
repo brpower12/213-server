@@ -38,6 +38,7 @@
   const publicOpen=document.getElementById('season7PublicOpen');
   const savePng=document.getElementById('season7SavePng');
   const publicPublish=document.getElementById('season7PublicPublish');
+  const astPublish=document.getElementById('season7AstPublish');
   const progressUI=Object.fromEntries(['List','Open','Date','CreateRow','Create','Save'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Progress'+key)
   ]));
@@ -76,6 +77,7 @@
   const patternState=document.getElementById('season7PatternState');
   const patternNotice=document.getElementById('season7PatternNotice');
   const addTeam=document.getElementById('season7PaintAdd');
+  const secondFaction=document.getElementById('season7FactionTwo');
   const addRow=document.getElementById('season7PaintAddRow');
   const newTeam=document.getElementById('season7PaintNewName');
   const newLabel=document.getElementById('season7PaintNewLabel');
@@ -597,8 +599,44 @@ $&
   });`);
   }
 
+  function season7SecondFaction(teams){
+    return ['NXT','AST','Jam','JamF'].map(name=>{
+      const server=name.startsWith('J')?'225':'213';
+      const matches=[name,'['+name+']','#'+server+'['+name+']'];
+      const team=teams.find(a=>matches.some(tag=>tag.toLowerCase()===a.name.trim().toLowerCase()));
+      return {name,team};
+    });
+  }
+
   function adaptTerritory(replace){
     replace(/function cellAt\(sx,sy\)\{/,String.raw`let season7Brush={mode:'',ally:null},season7PaintTap=null;
+${season7SecondFaction.toString()}
+function season7TeamColor(team,color){
+  if(team===season7SelectedTeam()){
+    if(S.tacticalRouteColor===team.color)S.tacticalRouteColor=color;
+    if(S.tacticalMarkerColor===team.color)S.tacticalMarkerColor=color;
+  }
+  team.color=color;
+  for(const arrow of S.arrows)if(arrow.ally===team.id)arrow.color=color;
+}
+function applySeason7SecondFaction(){
+  const color=FACTION_COLORS.find(f=>f.no===2).color;
+  const members=season7SecondFaction(S.allies);
+  const missing=members.filter(m=>!m.team);
+  // Only reuse an untouched yellow slot with no links to either map.
+  const slot=S.allies.find(t=>t.id==='season7-faction-2'&&['노랑','2번 노란색'].includes(t.name)&&
+    t.color===color&&!season7ValidPattern(t.season7Pattern));
+  const reuse=slot&&missing.length&&!JSON.stringify([S.territory,S.arrows,S.cells,S.tacticalMaps,S.worldLabels]).includes('"'+slot.id+'"');
+  if(S.allies.length+missing.length-(reuse?1:0)>50){toast('연맹은 최대 50개까지 등록할 수 있습니다.');return;}
+  if(reuse){slot.name=missing[0].name;missing[0].team=slot;}
+  for(const {name,team} of members){
+    if(team)season7TeamColor(team,color);
+    else S.allies.push({id:'a'+crypto.randomUUID(),name,color});
+  }
+  historyLastRecordAt=0;
+  commit();historyLastRecordAt=0;
+  renderAllies();renderArrowChips();syncTacticalQuickControls();renderInspector();
+}
 function setSeason7Brush(mode,ally){
   season7Brush={mode,ally};season7PaintTap=null;
 }
@@ -644,12 +682,10 @@ function season7TerritoryCommand(data){
     else ally.season7Pattern=data.pattern;
     historyLastRecordAt=0;
     commit();renderAllies();syncTacticalQuickControls();
+  }else if(data.action==='second-faction'){
+    applySeason7SecondFaction();
   }else if(data.action==='color'&&ally&&FACTION_COLORS.some(faction=>faction.color===data.color)&&ally.color!==data.color){
-    if(ally===season7SelectedTeam()){
-      if(S.tacticalRouteColor===ally.color)S.tacticalRouteColor=data.color;
-      if(S.tacticalMarkerColor===ally.color)S.tacticalMarkerColor=data.color;
-    }
-    ally.color=data.color;commit();renderAllies();renderArrowChips();syncTacticalQuickControls();renderInspector();
+    season7TeamColor(ally,data.color);commit();renderAllies();renderArrowChips();syncTacticalQuickControls();renderInspector();
   }else if(data.action==='add'&&typeof data.name==='string'&&/^a[0-9a-f-]{36}$/i.test(data.ally)&&!ally){
     addAlly(null,data.name,data.ally,data.color);
   }
@@ -881,6 +917,15 @@ function cellAt(sx,sy){`);
       if(list.length<50)paint.alliance.add(new Option('연맹 추가…',addAllianceOption));
     }
     paintRoster=list;
+    const faction=season7SecondFaction(list);
+    const ready=faction.every(({team})=>team&&team.color===geography.palette[1].color);
+    secondFaction.querySelector('b').textContent=ready?'선택':'적용';
+    secondFaction.dataset.ready=String(ready);
+    if(session?.selectSecondFaction&&ready){
+      session.selectSecondFaction=false;
+      selectPaintTeam(faction.find(m=>m.name===session.alliance).team.id);
+      return;
+    }
     if(!paintRoster.some(ally=>ally.id===paintAlliance))paintAlliance=paintRoster[0]?.id||'';
     paint.alliance.value=paintAlliance;
     renderPaintControls();
@@ -1164,6 +1209,11 @@ function cellAt(sx,sy){`);
     return `${label} / ${target.dirty?'저장할 변경사항 있음':'공유 작업본'}`;
   }
 
+  function canPublishAst(target){
+    return !!(target?.alliance==='NXT'&&target.mapView==='public'&&target.baseChecked&&
+      target.base&&target.workspace?.role==='manage'&&target.workspace.canPublishAst);
+  }
+
   function updateSharedControls(){
     const ready=!!(sessionCurrent()&&session.loaded&&!session.loading),idle=ready&&!session.busy;
     savePng.disabled=!idle;
@@ -1182,6 +1232,8 @@ function cellAt(sx,sy){`);
     publicOpen.setAttribute('aria-pressed',String(session?.mapView==='public'));
     publicPublish.hidden=!canPublish;
     publicPublish.disabled=!idle||!canPublish;
+    astPublish.hidden=!canPublishAst(session);
+    astPublish.disabled=!idle||astPublish.hidden;
     progressUI.list.disabled=!idle||progressUI.list.options.length<2||!session.base;
     progressUI.open.disabled=!idle||!session.base||!progressUI.list.value;
     progressUI.createrow.hidden=!canCreateProgress;
@@ -1258,7 +1310,7 @@ function cellAt(sx,sy){`);
       sharedApi.list(workspace),sharedApi.readBase(workspace).then(base=>({base}),error=>({error})),
     ]);
     if(!stillCurrent())return false;
-    target.workspace=workspace;target.projects=projects;
+    target.workspace=workspace;target.projects=projects;target.needsList=false;
     target.base=baseResult.base??null;target.baseChecked=!baseResult.error;
     target.createUnknown=false;target.progressCreateUnknown=false;
     if(target.project||target.mapView)configureMode(target);
@@ -1273,6 +1325,21 @@ function cellAt(sx,sy){`);
       sharedMessage(!target.baseChecked?'공용지도를 확인하지 못했습니다. 다시 열어 주세요.':
         target.base?'공용지도와 진행 기록을 확인했습니다.':'게시된 공용지도가 없습니다.');
     });
+  }
+
+  function openSharedMenu(){
+    if(!session?.workspace||session.createUnknown||session.progressCreateUnknown){
+      void reloadShared();
+    }else if(session.needsList){
+      // The opening bundle already authenticated this workspace and supplied the base.
+      void withShared(async(target,stillCurrent)=>{
+        const projects=await sharedApi.list(target.workspace);
+        if(!stillCurrent())return;
+        target.projects=projects;target.needsList=false;
+        showSharedProjects(target);
+        sharedMessage('공용지도와 진행 기록을 확인했습니다.');
+      });
+    }
   }
 
   function switchDraft(target,project){
@@ -1315,6 +1382,7 @@ function cellAt(sx,sy){`);
     strategyEditing=false;renderMode();
     configureMode(target,true);
     displaySnapshot(snapshot,mapView==='public'?'season7-public':'season7-progress');
+    sharedMessage(mapView==='public'?`${target.alliance} 공용지도 / 보기 전용`:progress.dateLabel(date));
     updateSharedControls();
     sharedUI.menu.open=false;
   }
@@ -1349,7 +1417,29 @@ function cellAt(sx,sy){`);
       const base=await sharedApi.publishBase(target.workspace,state,target.base);
       if(!stillCurrent())return;
       target.base=base;
-      sharedMessage('공용지도를 게시했습니다. 위의 공용지도 버튼으로 열 수 있습니다.');
+      sharedMessage(target.workspace.canPublishAst?'NXT 공용지도를 게시했습니다. 공용지도를 열고 공유 작업본에서 AST에도 게시할 수 있습니다.':
+        '공용지도를 게시했습니다. 위의 공용지도 버튼으로 열 수 있습니다.');
+    },true);
+  }
+
+  async function publishAstLayout(){
+    await withShared(async(target,stillCurrent)=>{
+      if(!canPublishAst(target))return;
+      const [source,destination]=await Promise.all([sharedApi.readBase(target.workspace),sharedApi.openWorkspace('AST')]);
+      if(!stillCurrent())return;
+      if(destination?.workspace.role!=='manage'){
+        sharedMessage('AST 공용지도를 게시하려면 AST 관리 권한이 필요합니다.');return;
+      }
+      if(!source||snapshotContent(progress.publicState(source.state,geography.allies))!==snapshotContent(target.snapshot)){
+        sharedMessage('NXT 공용지도가 변경되었습니다. 공용지도를 다시 열어 주세요.');return;
+      }
+      const state=progress.copyLayout(source.state,destination.base?.state,geography.allies);
+      const action=destination.base?'기존 AST 공용지도의 배치를 교체합니다.':'AST 공용지도를 새로 만듭니다.';
+      if(!confirm('NXT 공용지도의 시설, 관문, 수로를 AST에도 게시할까요?\n'+action+
+        '\n개인 작업본, 점령 기록, 상세 전투 계획은 복사하지 않습니다.'))return;
+      sharedMessage('AST 공용지도를 게시하는 중입니다.');
+      await sharedApi.publishBase(destination.workspace,state,destination.base);
+      if(stillCurrent())sharedMessage('AST에 게시했습니다. AST 작업공간을 열면 공용지도가 먼저 표시됩니다.');
     },true);
   }
 
@@ -1547,15 +1637,15 @@ function cellAt(sx,sy){`);
       // The compact mobile header has settled by the time the board is ready.
       window.syncTacticalViewport?.();
       configureMode(session);
-      displaySnapshot(session.snapshot,'season7-local');
+      displaySnapshot(session.snapshot,session.mapView==='public'?'season7-public':'season7-local');
     }
     if(data?.type==='nxt-tactical-map:loaded'&&session.ready){
       const firstLoad=!session.loaded;
       session.loaded=true;session.loading=false;session.inWorld=true;clearTimeout(session.timeout);
-      status.textContent=sharedStatus();
+      status.textContent=firstLoad&&session.startupNotice?session.startupNotice:sharedStatus();
       renderPaintOptions(data.allies);
       updateSharedControls();
-      if(firstLoad&&sharedUI.menu.open)void reloadShared();
+      if(firstLoad&&sharedUI.menu.open)openSharedMenu();
     }
     if(data?.type==='nxt-tactical-map:error'){
       status.textContent='지도 편집을 불러오지 못했습니다.';
@@ -1592,12 +1682,12 @@ function cellAt(sx,sy){`);
     }
   });
 
-  async function loadEditor(){
+  async function loadEditor(autoChoose=false){
     if(!authorized()||!active()||session)return;
     const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
     const request={
       owner:getEditor(),alliance:selectedAlliance,nonce,ready:false,loaded:false,loading:false,inWorld:false,snapshot:null,saved:null,protectDraft:false,
-      workspace:null,projects:[],project:null,projectWorkspace:null,baseline:null,dirty:false,
+      workspace:null,projects:[],needsList:false,project:null,projectWorkspace:null,baseline:null,dirty:false,
       base:null,baseChecked:false,mapView:'',progressDate:'',progressProject:null,progressCreateUnknown:false,
       busy:null,waiter:null,createUnknown:false,
     };
@@ -1608,7 +1698,30 @@ function cellAt(sx,sy){`);
     try{
       const seed=await loadGeography();
       if(session!==request||!sessionCurrent())return;
-      try{request.snapshot=addAtlasToPreviousDraft(readDraft(request.owner,request.alliance));}catch(_){request.protectDraft=true;}
+      const automatic=request.alliance!=='AST';
+      const readPersonal=()=>{
+        try{request.snapshot=addAtlasToPreviousDraft(readDraft(request.owner,request.alliance));}
+        catch(_){request.protectDraft=true;}
+      };
+      if(automatic)readPersonal();
+      if(sharedApi&&(!automatic||(autoChoose&&!request.snapshot&&!request.protectDraft))){
+        let remote;
+        try{remote=await sharedApi.openWorkspace('AST',automatic);}
+        catch(_){if(!automatic)request.startupNotice='공용지도 조회 실패 / 내 작업본을 열었습니다.';}
+        if(session!==request||!sessionCurrent())return;
+        if(remote&&automatic){
+          request.alliance=selectedAlliance=alliancePicker.value='AST';
+          resetSharedPanel();
+        }
+        if(remote?.base){
+          request.workspace=remote.workspace;request.base=remote.base;request.baseChecked=true;
+          request.needsList=true;request.mapView='public';
+          request.snapshot=progress.publicState(remote.base.state,geography.allies);
+          strategyEditing=false;
+        }
+      }
+      if(request.alliance==='AST'&&!request.mapView)readPersonal();
+      renderMode();
       frame.srcdoc=instanceHtml(getEmbeddedTacticalMapHtml(),seed,nonce,request.alliance);
       request.timeout=setTimeout(()=>{
         if(session!==request||request.loaded)return;
@@ -1680,16 +1793,18 @@ function cellAt(sx,sy){`);
   function refresh(){
     if(!authorized()||!active())return;
     const owner=getEditor();
+    let autoChoose=false;
     if(selectionOwner!==owner){
       reset();
       selectionOwner=owner;
       let saved='';
       try{saved=localStorage.getItem(preferenceKey(owner));}catch(_){}
       if(alliances.includes(saved))selectedAlliance=saved;
+      else autoChoose=true;
       alliancePicker.value=selectedAlliance;
       resetSharedPanel();
     }
-    void loadEditor();
+    void loadEditor(autoChoose);
   }
 
   alliancePicker.addEventListener('change',()=>{
@@ -1703,6 +1818,7 @@ function cellAt(sx,sy){`);
     }
     discardEditor();
     selectedAlliance=next;
+    strategyEditing=false;
     try{localStorage.setItem(preferenceKey(getEditor()),next);}catch(_){}
     resetSharedPanel();
     void loadEditor();
@@ -1736,7 +1852,7 @@ function cellAt(sx,sy){`);
     for(const other of overviewMenus)if(other!==menu)other.open=false;
     positionOverviewMenu(menu);
     if(menu===place.menu)place.panel.scrollTop=0;
-    if(menu===sharedUI.menu&&(!session?.workspace||session.createUnknown||session.progressCreateUnknown))void reloadShared();
+    if(menu===sharedUI.menu)openSharedMenu();
   });
   place.choices.addEventListener('click',event=>{
     const poi=event.target.closest('[data-season7-poi]')?.dataset.season7Poi;
@@ -1788,6 +1904,16 @@ function cellAt(sx,sy){`);
   });
   gateRotate.addEventListener('click',()=>setPlacement('rotate-gate'));
   paint.alliance.addEventListener('change',choosePaintAlliance);
+  secondFaction.addEventListener('click',()=>{
+    if(!canMarkTerritory())return;
+    toggleTeamEntry(false);
+    if(secondFaction.dataset.ready==='true'){
+      selectPaintTeam(season7SecondFaction(paintRoster).find(m=>m.name===session.alliance).team.id);
+    }else{
+      session.selectSecondFaction=true;
+      send('territory',{action:'second-faction'});
+    }
+  });
   addTeam.addEventListener('click',()=>{if(canMarkTerritory())toggleTeamEntry(addRow.hidden);});
   createTeam.addEventListener('click',createPaintTeam);
   document.getElementById('season7PaintCancel').addEventListener('click',()=>{
@@ -1883,6 +2009,7 @@ function cellAt(sx,sy){`);
   sharedUI.save.addEventListener('click',()=>void saveShared());
   publicOpen.addEventListener('click',()=>void openPublic());
   publicPublish.addEventListener('click',()=>void publishPublic());
+  astPublish.addEventListener('click',()=>void publishAstLayout());
   progressUI.list.addEventListener('change',updateSharedControls);
   progressUI.date.addEventListener('input',updateSharedControls);
   progressUI.open.addEventListener('click',()=>void openProgress(false));

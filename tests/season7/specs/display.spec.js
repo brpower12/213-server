@@ -5,17 +5,20 @@ const credit = '213 NXT / 부앙(Bu-ang)';
 
 // Observe both the on-screen and off-screen contexts while leaving rendering
 // and the app state intact. Some canvases store alpha at float32 precision.
-async function watchText(map) {
-  await map.frame.evaluate(() => {
+async function watchText(map, trackSizes = []) {
+  await map.frame.evaluate(trackSizes => {
     const fill = CanvasRenderingContext2D.prototype.fillText;
     window.drawnText = [];
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-      if (['213 NXT / 부앙(Bu-ang)', 'NXT', 'AST'].includes(text)) {
+      if (trackSizes.includes(text)) {
+        const font = Number(this.font.match(/([\d.]+)px/)[1]);
+        window.drawnText.push({ text, font, screen: this.canvas.id === 'cv', x:args[0], y:args[1] });
+      } else if (['213 NXT / 부앙(Bu-ang)', 'NXT', 'AST'].includes(text)) {
         window.drawnText.push({ text, screen: this.canvas.id === 'cv', level: Math.round(this.globalAlpha * 100) });
       }
       return fill.call(this, text, ...args);
     };
-  });
+  }, trackSizes);
 }
 const drawn = map => map.frame.evaluate(() => window.drawnText.splice(0));
 
@@ -230,4 +233,79 @@ test('6개, 4개 연맹의 무늬 선택, 자동 배정, 실행 취소와 날짜
   await map.tool('route');
   await map.tap(42.5,41.5);
   expect((await map.field()).routes).toMatchObject([{ally:red.id, color:red.color, x:42.5, y:41.5}]);
+});
+
+test('2진영 노랑 / 등록된 연맹과 기존 점령 칸을 유지하고 한 번에 되돌리기', async ({ map,page }) => {
+  const menu = () => map.click(page.locator('#season7PaintMenu > summary'));
+  const apply = page.locator('#season7FactionTwo');
+  await menu();
+  await page.locator('#season7PaintName').fill('NXT');
+  await map.click(page.locator('#season7PaintRename'));
+  await expect(page.locator('#season7PaintAlliance option:checked')).toHaveText('NXT');
+  await map.click(page.locator('#season7PaintToggle'));
+  await map.tap(4.5,8.5);
+  await map.click(page.locator('#season7PaintToggle'));
+  const before = await map.state();
+  const nxt = before.territory['4,8'];
+  await menu();
+  await map.click(apply);
+  await expect(apply.locator('b')).toHaveText('선택');
+  await map.click(apply);
+  await menu();
+  const after = await map.state();
+  expect(after.territory).toEqual(before.territory);
+  expect(after.allies.filter(a=>a.name==='NXT')).toEqual([expect.objectContaining({id:nxt,color:'#b7a816'})]);
+  expect(after.allies.filter(a=>a.color==='#b7a816').map(a=>a.name).sort()).toEqual(['AST','Jam','JamF','NXT']);
+  await map.control('s7Undo');
+  expect((await map.state()).allies).toEqual(before.allies);
+  await map.control('s7Redo');
+  expect((await map.state()).allies).toEqual(after.allies);
+  expect((await map.state()).territory).toEqual(before.territory);
+});
+
+test('@coords 관문 위 점령 칸, 2진영 네 연맹과 다른 진영의 이름 / 맞춤, 축소, 확대, PNG', async ({map,page}) => {
+  const menu = () => map.click(page.locator('#season7PaintMenu > summary'));
+  const original = await map.state();
+  await menu();
+  await map.click(page.locator('#season7FactionTwo'));
+  await expect(page.locator('#season7PaintPeers small')).toHaveText(['단색','사선','점','역사선']);
+  const roster = (await map.state()).allies;
+  const areas = {
+    AST:[[15,12],[16,12],[17,12],[15,13],[16,13]], NXT:[[17,13]],
+    Jam:[[8,8],[8,9]], JamF:[[1,7],[2,7],[3,7]], '보라':[[17,11],[18,11],[19,11]]
+  };
+  const names = Object.keys(areas).sort();
+  for (const [name,tiles] of Object.entries(areas)) {
+    const team = roster.find(t=>t.name===name);
+    await page.locator('#season7PaintAlliance').selectOption(team.id);
+    await map.click(page.locator('#season7PaintToggle'));
+    for (const [x,y] of tiles) await map.tap(x+.5,y+.5);
+    await map.click(page.locator('#season7PaintToggle'));
+    await menu();
+  }
+  await menu();
+  await watchText(map,names);
+  const read = async () => {
+    await map.frame.evaluate(()=>{ window.drawnText.length=0; window.__app.draw(); });
+    return (await drawn(map)).filter(item=>names.includes(item.text));
+  };
+  for (const control of ['zfit','zout']) {
+    await map.control(control);
+    const labels = await read();
+    expect(labels.map(item=>item.text).sort()).toEqual(names);
+    for (const item of labels) expect(item.font).toBeGreaterThanOrEqual(12);
+    const {x,y,pitch} = await map.layout();
+    const ast = labels.find(item=>item.text==='AST');
+    expect((ast.x-x)/pitch).toBeGreaterThan(15);
+    expect((ast.x-x)/pitch).toBeLessThan(18);
+    expect((ast.y-y)/pitch).toBeGreaterThan(12);
+    expect((ast.y-y)/pitch).toBeLessThan(14);
+  }
+  await map.control('zfit');
+  for (let step=0; step<6; step++) await map.control('zin');
+  expect((await read()).find(item=>item.text==='Jam').font).toBeGreaterThan(15);
+  const output = (await save(map)).filter(item=>names.includes(item.text));
+  expect(output.map(item=>item.text).sort()).toEqual(names);
+  for (const item of output) expect(item.font).toBeGreaterThanOrEqual(44*6*.48);
+  expect((await map.state()).cells).toEqual(original.cells);
 });

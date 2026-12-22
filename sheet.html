@@ -2755,6 +2755,15 @@ body.migration-tab-open footer{display:none!important}
   position:fixed;top:auto;bottom:var(--panel-bottom);z-index:80;
 }
 .season7-mode-tabs .season7-paint-panel{--panel-width:400px;gap:5px;padding:7px;grid-template-columns:minmax(0,1fr)}
+#season7Panel #season7FactionTwo{
+  display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 10px;min-height:44px;
+  background:#2a3223;border-color:#70683c;color:#f8efc1;font-size:13px;line-height:1.3;white-space:normal
+}
+#season7FactionTwo strong{color:#ffe37e;white-space:nowrap}
+#season7FactionTwo span{color:#f5f5e6;font-weight:550;word-break:keep-all}
+#season7FactionTwo b{padding:4px 8px;border-radius:5px;background:#f2d65f;color:#262514;white-space:nowrap}
+#season7FactionTwo[data-ready=true] b{background:#40513b;color:#f7edbd}
+@media(max-width:390px){#season7Panel #season7FactionTwo{font-size:12px;gap:4px;padding-inline:6px}}
 .season7-mark-panel{--panel-width:314px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 #season7MarkMenu>summary{
   display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;list-style:none;
@@ -3923,6 +3932,7 @@ body.mem-modal-open{overflow:hidden}
             <div class="season7-shared-buttons"><button id="season7SharedCreate" class="btn sm" type="button" disabled>내 작업본 공유</button></div>
           </div>
           <button id="season7PublicPublish" class="btn sm" type="button" hidden>공용지도 게시</button>
+          <button id="season7AstPublish" class="btn sm" type="button" hidden>AST에 배치 게시</button>
           <section class="season7-progress" aria-labelledby="season7ProgressHeading">
             <h3 id="season7ProgressHeading">진행 기록</h3>
             <button id="season7ProgressSave" class="btn sm" type="button" hidden>진행 기록 저장</button>
@@ -3946,6 +3956,7 @@ body.mem-modal-open{overflow:hidden}
             <details id="season7PaintMenu" class="season7-paint-menu">
               <summary data-mobile="연맹" aria-label="연맹 색상"><svg class="s7-mobile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2.2-1.4 1.5-2.6-1.3-2.2-.4-3.4 2-3.4H17a4 4 0 0 0 4-4c0-4-4.2-8-9-8ZM7 12h.3M10 8h.3M15 8h.3M17 11h.3"/></svg><span>연맹 색상</span></summary>
               <div class="season7-paint-panel">
+                <button type="button" id="season7FactionTwo"><strong>2진영 노랑</strong><span>NXT / AST / Jam / JamF</span><b>적용</b></button>
                 <div class="season7-paint-field season7-paint-colors">
                   <div id="season7PaintSwatches" class="season7-paint-swatches" role="group" aria-label="진영별 연맹"></div>
                 </div>
@@ -10379,17 +10390,17 @@ init();
 <script src="./power-screenshot-ocr.js?v=2"></script>
 <script src="./power-screenshot-import.js?v=3"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
-<script src="./season7-shared.js?v=20261211-5"></script>
-<script src="./season7-progress.js?v=20261211-5"></script>
+<script src="./season7-shared.js?v=20261222-1"></script>
+<script src="./season7-progress.js?v=20261222-1"></script>
 <script src="./season7-tile-detail.js?v=20261221-6"></script>
 <script src="./season7-world.js?v=20261209-3"></script>
-<script src="./season7-facility-view.js?v=20261221-5"></script>
+<script src="./season7-facility-view.js?v=20261222-1"></script>
 <script src="./season7-waterways.js?v=20261215-2"></script>
 <script src="./season7-overview-placement.js?v=20261221-3"></script>
 <script src="./season7-overview-arrows.js?v=20261221-1"></script>
 <script src="./season7-export.js?v=20261221-3"></script>
-<script src="./season7-display.js?v=20261221-6"></script>
-<script src="./season7-editor.js?v=20261221-6"></script>
+<script src="./season7-display.js?v=20261222-1"></script>
+<script src="./season7-editor.js?v=20261222-1"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

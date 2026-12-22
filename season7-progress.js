@@ -73,6 +73,42 @@
     };
   }
 
+  // Only transfer map geometry. Names, notes, plans and battle IDs belong to
+  // their original workspace even when both maps have the same coordinates.
+  function copyLayout(source, destination, defaultAllies) {
+    const result = publicState(destination, defaultAllies);
+    const fields = ['poi','sub','size','lvl','coordX','coordY','markerScale','orientation','anchor',
+      'edge','waterBefore','gateHeading','battleW','battleH'];
+    const pair = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+    const sites = new Map(Object.entries(source.cells).flatMap(([key, cell]) => {
+      if (typeof cell?.poi !== 'string' || !cell.poi) return [];
+      const site = {ally: null};
+      for (const field of fields) {
+        if (['string','number','boolean'].includes(typeof cell[field])) site[field] = cell[field];
+      }
+      if (pair(cell.offset)) site.offset = [...cell.offset];
+      if (pair(cell.diagonal?.start) && pair(cell.diagonal.end)) {
+        site.diagonal = {start: [...cell.diagonal.start], end: [...cell.diagonal.end]};
+      }
+      return [[key, site]];
+    }));
+    for (const [key, old] of Object.entries(result.cells)) {
+      if (!old.battleId || !Object.hasOwn(result.tacticalMaps, old.battleId)) continue;
+      const detail = result.tacticalMaps[old.battleId];
+      const site = sites.get(key);
+      if (!old.poi || (site?.poi === old.poi && site.edge === old.edge)) {
+        sites.set(key, {...site, battleId: old.battleId});
+      } else if (detail?.sourceKey === key) {
+        // Keep the detail map as a standalone plan if its facility disappeared.
+        detail.sourceKey = null;
+      }
+    }
+    result.cells = Object.fromEntries(sites);
+    result.walls = Object.fromEntries(Object.entries(source.walls || {}).filter(([,type]) => typeof type === 'string'));
+    result.wallStyle = typeof source.wallStyle === 'string' ? source.wallStyle : 'line';
+    return result;
+  }
+
   function overlayState(state, date) {
     if (!parseDate(date)) return null;
     return {
@@ -94,5 +130,5 @@
     return result;
   }
 
-  window.Season7Progress = Object.freeze({publicState, projectTitle, dateFromTitle, dateLabel, overlayState, compose});
+  window.Season7Progress = Object.freeze({publicState, copyLayout, projectTitle, dateFromTitle, dateLabel, overlayState, compose});
 })();

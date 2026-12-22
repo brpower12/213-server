@@ -425,6 +425,12 @@ function season7FacilityScalePercent(cell){
   const scale=cell?.markerScale;
   return Number.isInteger(scale)&&scale>=50&&scale<=150?scale:100;
 }
+// Shrink only the artwork. Keep the space reserved for neighbours, touch
+// targets, and level-only badges on narrow crossings.
+function season7IconSize(poi,size){
+  if(poi!=='outpost'&&poi!=='outpost_faction'&&poi!=='market')return size;
+  return Math.min(size,Math.max(8,size*.9));
+}
 function season7FacilitySize(cell,w,h,large,cellSize){
   const base=Math.min(w,h);
   if(cell.poi==='gate')return base*(large ? 1.36 : 1.22);
@@ -516,7 +522,8 @@ function fitSeason7Markers(markers,cellSize){
     const base=large?marker.largeSize:marker.size;
     const requested=Math.min(1,limit)*marker.percent/100;
     marker.scaleLimited=requested>limit;
-    marker.size=base*Math.min(limit,requested);
+    marker.hitSize=base*Math.min(limit,requested);
+    marker.size=marker.miniPost?marker.hitSize:season7IconSize(marker.cell.poi,marker.hitSize);
   }
 }
 // Reserve the original tile for a point, the edge midpoint for a straight
@@ -715,7 +722,7 @@ function drawSeason7BattleSite(target,st,parent,name,x,y,w,h){
     font=fit(caption);
   }
   const footer=font>=9?font*1.5:0;
-  const size=Math.min(w-2*pad,h-2*pad-footer);
+  const size=season7IconSize(poi,Math.min(w-2*pad,h-2*pad-footer));
   drawSeason7Node(target,site,x+w/2,y+(h-footer)/2,size,0,!!footer||st.kind==='turret');
   if(footer){
     target.font='750 '+font+type;
@@ -1023,7 +1030,8 @@ ${original}
     }
   }
   for(const marker of markers){
-    const {key,cell,rect,cx,cy,size,angle,along,across,nameplate}=marker;
+    const {key,cell,rect,cx,cy,angle,along,across,nameplate}=marker;
+    const size=visibleOnly?marker.size:marker.hitSize;
     const slot=season7Slot(marker,cellSize);
     if(Math.abs(sx-slot.cx)>slot.w/2||Math.abs(sy-slot.cy)>slot.h/2)continue;
     const gate=cell.poi==='gate';

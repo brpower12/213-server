@@ -145,6 +145,35 @@ async function placeCrossing(map, sites) {
   await map.control('zfit');
 }
 
+test('@coords 두 초소와 상회 그림 크기, 기본과 확대에서 칸 중심 고정', async ({ map }) => {
+  await placeCrossing(map, [['outpost',8.5,7.5],['outpost_faction',9.5,7.5],['market',10.5,7.5]]);
+  const {cells} = await map.state();
+  for (const large of [false,true]) {
+    if (large) await map.control('season7FacilitySize');
+    const {x,y,pitch} = await map.layout();
+    // Measure the actual rendered sprites without changing selections or view.
+    const icons = await map.frame.evaluate(() => {
+      const ctx = document.querySelector('#cv').getContext('2d');
+      const original = ctx.drawImage, icons = [];
+      ctx.drawImage = function(...args) {
+        const [image,x,y,w,h] = args;
+        if (args.length === 5 && image.width === 144 && image.height === 144) icons.push([x+w/2,y+h/2,w*128/144]);
+        return original.apply(this,args);
+      };
+      try { window.__app.draw(); } finally { ctx.drawImage = original; }
+      return icons;
+    });
+    const symbol = pitch*(large ? .79 : .69);
+    const post = Math.max(Math.min(16,pitch),symbol*23/18.6);
+    for (const [col,size] of [[8.5,post],[9.5,post],[10.5,symbol*.92]]) {
+      const sprite = icons.find(([cx,cy]) => Math.abs(cx-x-col*pitch)<.1 && Math.abs(cy-y-7.5*pitch)<.1);
+      expect(sprite, '시설 중심 ' + col).toBeDefined();
+      expect(sprite[2]).toBeCloseTo(size*.9, 3);
+    }
+    expect((await map.state()).cells).toEqual(cells);
+  }
+});
+
 test('@coords 밀집 구간 확대 / 관문과 두 초소의 선택, 개별 삭제 및 좌표 복귀', async ({ map, page }) => {
   const focus = map.frame.locator('#season7FocusCluster');
   await expect(focus).toBeHidden();

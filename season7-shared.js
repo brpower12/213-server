@@ -220,7 +220,7 @@
       throw failure('malformed');
     }
 
-    async function discover(requestedAlliance = 'NXT') {
+    async function findWorkspace(requestedAlliance, onlyIfSole) {
       const alliance = allianceKey(requestedAlliance);
       if (!ALLIANCES.has(alliance)) throw failure('invalid');
       const discovery = Symbol(alliance);
@@ -243,6 +243,10 @@
         return data.workspaces;
       };
       const rows = await getWorkspaces(SEASON);
+      const available = rows.filter(row => matchesServer(row.server_name) && row.active !== false &&
+        row.is_active !== false && (row.season_key == null || row.season_key === SEASON) &&
+        ALLIANCES.has(allianceKey(row.alliance_name)));
+      if (onlyIfSole && available.some(row => allianceKey(row.alliance_name) !== alliance)) return null;
       const matches = rows.filter(row => matchesServer(row.server_name) && allianceKey(row.alliance_name) === alliance);
       if (!matches.length) return null;
       if (matches.length !== 1) throw failure('malformed');
@@ -267,11 +271,29 @@
         server_id: candidate.server_id, alliance_id: candidate.alliance_id};
       const role = bundleRole(bundle, scope);
       const workspace = Object.freeze({id, role, canEdit: role !== 'view',
+        // Menu hint only. Both workspace roles are rechecked on publication.
+        canPublishAst: alliance === 'NXT' && role === 'manage' && available.some(row =>
+          allianceKey(row.alliance_name) === 'AST' && (row.role == null || row.role === 'manage')),
         server_name: SERVER, alliance_name: alliance, season_key: SEASON});
       scope.role = role;
       for (const key of SCOPE_IDS) scope[key] ??= bundle.workspace?.[key] ?? bundle[key];
       verified.set(alliance, {workspace, actor, scope});
-      return workspace;
+      return {workspace, bundle};
+    }
+
+    async function discover(requestedAlliance = 'NXT') {
+      return (await findWorkspace(requestedAlliance, false))?.workspace ?? null;
+    }
+
+    function baseFromBundle(bundle) {
+      if (!Object.hasOwn(bundle, 'shared_default')) throw failure('malformed');
+      if (bundle.shared_default === null) return null;
+      return baseResult(snapshot(bundle.shared_default, 'malformed'), bundle.shared_updated_at, bundle.shared_updated_by);
+    }
+
+    async function openWorkspace(alliance, onlyIfSole = false) {
+      const found = await findWorkspace(alliance, onlyIfSole);
+      return found && {workspace: found.workspace, base: baseFromBundle(found.bundle)};
     }
 
     async function readBase(workspace) {
@@ -279,9 +301,7 @@
       const {scope} = verified.get(workspace.alliance_name);
       const bundle = await request(actor, 'get_tactical_workspace_bundle_v2', {p_workspace_id: workspace.id}, {workspace});
       if (bundleRole(bundle, scope) !== workspace.role) throw failure('stale');
-      if (!Object.hasOwn(bundle, 'shared_default')) throw failure('malformed');
-      if (bundle.shared_default === null) return null;
-      return baseResult(snapshot(bundle.shared_default, 'malformed'), bundle.shared_updated_at, bundle.shared_updated_by);
+      return baseFromBundle(bundle);
     }
 
     async function publishBase(workspace, state, expectedBase) {
@@ -383,7 +403,7 @@
       return remember(actor, workspace, {...project, ...saved, title: titleFor(data.title ?? title), state: next});
     }
 
-    return Object.freeze({discover, readBase, publishBase, list, open, createProject, saveProject});
+    return Object.freeze({discover, openWorkspace, readBase, publishBase, list, open, createProject, saveProject});
   }
 
   window.Season7SharedApi = Object.freeze({create});
