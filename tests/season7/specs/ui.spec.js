@@ -107,7 +107,7 @@ test('@coords 전략 편집 8개 연맹과 8방향, 선택 색상과 화살표 �
   expect((await map.field()).routes).toMatchObject([{ dir:'U', color:allies[7].color, x:42.5, y:41.5 }]);
 });
 
-test('지도 메뉴 너비와 정렬 / 지우기 5종, 관문 7종과 방향 변경', async ({ map, page }) => {
+test('지도 메뉴 너비와 정렬 / 지우기 6종, 영역 초기화, 관문 7종과 방향 변경', async ({ map, page }) => {
   const sizes = map.touch ? [[320,640],[568,320],[390,844]] : [[1024,768],[1440,960]];
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height});
@@ -133,12 +133,18 @@ test('지도 메뉴 너비와 정렬 / 지우기 5종, 관문 7종과 방향 변
       expect(anchor.x + anchor.width / 2).toBeLessThan(rect.x + rect.width);
       expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
       if (id !== 'Erase' && !gate) continue;
-      const buttons = panel.locator(gate ? '.season7-gate-grid button' : 'button');
+      const buttons = panel.locator(gate ? '.season7-gate-grid button' : 'button:not(#season7TerritoryReset)');
       const boxes = await buttons.evaluateAll(items => items.map(el => {
         const {y,width,height} = el.getBoundingClientRect();
         return {y,width,height,overflow:el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight};
       }));
-      expect(boxes).toHaveLength(gate ? 8 : 5);
+      expect(boxes).toHaveLength(gate ? 8 : 6);
+      if(!gate){
+        const reset=await panel.locator('#season7TerritoryReset').boundingBox();
+        expect(reset.height).toBeGreaterThanOrEqual(44);
+        expect(reset.y).toBeGreaterThan(boxes[0].y+boxes[0].height);
+        expect(reset.width).toBeLessThanOrEqual(rect.width);
+      }
       for (const box of boxes) {
         expect(box.overflow).toBe(false);
         expect(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(44);

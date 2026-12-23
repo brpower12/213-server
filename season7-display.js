@@ -284,8 +284,15 @@
     const hits=[];
     const current=hit=>hit&&S.season7Plans?.[hit.key]===hit.note;
     const contains=(b,x,y)=>b&&Math.abs(x-b.x)<=b.w/2&&Math.abs(y-b.y)<=b.h/2;
-    function hitAt(x,y){
-      return hits.findLast(h=>contains(h.box,x,y)||(h.r&&Math.hypot(h.x-x,h.y-y)<=Math.max(5,h.r+2)));
+    function hitAt(x,y,erase=false){
+      const direct=hits.findLast(h=>{
+        if(contains(h.box,x,y))return true;
+        if(!h.r)return false;
+        const distance=Math.hypot(h.x-x,h.y-y);
+        if(h.ring)return Math.abs(distance-h.ring)<=h.pad||distance<=Math.min(12,h.ring);
+        return distance<=Math.max(5,h.r+2);
+      });
+      return direct||(erase&&hits.findLast(h=>h.ring&&Math.hypot(h.x-x,h.y-y)<h.ring));
     }
     function cancel(clear=false){
       const redraw=drag?.moved||(clear&&selected);
@@ -297,8 +304,8 @@
       const mode=season7Brush.mode;
       if(!season7CanMark()||e.button!==0||ptrs.size!==1||!['','plan','erase-plan'].includes(mode))return false;
       const grip=mode!=='erase-plan'&&hits.find(h=>contains(h.grip,x,y)&&current(h)&&
-        Math.hypot(h.grip.x-x,h.grip.y-y)<Math.hypot(h.box.x-x,h.box.y-y));
-      const hit=grip||hitAt(x,y);
+        Math.hypot(h.grip.x-x,h.grip.y-y)<Math.hypot((h.ring?h:h.box).x-x,(h.ring?h:h.box).y-y));
+      const hit=grip||hitAt(x,y,mode==='erase-plan');
       if(!hit&&!mode){cancel(true);return false;}
       if(!hit&&!cellAt(x,y))return false;
       const note=hit?.note||season7Brush.note;
@@ -313,8 +320,13 @@
       if(d.mode==='erase-plan')return true;
       if(d.grip){
         const {box,note}=d.hit;
-        const factor=clamp(1+2*dy/box.h,6/note.size,44/note.size);
-        d.note={...note,size:Math.round(note.size*factor),width:clamp(Math.round((note.width||100)*(1+2*dx/box.w)/factor),50,250)};
+        if(d.hit.ring){
+          const radius=Math.hypot(x-d.hit.x,y-d.hit.y);
+          d.note={...note,diameter:clamp(Math.round(20*radius/(CELL*S.view.scale))/10,.2,20)};
+        }else{
+          const factor=clamp(1+2*dy/box.h,6/note.size,44/note.size);
+          d.note={...note,size:Math.round(note.size*factor),width:clamp(Math.round((note.width||100)*(1+2*dx/box.w)/factor),50,250)};
+        }
         d.x=d.hit.x;d.y=d.hit.y;
       }else{
         d.x=d.hit?d.hit.x+dx:x;d.y=d.hit?d.hit.y+dy:y;
@@ -380,7 +392,13 @@
       if(note&&selected.note.offset)note.offset=selected.note.offset;
       write(selected.key,note,selected);
     }
-    return {start,move,end,edit,cancel,hits,
+    function eraseAt(x,y){
+      const hit=hitAt(x,y,true);
+      if(!current(hit))return false;
+      write(hit.key,null,hit);
+      return true;
+    }
+    return {start,move,end,edit,cancel,hits,eraseAt,
       active:note=>selected?.note===note&&season7CanMark()&&['','plan'].includes(season7Brush.mode),
       preview:()=>drag?.moved&&drag.mode!=='erase-plan'?drag:null};
   }
@@ -411,25 +429,42 @@
       const offset=Array.isArray(note.offset)&&note.offset.length===2&&note.offset.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?note.offset:[.5,.5];
       const cx=moving?preview.x:left+(col+offset[0])*cs,cy=moving?preview.y:top+(row+offset[1])*cs;
       const icon=!['text','date'].includes(note.kind);
-      const r=icon?Math.min(text?cs*.31:cs*.46,fs*.76):0;
+      const circle=note.kind==='circle';
+      const legacyRadius=icon?Math.min(text?cs*.31:cs*.46,fs*.76):0;
+      const r=circle&&Number.isFinite(note.diameter)?cs*clamp(note.diameter,.2,20)/2:legacyRadius;
       const hit={key,note,x:cx,y:cy,r};
       if(screen&&!moving)season7PlanInput.hits.push(hit);
       target.globalAlpha=moving?.8:1;
       if(icon){
-        target.save();target.translate(cx,cy);target.scale(r,r);
-        if(note.kind==='circle'||note.kind==='star'){
-          target.beginPath();
-          if(note.kind==='circle')target.arc(0,0,.8,0,Math.PI*2);
-          else{
-            for(let i=0;i<10;i++){
-              const a=(i-2.5)*Math.PI/5,rad=i%2?.43:.92;
-              target.lineTo(Math.cos(a)*rad,Math.sin(a)*rad);
-            }
-            target.closePath();target.fillStyle=color;target.fill();
+        target.save();target.translate(cx,cy);
+        if(circle){
+          const radius=note.diameter?r:r*.8;
+          const thickness=Math.min(radius*.36,Math.max(1.6,cs*.125*size));
+          hit.ring=radius;hit.pad=thickness+(screen?(coarsePointer()?7:4):0);
+          target.beginPath();target.arc(0,0,radius,0,Math.PI*2);
+          target.lineWidth=thickness*1.85;target.strokeStyle='#0b1919';target.stroke();
+          target.lineWidth=thickness;target.strokeStyle=color;target.stroke();
+          if(screen&&!moving&&season7PlanInput.active(note)){
+            const rad=coarsePointer()?7:5;
+            const [x,y]=[[radius,0],[-radius,0],[0,radius],[0,-radius]].find(([dx,dy])=>
+              cx+dx>Math.max(0,left)+rad&&cx+dx<Math.min(W,left+side)-rad&&
+              cy+dy>Math.max(0,top)+rad&&cy+dy<Math.min(H,top+side)-rad)||[radius,0];
+            hit.grip={x:cx+x,y:cy+y,w:rad*3.4,h:rad*3.4};
+            target.beginPath();target.arc(x,y,rad,0,Math.PI*2);
+            target.fillStyle='#ffda89';target.fill();target.lineWidth=1.6;target.strokeStyle='#102720';target.stroke();
           }
-          target.lineWidth=note.kind==='circle'?.36:.25;target.strokeStyle='#0b1919';target.stroke();
-          target.lineWidth=note.kind==='circle'?.2:.085;target.strokeStyle=note.kind==='circle'?color:'#fff7d7';target.stroke();
+        }else if(note.kind==='star'){
+          target.scale(r,r);
+          target.beginPath();
+          for(let i=0;i<10;i++){
+            const a=(i-2.5)*Math.PI/5,rad=i%2?.43:.92;
+            target.lineTo(Math.cos(a)*rad,Math.sin(a)*rad);
+          }
+          target.closePath();target.fillStyle=color;target.fill();
+          target.lineWidth=.25;target.strokeStyle='#0b1919';target.stroke();
+          target.lineWidth=.085;target.strokeStyle='#fff7d7';target.stroke();
         }else{
+          target.scale(r,r);
           target.fillStyle='#132622';target.strokeStyle=color;target.lineWidth=.13;
           target.beginPath();target.arc(0,0,.92,0,2*Math.PI);target.fill();target.stroke();
           target.strokeStyle=target.fillStyle='#fffbea';target.lineWidth=.12;
@@ -454,13 +489,13 @@
       const w=Math.min(side-.2*cs,Math.max(fs*1.25,(target.measureText(text).width+fs*.77)*width)),h=fs*1.38;
       const tx=clamp(cx,left+w/2+cs*.05,left+side-w/2-cs*.05);
       const dy=r+h/2+fs*.06;
-      const ty=icon?cy+(cy+dy+h/2>top+side?-dy:dy):clamp(cy,top+h/2,top+side-h/2);
+      const ty=clamp(icon?cy+(cy+dy+h/2>top+side?-dy:dy):cy,top+h/2,top+side-h/2);
       hit.box={x:tx,y:ty,w,h};
       roundRectPath(target,tx-w/2,ty-h/2,w,h,fs*.29);
       target.fillStyle='rgba(13,32,28,.94)';target.fill();
       target.strokeStyle=color;target.lineWidth=Math.max(.65,fs*.078);target.stroke();
       target.fillStyle='#fffcf4';target.fillText(text,tx,ty+fs*.045,w-fs*.46);
-      if(screen&&!moving&&season7PlanInput.active(note)){
+      if(screen&&!moving&&!circle&&season7PlanInput.active(note)){
         const gx=tx+w/2,gy=ty+h/2,rad=coarsePointer()?6:5;
         hit.grip={x:gx,y:gy,w:rad*3.4,h:rad*3.4};
         target.beginPath();target.arc(gx,gy,rad,0,Math.PI*2);

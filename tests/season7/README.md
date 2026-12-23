@@ -23,6 +23,8 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | 좌표 정합성 집중 검사 | `npm test -- coordinates.spec.js` |
 | PNG만 검사 | `npm test -- export.spec.js` |
 | AST 공용지도, 권한, 연맹별 배치 게시와 날짜별 점령 기록 | `npm test -- public.spec.js` |
+| 운영진 공유와 열람, 공용지도 복귀, 영역 초기화, 연맹 색상과 원 크기 | `npm test -- team-map.spec.js` |
+| 지도에서 끈 직후 모바일 도구를 바꾸는 동작 반복 | `npm test -- gestures.spec.js --project=mobile --grep '샛길, 수로, 화살표' --repeat-each=3` |
 | 공용지도 무응답과 저장 결과 대조, 원본 보관, 복사본 열기 | `npm test -- public.spec.js --grep '공용지도.*응답'` |
 | 점령지 가운데 연맹명, 시설 복원, 작전 마커와 글자 크기 | `npm test -- display.spec.js --grep '건물 가리기'` |
 | 점령 날짜와 도형 이동, 크기 조절, 기기 저장 실패와 복사본 복원 | `npm test -- display.spec.js --grep '점령 날짜 배치\|공유 미연결'` |
@@ -45,6 +47,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 
 ## 격리 방식
 
+- 날짜별 운영진 공유 검사는 작성자와 열람자를 별도 브라우저 환경에 둡니다. 열람자 쪽 모의 서버에 저장 결과를 전달하고 보기 권한에서 같은 지도를 읽을 수 있는지 검사합니다. 브라우저의 기기 저장 기록과 입력자 이름은 공유하지 않습니다.
 - `@creator` 검사에서만 테스트용 제작자 계정을 사용합니다. PIN의 승인과 거부는 브라우저 안의 모의 서버에서 처리합니다. 운영 PIN을 입력하거나 파일에 저장할 필요가 없습니다.
 - `support/fixture.js`가 `https://season7.test/213-server/sheet.html` 요청에 로컬 파일로 응답합니다. 별도 웹 서버나 실계정 로그인이 필요 없습니다.
 - 실제 `sheet.html`의 내장 편집기와 시즌 7 어댑터, 지도 정의, CSS를 실행합니다. 로그인과 작업공간 API는 `support/backend.js`에서 가상 관리자와 테스트용 공용지도로 응답합니다. Pretendard Variable은 고정된 로컬 패키지를 사용합니다.
@@ -66,9 +69,10 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | `specs/display.spec.js` | 진하기 조절과 복원, 제작자 권한, PIN 오류와 승인, 숨김 만료, 같은 색의 영역과 화살표, 화면과 PNG의 칸별 약자 |
 | `specs/coordinates.spec.js` | 기본 시설 17곳, 모든 칸 중심, 축별 게임 좌표, 내부 경계의 양옆과 선 위, 화면과 저장값 |
 | `specs/public.spec.js` | AST 첫 화면, 내 작업본 복귀, 게시 취소와 권한 확인, 연맹별 전투 계획 분리, 날짜별 저장과 복원 |
+| `specs/team-map.spec.js` | 공용지도 연결 상태별 복귀, 같은 날짜의 여러 공유 지도와 보기 권한, 반 칸 초기화와 복원, 원 지름과 PNG, 연맹 색상 목록 |
 | `specs/placement.spec.js` | 신전, 관문 7종과 방향, 쉘터, 방주 코어, 대각선 양쪽 초소, 교차점 추출지, 구간 확대와 맞춤 복귀, 개별 삭제와 복원 |
 | `specs/gestures.spec.js` | 마커 위치, 이동과 확대, 영역 색칠과 지우기, 샛길과 수로 구분, 화살표 변경과 삭제, 다시 열기 |
 | `specs/export.spec.js` | 실제 PNG 다운로드, 크기, 픽셀 위치, 정방향과 역방향 선택, 취소, 원본 보존 |
-| `specs/ui.spec.js` | 한글 글꼴, 도구 가림과 넘침, 가로와 세로 화면의 메뉴 위치, 지우기 5종과 관문 버튼 정렬, 시설 삭제 잠금, 연맹 색과 방향 선택 |
+| `specs/ui.spec.js` | 한글 글꼴, 도구 가림과 넘침, 가로와 세로 화면의 메뉴 위치, 지우기 6종과 영역 초기화 버튼, 관문 버튼 정렬, 시설 삭제 잠금, 연맹 색과 방향 선택 |
 
 검사 범위와 재현 방법은 [검증 보고서](REPORT.md)를 참고하세요.

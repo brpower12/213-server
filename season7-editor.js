@@ -17,6 +17,8 @@
   let editingArrow=null;
   const arrowErase=document.getElementById('season7ArrowErase');
   const eraseMenu=document.getElementById('season7EraseMenu');
+  const markErase=document.getElementById('season7MarkErase');
+  const resetLand=document.getElementById('season7TerritoryReset');
   const facilityErase=document.getElementById('season7FacilityErase');
   const facilityLock=document.getElementById('season7FacilityLock');
   const gatePanel=document.getElementById('season7GatePanel');
@@ -39,7 +41,7 @@
   const savePng=document.getElementById('season7SavePng');
   const publicPublish=document.getElementById('season7PublicPublish');
   const files=Object.fromEntries(['CancelPublish','Backup','Import','Previous','Reopen','BackupInput','DraftInfo','RemoteList',
-    'LocalRecords','LocalSave','LocalDate','LocalFiles','LocalList','LocalOpen','LocalDelete'].map(id=>[
+    'LocalRecords','LocalSave','LocalDate','LocalFiles','LocalList','LocalOpen','LocalDelete','DailyView','ShareDate','ShareHint'].map(id=>[
     id,document.getElementById('season7'+id)
   ]));
   const astPublish=document.getElementById('season7AstPublish');
@@ -47,6 +49,7 @@
     key.toLowerCase(),document.getElementById('season7Progress'+key)
   ]));
   const progress=window.Season7Progress;
+  const diameter=document.getElementById('season7PlanDiameter');
   let editingPlan=null;
   const plan=Object.fromEntries(['PlanTools','PlanTeam','PlanText','PlanKind','PlanSize','PlanPlace','PlanErase','PlanWidth','PlanDateRow','PlanDate','PlanEdit','PlanDelete','PlanCancel','PlanTip','TerritoryStyle','NameSize'].map(id=>[
     id,document.getElementById('season7'+id)
@@ -220,6 +223,10 @@
       body.season7-local .app .topbar-actions button{min-height:44px}
       .season7-local #factionPresetGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
       .season7-local #factionPresetGrid .faction-preset{min-height:44px;white-space:normal;word-break:keep-all}
+      .season7-local #allyBlock :is(#season7OtherColors,#season7EditorReset){width:100%;min-height:44px;padding:6px 8px;font:inherit;border-radius:7px}
+      .season7-local #season7EditorReset{color:#ffdaa5;border:1px solid #805c39;background:#392e22}
+      .season7-local[data-mapmode="tactical"] #season7EditorReset{display:none!important}
+      .season7-local #allyList .s7-faction-heading{font-weight:700;font-size:12px;line-height:1.4;margin:5px 0 0;padding:3px 7px;border-left:3px solid var(--team);color:#d5dfeb}
       @media(max-width:720px){
         body.season7-local.embedded .app .topbar{gap:4px!important}
         body.season7-local.embedded .app .topbar-actions{display:grid!important;grid-template-columns:repeat(4,minmax(44px,1fr));gap:4px!important;flex:1 1 auto;min-width:0;overflow:visible!important}
@@ -257,6 +264,7 @@
     replace(/라그나로크 전체 전략맵/,'시즌 7 전략지도');
     replace(/<b>8진영 공용 색상표<\/b> \/ 시즌 지도 기준 색상입니다\. 연맹을 선택한 뒤 진영 번호를 눌러 적용하세요\./,
       '<b>시즌 7 진영 색상</b> / 연맹을 선택한 뒤 색상을 적용하세요.');
+    adaptStrategyRoster(replace);
     replace(/(<div class="sub world-building-copy">)[^<]+/, '$1계획용으로 건물과 거점을 배치합니다.');
     replace(/고대 신전/g,'참고 시설');
     replace(/고대신전/g,'참고시설');
@@ -481,8 +489,9 @@ function season7QueueDraw(){
   if(flags.mapmode!==S.mapMode)flags.mapmode=S.mapMode||"world";
   if(flags.bigmap!==(S.bigMap?"1":"0"))flags.bigmap=S.bigMap?"1":"0";`);
     replace(/document\.getElementById\("nodeCount"\)\.textContent=Object.values\(S.cells\).*?;const hc=.*?\.length;/,`const counts=document.getElementById("nodeCount"),hc=document.getElementById("homeCount");
-  const homes=siteMarkers.filter(m=>m.cell.poi==="home").length;
-  if(counts.textContent!==String(siteMarkers.length-homes))counts.textContent=siteMarkers.length-homes;
+  const allSites=season7Layout?.markers||siteMarkers;
+  const homes=allSites.filter(m=>m.cell.poi==="home").length;
+  if(counts.textContent!==String(allSites.length-homes))counts.textContent=allSites.length-homes;
   if(hc&&hc.textContent!==String(homes))hc.textContent=homes;`);
     replace(/document\.getElementById\("nodeCount"\)\.textContent=map.structures.length;/,`const count=document.getElementById("nodeCount");
   if(count.textContent!==String(map.structures.length))count.textContent=map.structures.length;`);
@@ -554,10 +563,11 @@ function syncSeason7Team(){
     season7NextRouteTeam=null;
   }
   const current=season7SelectedTeam();
-  const roster=JSON.stringify(S.allies.map(a=>[a.id,a.name,a.color]));
+  const teams=season7Roster(false);
+  const roster=JSON.stringify(teams.map(a=>[a.id,a.name,a.color]));
   if(picker.dataset.roster!==roster){
     picker.dataset.roster=roster;
-    picker.replaceChildren(new Option('연맹 선택',''),...season7Grouped(S.allies).map(a=>new Option(a.name,a.id)));
+    picker.replaceChildren(new Option('연맹 선택',''),...teams.map(a=>new Option(a.name,a.id)));
     if(S.allies.length<50)picker.add(new Option('연맹 추가…',':new'));
     picker.options[0].disabled=true;
   }
@@ -566,7 +576,7 @@ function syncSeason7Team(){
   else picker.previousElementSibling.style.background='#a4b4b4';
   if(S.tacticalTool==='route'){
     const choices=document.getElementById('season7RouteTeams');
-    renderArrowTeams(choices,S.allies,current?.color===S.tacticalRouteColor?current.id:null);
+    renderArrowTeams(choices,teams,current?.color===S.tacticalRouteColor?current.id:null);
     choices.onclick=event=>{
       const id=event.target.closest('button')?.dataset.arrowAlly;
       chooseSeason7Team(S.allies.find(a=>a.id===id));
@@ -649,6 +659,59 @@ $&
     return codes;
   }
 
+  function adaptStrategyRoster(replace){
+    replace(/<div id="allyList"><\/div>/,`
+      <button type="button" class="tb" id="season7EditorReset">영역 초기화</button>
+      $&
+      <button type="button" class="tb" id="season7OtherColors" aria-expanded="false">추가 색상 보기</button>`);
+    // The palette is a view. Keep all eight original ids, plus named and
+    // referenced teams, so loading an old map never reassigns an owner.
+    replace(/function renderAllies\(\)\{/,`
+let season7ExtraColors=false;
+const season7ExtraButton=document.getElementById('season7OtherColors');
+season7ExtraButton.onclick=()=>{
+  season7ExtraColors=!season7ExtraColors;
+  season7ExtraButton.setAttribute('aria-expanded',String(season7ExtraColors));
+  season7ExtraButton.textContent=season7ExtraColors?'추가 색상 접기':'추가 색상 보기';
+  renderAllies();renderFactionPresetGrid();renderRanking();syncTacticalQuickControls();
+};
+document.getElementById('season7EditorReset').onclick=season7ClearTerritory;
+function season7Roster(compact=true){
+  const ordered=season7Grouped(S.allies);
+  const unchanged=team=>DEFAULT_ALLIES.some(slot=>slot.id===team.id&&slot.name===team.name&&slot.color===team.color)
+    &&!season7ValidPattern(team.season7Pattern);
+  const named=ordered.filter(team=>!unchanged(team));
+  if(season7ExtraColors||(!compact&&!named.length))return ordered;
+  const used=new Set([S.curAlly,S.season7BattleAlly,...Object.values(S.territory||{})]);
+  const include=items=>{for(const item of items)if(item?.ally)used.add(item.ally);};
+  include(Object.values(S.cells));include(S.arrows);include(S.worldLabels||[]);include(Object.values(S.season7Plans||{}));
+  for(const field of Object.values(S.tacticalMaps||{})){
+    used.add(field.owner);include(field.structures||[]);include(field.routes||[]);
+    for(const id of Object.values(field.tiles||{}))used.add(id);
+  }
+  return ordered.filter(team=>used.has(team.id)||!unchanged(team)||
+    (FACTION_COLORS.slice(0,4).some(f=>f.color===team.color)&&!named.some(t=>t.color===team.color)));
+}
+$&`);
+    replace(/S\.allies\.forEach\(a=>\{\n    const row=document\.createElement\("div"\);row\.className="ally"/,`
+  const teams=season7Roster();
+  let lastColor;
+  teams.forEach(a=>{
+    if(a.color!==lastColor&&teams.some(t=>t!==a&&t.color===a.color)){
+      const label=document.createElement('div'),f=FACTION_COLORS.find(f=>f.color===a.color);
+      label.className='s7-faction-heading';
+      label.textContent=(f&&f.no<=4?f.no+'진영 / '+f.name:'같은 색상')+' / '+teams.filter(t=>t.color===a.color).length+'개 연맹';
+      label.style.setProperty('--team',a.color);el.appendChild(label);
+    }
+    lastColor=a.color;
+    const row=document.createElement("div");row.className="ally"`);
+    replace(/const rows=scores\(\);/,`const ids=new Set(season7Roster().map(a=>a.id));
+  const rows=scores().filter(row=>ids.has(row.ally.id));`);
+    replace(/if\(r\.tactical\)facilities\.push\(/,'if(r.territory)facilities.unshift("영역 "+r.territory+"칸");\n    $&');
+    replace(/el\.innerHTML=FACTION_COLORS\.map\(f=>/,'el.innerHTML=FACTION_COLORS.slice(0,season7ExtraColors?8:4).map(f=>');
+    replace(/if\(!f\)return;ally\.color=f\.color;commit\(\);/,'if(!f)return;season7TeamColor(ally,f.color);commit();');
+  }
+
   function adaptTerritory(replace){
     // Full cells retain their old keys. A diagonal uses its two compass
     // corners, so a legacy full claim can be split without losing its owner.
@@ -705,7 +768,7 @@ function season7BrushCrystal(sx,sy){
   return S.cells[key]?.poi==='season7_crystal'?key:null;
 }
 function season7PaintBank(tile,sx,sy){
-  if(!tile||!['paint','erase'].includes(season7Brush.mode))return '';
+  if(!tile||!['paint','erase'].includes(HOST_POLICY.canEdit?S.tool:season7Brush.mode))return '';
   const [wx,wy]=toWorld(sx,sy);
   const u=wx/CELL-tile.gx,v=wy/CELL-tile.gy;
   const mid=toScreen((tile.gx+.5)*CELL,(tile.gy+.5)*CELL);
@@ -731,6 +794,15 @@ function season7Claim(tile,side,owner){
   if(owner)land[key]=owner;
   else delete land[key];
   return true;
+}
+function season7ClearTerritory(){
+  if(S.mapMode!=='world'||!(season7CanMark()||HOST_POLICY.canEdit))return;
+  const entries=Object.keys(S.territory||{});
+  if(!entries.length){toast('색칠한 영역이 없습니다.');return;}
+  const total=entries.reduce((n,key)=>n+(key.split(',').length===3 ? .5 : 1),0);
+  if(!confirm('현재 지도의 '+total+'칸에서 영역 색칠과 연맹명을 지울까요?\n가려진 건물이 다시 보입니다. 크리스털 소유, 시설, 수로, 화살표와 전략 표시는 유지합니다.'))return;
+  S.territory={};selKey=null;selWorldLabelId=null;
+  commit();renderInspector();toast('영역 초기화 완료 / 실행 취소로 복원할 수 있습니다.');
 }
 function applySeason7Tile(e){
   if(season7PaintTap?.pointer!==e.pointerId)return;
@@ -766,6 +838,7 @@ function applySeason7Tile(e){
 }
 function season7TerritoryCommand(data){
   if(!season7CanMark())return;
+  if(data.action==='clear-land'){season7ClearTerritory();return;}
   if(HOST_POLICY.season7FacilitiesEditable===false&&
       (data.action==='placement'||data.action==='facility-lock'||data.mode==='erase-facility'))return;
   const ally=S.allies.find(team=>team.id===data.ally);
@@ -780,6 +853,7 @@ function season7TerritoryCommand(data){
     if(!ally||!['text','date','target','shield','flag','star','circle'].includes(data.kind)||typeof data.text!=='string'||
       !Number.isInteger(data.size)||data.size<6||data.size>44)return;
     const note={kind:data.kind,text:data.text.trim().slice(0,28),size:data.size};
+    if(data.kind==='circle'&&Number.isFinite(data.diameter)&&data.diameter>=.2&&data.diameter<=20)note.diameter=data.diameter;
     if(Number.isInteger(data.width)&&data.width>=50&&data.width<=250&&data.width!==100)note.width=data.width;
     if(data.kind==='date'&&typeof data.date==='string'&&data.date.length===10)note.date=data.date;
     if(data.mode==='edit-plan'){season7PlanInput.edit(data.request,{...note,ally:ally.id});return;}
@@ -812,6 +886,7 @@ function cellAt(sx,sy){`);
     replace(/if\(ptrs\.size===2\)\{const p=\[\.\.\.ptrs\.values\(\)\];pinch=/,
       'if(ptrs.size===2){season7PaintTap=null;season7PlanInput.cancel();const p=[...ptrs.values()];pinch=');
     replace(/  const worldLabel=worldLabelAtScreen\(sx,sy\);\n  if\(tool===/,`  if(season7PlanInput.start(e,sx,sy))return;
+  if(tool==='erase'&&HOST_POLICY.canEdit&&season7PlanInput.eraseAt(sx,sy))return;
   if(season7CanMark()&&season7Brush.mode&&e.button===0&&ptrs.size===1){
     const tile=cellAt(sx,sy);
     const crystal=season7BrushCrystal(sx,sy);
@@ -821,6 +896,12 @@ function cellAt(sx,sy){`);
   }
   const worldLabel=worldLabelAtScreen(sx,sy);
   if(tool===`);
+    replace(/S\.territory\[cell\.key\]=S\.curAlly;selKey=cell\.key;commit\(\);renderInspector\(\);/,`
+    const bank=season7PaintBank(cell,sx,sy);
+    if(bank!=='water'&&season7Claim(cell,bank,S.curAlly)){selKey=cell.key;commit();renderInspector();}`);
+    replace(/else if\(tool==="erase"\)\{\n    if\(eraseArrow\(sx,sy\)\)return;/,`$&
+    const bank=season7PaintBank(cell,sx,sy);
+    if(bank!=='water'&&season7Claim(cell,bank,null)){selKey=cell.key;commit();renderInspector();return;}`);
     replace(/  if\(active&&worldLabelDrag\)/,'  if(active&&season7PlanInput.move(e,sx,sy))return;\n$&');
     replace(/function endp\(e\)\{/, '$&\n  season7PlanInput.end(e);\n  applySeason7Tile(e);');
     replace(/if\(S\.mapMode==="world"\)season7WorldViewport=/,
@@ -936,7 +1017,12 @@ function cellAt(sx,sy){`);
     files.LocalSave.disabled=files.LocalDate.disabled=files.LocalDelete.disabled=files.LocalList.disabled=!ready;
     files.LocalOpen.disabled=!ready||!!target.unsaved;
     files.RemoteList.hidden=sharedUI.open.hidden=sharedUI.save.hidden=!target?.workspace;
-    progressUI.list.closest('section').hidden=!target?.workspace;
+    progressUI.createrow.closest('section').hidden=!target?.workspace||!target?.base||!target.workspace.canEdit;
+    files.DailyView.hidden=!target?.workspace;
+    files.ShareDate.hidden=!target?.workspace?.canEdit;
+    files.ShareDate.disabled=!ready||target.createUnknown;
+    files.ShareHint.textContent=files.ShareDate.hidden?'현재 지도 저장은 이 기기에만 보관합니다. 다른 기기에서는 JSON 백업을 사용하세요.':
+      `현재 지도 저장은 이 기기에만 보관합니다. 운영진 공유를 누르면 ${target.alliance} 작업공간 권한이 있는 운영진이 시설, 색칠, 전략 표시를 볼 수 있습니다.`;
     files.Backup.disabled=!ready;
     files.Import.disabled=!ready||!!(target.mapView||target.project||target.unsaved);
     files.Previous.hidden=files.Reopen.hidden=true;
@@ -1135,6 +1221,7 @@ function cellAt(sx,sy){`);
     gateRotate.setAttribute('aria-pressed',String(placementKind==='rotate-gate'));
     eraseMenu.dataset.armed=String(paintMode.startsWith('erase')||placementKind.startsWith('erase-'));
     paint.erase.setAttribute('aria-pressed',String(paintMode==='erase'));
+    markErase.setAttribute('aria-pressed',String(paintMode==='erase-plan'));
     arrowErase.setAttribute('aria-pressed',String(paintMode==='erase-arrow'));
     facilityErase.setAttribute('aria-pressed',String(paintMode==='erase-facility'));
     const current=paintRoster.find(team=>team.id===paintAlliance);
@@ -1372,16 +1459,21 @@ function cellAt(sx,sy){`);
 
   function planMessage(mode){
     return {action:'plan',mode,ally:paintAlliance,request:editingPlan,kind:plan.PlanKind.value,
-      text:plan.PlanText.value,size:plan.PlanSize.valueAsNumber,width:plan.PlanWidth.valueAsNumber,date:plan.PlanDate.value};
+      text:plan.PlanText.value,size:plan.PlanSize.valueAsNumber,width:plan.PlanWidth.valueAsNumber,date:plan.PlanDate.value,
+      diameter:diameter.valueAsNumber};
   }
 
   function updatePlanPanel(){
     const date=plan.PlanKind.value==='date';
+    const circle=plan.PlanKind.value==='circle';
+    document.getElementById('season7CircleRow').hidden=!circle;
+    plan.PlanSize.closest('label').firstChild.textContent=circle?'글자 / 선 굵기':'글자 / 마커';
     plan.PlanDateRow.hidden=!date;
     plan.PlanEdit.hidden=!editingPlan;
     plan.PlanPlace.textContent=editingPlan?'변경 적용':'표시 찍기';
     plan.PlanErase.textContent=editingPlan?'새로 찍기':'표시 지우기';
-    plan.PlanTip.textContent=editingPlan?'문구나 크기를 바꾼 뒤 변경 적용을 누르세요.':
+    plan.PlanTip.textContent=circle?'원 지름은 0.2~20칸입니다. 테두리를 끌면 이동하고 금색 점을 끌면 커지거나 작아집니다.':
+      editingPlan?'문구나 크기를 바꾼 뒤 변경 적용을 누르세요.':
       '땅이나 건물 위에 찍고 끌어 옮기세요. 금색 점을 끌면 상자 크기가 바뀝니다. 완료 후 표시를 누르면 수정할 수 있습니다.';
     plan.PlanText.placeholder=date?'날짜 선택 또는 직접 입력':'예) 12/30 AST 점령';
     plan.PlanText.setCustomValidity('');
@@ -1520,8 +1612,8 @@ function cellAt(sx,sy){`);
     publicPublish.disabled=!idle||!canPublish;
     astPublish.hidden=!canPublishAst(session);
     astPublish.disabled=!idle||astPublish.hidden;
-    progressUI.list.disabled=!idle||progressUI.list.options.length<2||!session.base;
-    progressUI.open.disabled=!idle||!session.base||!progressUI.list.value;
+    progressUI.list.disabled=!idle||progressUI.list.options.length<2;
+    progressUI.open.disabled=!idle||!progressUI.list.value||!!progressUI.list.selectedOptions[0]?.disabled;
     progressUI.createrow.hidden=!canCreateProgress;
     progressUI.date.disabled=!idle||!canCreateProgress;
     progressUI.create.disabled=!idle||!canCreateProgress||!progress.projectTitle(progressUI.date.value);
@@ -1531,21 +1623,32 @@ function cellAt(sx,sy){`);
     renderPaintControls();
   }
 
+  // Daily snapshots include the full map. Older [S7] progress records are
+  // overlays on a published base and still use their original loader.
+  function fullMapDate(title){
+    const match=/^(\d{4}-\d{2}-\d{2})(?: 지도(?: #\d+)?)?$/.exec(title);
+    return match&&progress.projectTitle(match[1])?match[1]:'';
+  }
   function showSharedProjects(target, preferred){
-    const dateOf=project=>progress.dateFromTitle(project.title);
+    const dateOf=project=>progress.dateFromTitle(project.title)||fullMapDate(project.title);
     const keep=String(preferred||sharedUI.projects.value||target.project?.id||'');
-    const options=target.projects.filter(project=>!dateOf(project)).map(({id,title})=>new Option(title,String(id)));
+    const options=target.projects.filter(project=>!progress.dateFromTitle(project.title)).map(({id,title})=>new Option(title,String(id)));
     sharedUI.projects.replaceChildren(new Option('작업본 선택',''),...options);
     if(options.some(option=>option.value===keep))sharedUI.projects.value=keep;
-    const previous=String(target.progressProject?.id||progressUI.list.value||'');
-    const records=target.projects.filter(dateOf).sort((a,b)=>dateOf(b).localeCompare(dateOf(a))||a.id-b.id);
+    const previous=String(progressUI.list.value||target.progressProject?.id||'');
+    const records=target.projects.filter(dateOf).sort((a,b)=>dateOf(b).localeCompare(dateOf(a))||b.id-a.id);
     const dateCounts=new Map();
     for(const row of records){const date=dateOf(row);dateCounts.set(date,(dateCounts.get(date)||0)+1);}
-    progressUI.list.replaceChildren(new Option('진행 날짜 선택',''),...records.map(row=>{
-      const date=dateOf(row),label=progress.dateLabel(date);
-      return new Option(dateCounts.get(date)>1?`${label} #${row.id}`:label,String(row.id));
+    progressUI.list.replaceChildren(new Option(records.length?'공유 날짜 선택':'등록된 공유 기록 없음',''),...records.map(row=>{
+      const date=dateOf(row),full=fullMapDate(row.title);
+      const label=full?row.title:progress.dateLabel(date)+(dateCounts.get(date)>1?' #'+row.id:'');
+      const option=new Option(label+(row.created_by?' / '+row.created_by:''),String(row.id));
+      option.disabled=!full&&!target.base;
+      return option;
     }));
-    if(records.some(row=>String(row.id)===previous))progressUI.list.value=previous;
+    const choice=preferred||previous;
+    if(records.some(row=>String(row.id)===String(choice)))progressUI.list.value=String(choice);
+    else if(records.length)progressUI.list.selectedIndex=1;
     updateSharedControls();
   }
 
@@ -1615,15 +1718,17 @@ function cellAt(sx,sy){`);
       if(!await loadSharedWorkspace(target,stillCurrent))return;
       sharedMessage(!target.baseChecked?'공용지도를 확인하지 못했습니다. 다시 열어 주세요.':
         target.needsList?'작업본 목록만 불러오지 못했습니다. 공용지도는 확인했습니다.':
+        target.projects.some(p=>fullMapDate(p.title)||progress.dateFromTitle(p.title))?'운영진 공유 기록에서 날짜를 선택하고 기록 열기를 누르세요.':
         target.workspace.role!=='manage'?'공용지도 게시에는 이 작업공간의 관리 권한이 필요합니다.':
         target.base?'공용지도와 진행 기록을 확인했습니다.':'게시된 공용지도가 없습니다.');
     });
   }
 
   function openSharedMenu(){
+    if(session?.publicNotice){session.publicNotice=false;return;}
     if(!session?.workspace||!session.baseChecked||session.createUnknown||session.progressCreateUnknown){
       void reloadShared();
-    }else if(session.needsList){
+    }else{
       // The opening bundle already authenticated this workspace and supplied the base.
       void withShared(async(target,stillCurrent)=>{
         const projects=await sharedApi.list(target.workspace).catch(()=>null);
@@ -1631,13 +1736,14 @@ function cellAt(sx,sy){`);
         if(!projects){sharedMessage('작업본 목록만 불러오지 못했습니다. 공용지도는 확인했습니다.');return;}
         target.projects=projects;target.needsList=false;
         showSharedProjects(target);
-        sharedMessage('공용지도와 진행 기록을 확인했습니다.');
+        sharedMessage(sharedStatus(target)+' / '+target.alliance+' 공유 목록을 확인했습니다.');
       });
     }
   }
 
   function switchDraft(target,project,fileCopy=false){
     resetPublish();
+    strategyEditing=false;
     target.fileCopy=fileCopy;
     let personal=null;
     if(!project)try{personal=readDraft(target);}catch(_){target.protectDraft=true;}
@@ -1652,7 +1758,7 @@ function cellAt(sx,sy){`);
     target.loading=true;
     status.textContent='작업본을 여는 중입니다.';
     renderMode();
-    configureMode(target);
+    configureMode(target,true);
     displaySnapshot(target.snapshot,project?'season7-shared':'season7-local');
     updateSharedControls();
   }
@@ -1687,6 +1793,11 @@ function cellAt(sx,sy){`);
   }
 
   async function openPublic(){
+    if(!sessionCurrent()||session.busy||session.loading)return;
+    const source=session;
+    if(strategyEditing||!source.inWorld)select(false);
+    status.textContent='공용지도를 확인하고 있습니다.';
+    let opened=false,cancelled=false;
     await withShared(async(target,stillCurrent)=>{
       const needsWorkspace=!target.workspace;
       if(needsWorkspace&&!await loadSharedWorkspace(target,stillCurrent)){
@@ -1700,9 +1811,17 @@ function cellAt(sx,sy){`);
         const message='게시된 공용지도가 없습니다.';
         sharedMessage(message);status.textContent=message;return;
       }
-      if(!allowDraftSwitch(target))return;
+      if(!allowDraftSwitch(target)){cancelled=true;status.textContent=sharedStatus(target);return;}
       openMapView(target,'public');
+      opened=true;
     });
+    if(!opened&&!cancelled&&session===source&&sessionCurrent()){
+      status.textContent=sharedUI.status.textContent;
+      if(!sharedUI.menu.open){
+        source.publicNotice=true;
+        sharedUI.menu.open=true;
+      }
+    }
   }
 
   function resetPublish(){
@@ -1771,6 +1890,9 @@ function cellAt(sx,sy){`);
   }
 
   async function openProgress(create){
+    if(!create&&fullMapDate(session?.projects.find(row=>row.id===Number(progressUI.list.value))?.title)){
+      return openShared(Number(progressUI.list.value));
+    }
     await withShared(async(target,stillCurrent)=>{
       if(!target.base||!target.workspace||(create&&!target.workspace.canEdit))return;
       const id=Number(progressUI.list.value);
@@ -1838,15 +1960,14 @@ function cellAt(sx,sy){`);
       if(!stillCurrent())return;
       target.progressProject=saved;target.progressCreateUnknown=false;target.baseline=baseline;
       target.dirty=JSON.stringify(progress.overlayState(target.snapshot,date))!==baseline;
-      showSharedProjects(target);
+      showSharedProjects(target,saved.id);
       status.textContent=sharedStatus(target);
       sharedMessage(`${progress.dateLabel(date)}을 저장했습니다.`);
     },true);
   }
 
-  async function openShared(){
+  async function openShared(id=Number(sharedUI.projects.value)){
     await withShared(async(target,stillCurrent)=>{
-      const id=Number(sharedUI.projects.value);
       if(!target.workspace||!target.projects.some(project=>project.id===id))return;
       sharedMessage('공유 작업본을 불러오는 중입니다.');
       const project=await sharedApi.open(target.workspace,id);
@@ -1873,9 +1994,21 @@ function cellAt(sx,sy){`);
     });
   }
 
-  async function createShared(){
+  async function createShared(byDate=false){
     await withShared(async(target,stillCurrent)=>{
-      const title=sharedUI.name.value.trim();
+      let title=sharedUI.name.value.trim();
+      if(byDate){
+        const day=files.LocalDate.value;
+        if(!progress.projectTitle(day)){sharedMessage('공유할 날짜를 선택하세요.');return;}
+        if(!target.workspace?.canEdit||target.project||target.mapView||target.createUnknown)return;
+        sharedMessage(day+' 운영진 공유 기록을 준비하고 있습니다.');
+        const existing=await sharedApi.list(target.workspace);
+        if(!stillCurrent())return;
+        target.projects=existing;
+        const prefix=day+' 지도';
+        title=prefix;
+        for(let n=2;existing.some(row=>row.title===title);n++)title=prefix+' #'+n;
+      }
       if(!target.workspace?.canEdit||target.project||target.mapView||target.createUnknown||!title)return;
       if(progress.dateFromTitle(title)){sharedMessage('날짜별 진행 기록은 진행 기록 메뉴에서 작성해 주세요.');return;}
       const snapshot=await requestSnapshot(target);
@@ -1883,13 +2016,28 @@ function cellAt(sx,sy){`);
       if(!validState(snapshot)){sharedMessage('먼저 편집 화면을 다시 열어 주세요.');return;}
       sharedMessage(`내 작업본을 213 ${target.alliance}에 공유하는 중입니다.`);
       let created;
-      try{created=await sharedApi.createProject(target.workspace,title,{...snapshot,facilityDeletionLocked:true});}
+      const state={...snapshot,facilityDeletionLocked:true};
+      try{created=await sharedApi.createProject(target.workspace,title,state);}
       catch(error){if(stillCurrent()&&error?.outcomeUnknown)target.createUnknown=true;throw error;}
       if(!stillCurrent())return;
       target.projects=[created,...target.projects.filter(project=>project.id!==created.id)];
-      sharedUI.name.value='';
+      if(byDate){
+        target.createUnknown=true;
+        try{
+          const [saved,latest]=await Promise.all([sharedApi.open(target.workspace,created.id),sharedApi.list(target.workspace)]);
+          if(!stillCurrent())return;
+          if(!latest.some(row=>row.id===created.id&&row.title===title)||snapshotContent(saved.state)!==snapshotContent(state)){
+            throw new Error('Unverified daily map');
+          }
+          target.projects=latest;target.createUnknown=false;
+        }catch(_){
+          if(stillCurrent())sharedMessage('공유 결과를 확인하지 못했습니다. 새로고침 후 운영진 공유 기록을 확인하세요. 현재 지도는 유지됩니다.');
+          return;
+        }
+      }else sharedUI.name.value='';
       showSharedProjects(target,created.id);
-      sharedMessage(`${created.title} 작업본을 공유했습니다. 목록에서 열 수 있습니다.`);
+      sharedMessage(byDate?`${target.alliance} / ${title} 공유 완료. 해당 작업공간의 운영진이 공유 기록에서 열 수 있습니다.`:
+        `${created.title} 작업본을 공유했습니다. 목록에서 열 수 있습니다.`);
     },true);
   }
 
@@ -1989,6 +2137,10 @@ function cellAt(sx,sy){`);
       plan.PlanText.value=note.text||'';
       plan.PlanDate.value=note.date||'';
       plan.PlanSize.value=String(note.size);
+      if(note.kind==='circle'){
+        const oldRadius=Math.min(note.text?.trim() ? .31 : .46,note.size/44*.76);
+        diameter.value=String(note.diameter??Math.max(.2,Math.round(oldRadius*16)/10));
+      }
       plan.PlanWidth.value=String(note.width||100);
       updatePlanPanel();
       mark.menu.open=true;
@@ -2080,9 +2232,9 @@ function cellAt(sx,sy){`);
     }
   }
   function renderMode(focus=false){
-    editorTab.disabled=!!session?.mapView;
+    editorTab.disabled=!!session?.mapView||!!session?.project&&!canEditProject();
     for(const [tab,selected] of [[overviewTab,!strategyEditing],[editorTab,strategyEditing]]){
-      tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
+      tab.setAttribute('aria-selected',String(selected&&session?.mapView!=='public'));tab.tabIndex=selected?0:-1;
       if(selected&&focus)tab.focus();
     }
     editorPane.setAttribute('aria-labelledby',strategyEditing?editorTab.id:overviewTab.id);
@@ -2090,7 +2242,12 @@ function cellAt(sx,sy){`);
   }
 
   function select(editor,focus=false){
-    if(!authorized()||!active()||(editor&&session?.mapView))return;
+    if(!authorized()||!active()||(editor&&editorTab.disabled))return;
+    if(!editor&&session?.mapView==='public'&&!session.busy&&!session.loading){
+      switchDraft(session,null);
+      sharedUI.menu.open=false;
+      return;
+    }
     strategyEditing=editor;
     renderMode(focus);
     if(editor&&matchMedia('(max-height: 700px) and (max-width: 1000px)').matches){
@@ -2110,17 +2267,21 @@ function cellAt(sx,sy){`);
       frame.replaceWith(replacement);frame=replacement;
     }
   }
+  function defaultMapDate(){
+    files.LocalDate.value=files.LocalDate.dataset.autoDate=localTime(Date.now()).slice(0,10);
+  }
   function resetSharedPanel(){
     ++localListRequest;
     files.LocalList.replaceChildren();
     files.LocalFiles.hidden=true;
-    files.LocalDate.value=localTime(Date.now()).slice(0,10);
+    defaultMapDate();
     status.textContent='이 기기에 저장';
     resetPublish();
     plan.PlanText.value='';
     plan.PlanText.setCustomValidity('');
     plan.PlanKind.value='target';
     plan.PlanSize.value='18';
+    diameter.value='1';
     plan.PlanWidth.value='100';
     plan.PlanDate.value='';
     editingPlan=null;updatePlanPanel();
@@ -2216,7 +2377,7 @@ function cellAt(sx,sy){`);
         resetPublish();
       }else{
         menu.querySelector('.season7-shared-panel').scrollTop=0;
-        if(!files.LocalDate.value)files.LocalDate.value=localTime(Date.now()).slice(0,10);
+        if(!files.LocalDate.value||files.LocalDate.value===files.LocalDate.dataset.autoDate)defaultMapDate();
         refreshFiles();
         void listLocal(session);
       }
@@ -2323,6 +2484,7 @@ function cellAt(sx,sy){`);
     send('territory',{action:'territory-style',style:plan.TerritoryStyle.value,size:plan.NameSize.valueAsNumber});
   });
   function placePlan(edit){
+    if(plan.PlanKind.value==='circle'&&!diameter.reportValidity()){diameter.focus();return;}
     if(!plan.PlanSize.value||!plan.PlanSize.reportValidity()){plan.PlanSize.focus();return;}
     if(!plan.PlanWidth.reportValidity()){plan.PlanWidth.focus();return;}
     if(['text','date'].includes(plan.PlanKind.value)&&!plan.PlanText.value.trim()){
@@ -2350,7 +2512,18 @@ function cellAt(sx,sy){`);
     plan.PlanText.setCustomValidity('');
     if(!plan.PlanText.value.includes(plan.PlanDate.value.slice(5).replace('-','/')))plan.PlanDate.value='';
   });
-  plan.PlanKind.addEventListener('change',updatePlanPanel);
+  plan.PlanKind.addEventListener('change',()=>{
+    const date=plan.PlanDate.value.slice(5).replace('-','/');
+    if(date&&plan.PlanText.value===date&&plan.PlanKind.value!=='date')plan.PlanText.value='';
+    if(date&&!plan.PlanText.value&&plan.PlanKind.value==='date')plan.PlanText.value=date;
+    updatePlanPanel();
+  });
+  markErase.addEventListener('click',()=>setPaintMode('erase-plan'));
+  resetLand.addEventListener('click',()=>{
+    if(!canMarkTerritory())return;
+    setPaintMode('');
+    send('territory',{action:'clear-land'});
+  });
   plan.PlanErase.addEventListener('click',()=>editingPlan?placePlan(false):setPaintMode('erase-plan'));
   paint.erase.addEventListener('click',()=>setPaintMode('erase'));
   facilityErase.addEventListener('click',()=>setPaintMode('erase-facility'));
@@ -2358,11 +2531,13 @@ function cellAt(sx,sy){`);
   quickArrow.addEventListener('click',()=>{editingArrow=null;});
   // Browsers may suppress a click immediately after dragging in the map
   // iframe. Activate a stationary tap once, keeping native keyboard clicks.
-  for(const trigger of [quickArrow,paint.toggle]){
+  const menuToggles=overviewMenus.map(menu=>menu.querySelector('summary'));
+  for(const trigger of [overviewTab,editorTab,publicOpen,paint.toggle,...menuToggles]){
     let tapStart=null;
     trigger.addEventListener('touchstart',event=>{
       tapStart=event.touches.length===1?event.touches[0]:null;
     },{passive:true});
+    trigger.addEventListener('touchcancel',()=>{tapStart=null;},{passive:true});
     trigger.addEventListener('touchend',event=>{
       const from=tapStart,to=event.changedTouches[0];
       tapStart=null;
@@ -2415,6 +2590,7 @@ function cellAt(sx,sy){`);
   sharedUI.reload.addEventListener('click',()=>void reloadShared());
   sharedUI.open.addEventListener('click',()=>void openShared());
   sharedUI.create.addEventListener('click',()=>void createShared());
+  files.ShareDate.addEventListener('click',()=>void createShared(true));
   sharedUI.save.addEventListener('click',()=>void saveShared());
   publicOpen.addEventListener('click',()=>void openPublic());
   publicPublish.addEventListener('click',()=>void publishPublic());

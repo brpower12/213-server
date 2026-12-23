@@ -10,7 +10,7 @@ const prefix = '/213-server/';
 const font = resolve(here, 'node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2');
 const localFile = /^(?:sheet\.html|(?:sheet-ui|season7-board|power-screenshot-import)\.css|(?:season7-[a-z-]+|sheet-ui|tactical-ui|migration-config|migration-round-manager|power-screenshot-(?:import|ocr)|capital-host)\.js|season7-map\/(?:geography\.js|ark-core\.webp))$/;
 
-async function isolate(context, errors, creator) {
+export async function isolate(context, errors, creator, name='지도테스트') {
   context.on('console', msg => {
     if (msg.type() === 'error') errors.push('console.error / ' + msg.text());
   });
@@ -49,7 +49,7 @@ async function isolate(context, errors, creator) {
   await context.addInitScript(({testOrigin,editor}) => {
     if (window === top && location.origin === testOrigin) localStorage.setItem('editorName', editor);
     addEventListener('unhandledrejection', e => console.error('unhandledrejection', String(e.reason)));
-  }, {testOrigin:origin, editor:creator ? '부앙' : '지도테스트'});
+  }, {testOrigin:origin, editor:creator ? '부앙' : name});
 }
 
 export const test = base.extend({
