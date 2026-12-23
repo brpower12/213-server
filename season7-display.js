@@ -277,52 +277,227 @@
     boxes.push({x:cx-width/2,y:cy-height/2,w:width,h:height});
   }
 
-  // Plan positions are cells, independent of camera position and export scale.
+  // Coordinates are in grid units. Only pointerup changes the saved map.
+  // Each preview is local to the live canvas and never enters a PNG or backup.
+  function season7PlanController(){
+    let drag=null,selected=null,request=0;
+    const hits=[];
+    const current=hit=>hit&&S.season7Plans?.[hit.key]===hit.note;
+    const contains=(b,x,y)=>b&&Math.abs(x-b.x)<=b.w/2&&Math.abs(y-b.y)<=b.h/2;
+    function hitAt(x,y){
+      return hits.findLast(h=>contains(h.box,x,y)||(h.r&&Math.hypot(h.x-x,h.y-y)<=Math.max(5,h.r+2)));
+    }
+    function cancel(clear=false){
+      const redraw=drag?.moved||(clear&&selected);
+      drag=null;
+      if(clear)selected=null;
+      if(redraw)season7QueueDraw();
+    }
+    function start(e,x,y){
+      const mode=season7Brush.mode;
+      if(!season7CanMark()||e.button!==0||ptrs.size!==1||!['','plan','erase-plan'].includes(mode))return false;
+      const grip=mode!=='erase-plan'&&hits.find(h=>contains(h.grip,x,y)&&current(h)&&
+        Math.hypot(h.grip.x-x,h.grip.y-y)<Math.hypot(h.box.x-x,h.box.y-y));
+      const hit=grip||hitAt(x,y);
+      if(!hit&&!mode){cancel(true);return false;}
+      if(!hit&&!cellAt(x,y))return false;
+      const note=hit?.note||season7Brush.note;
+      drag={pointer:e.pointerId,mode,hit,grip,fromX:x,fromY:y,x,y,note,original:S};
+      return true;
+    }
+    function move(e,x,y){
+      if(!drag||drag.pointer!==e.pointerId)return false;
+      const d=drag,dx=x-d.fromX,dy=y-d.fromY;
+      if(!d.moved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?5:3))return true;
+      d.moved=true;
+      if(d.mode==='erase-plan')return true;
+      if(d.grip){
+        const {box,note}=d.hit;
+        const factor=clamp(1+2*dy/box.h,6/note.size,44/note.size);
+        d.note={...note,size:Math.round(note.size*factor),width:clamp(Math.round((note.width||100)*(1+2*dx/box.w)/factor),50,250)};
+        d.x=d.hit.x;d.y=d.hit.y;
+      }else{
+        d.x=d.hit?d.hit.x+dx:x;d.y=d.hit?d.hit.y+dy:y;
+      }
+      season7QueueDraw();
+      return true;
+    }
+    function write(key,note,old){
+      if(old&&!current(old))return;
+      S.season7Plans??={};
+      if(old&&old.key!==key)delete S.season7Plans[old.key];
+      if(note)S.season7Plans[key]=note;
+      else delete S.season7Plans[key];
+      selected=note?{key,note}:null;
+      selKey=null;selWorldLabelId=null;
+      historyLastRecordAt=0;commit();historyLastRecordAt=0;renderInspector();
+    }
+    function end(e){
+      if(!drag||drag.pointer!==e.pointerId)return;
+      const rect=stage.getBoundingClientRect(),sx=e.clientX-rect.left,sy=e.clientY-rect.top;
+      if(e.type!=='pointerup'||!season7CanMark()||drag.original!==S||!cellAt(sx,sy))return cancel();
+      move(e,sx,sy);
+      const d=drag,{hit,mode}=d;
+      drag=null;season7QueueDraw();
+      if(hit&&!current(hit))return;
+      if(mode==='erase-plan'){
+        if(!d.moved&&hit)write(hit.key,null,hit);
+        return;
+      }
+      if(!d.moved&&hit&&!mode){
+        selected=hit;
+        if(e.pointerType==='touch')stage.addEventListener('touchend',ev=>ev.preventDefault(),{once:true,passive:false});
+        sendSeason7PlanRequest(++request,hit.note);
+        return;
+      }
+      if(d.grip){if(d.moved)write(hit.key,d.note,hit);return;}
+      if(d.moved&&hit){
+        if(!cellAt(d.x,d.y))return;
+      }else if(!season7Brush.note)return;
+      const note=d.moved&&hit?{...hit.note}:{...season7Brush.note,ally:season7Brush.ally};
+      const stack=!d.moved&&hit&&[hit.note.kind,note.kind].includes('date')&&
+        [hit.note.kind,note.kind].some(kind=>kind==='circle'||kind==='star');
+      if(!d.moved&&hit&&!stack){
+        if(hit.note.offset)note.offset=hit.note.offset;
+        write(hit.key,note,hit);return;
+      }
+      const x=d.moved?d.x:sx,y=d.moved?d.y:sy;
+      const tile=cellAt(x,y);
+      if(!tile)return;
+      if(d.moved||note.kind==='date'||stack){
+        const [wx,wy]=toWorld(x,y);
+        note.offset=[clamp(wx/CELL-tile.gx,0,1),clamp(wy/CELL-tile.gy,0,1)];
+      }
+      const old=stack?null:hit;
+      let key=tile.key,n=0;
+      // Several deadlines can be placed near the same crossing. Never erase
+      // a different note just because a drag ended inside its grid square.
+      while(S.season7Plans?.[key]&&key!==old?.key)key=tile.key+','+(++n);
+      write(key,note,old);
+    }
+    function edit(token,note){
+      if(token!==request||!current(selected)){toast('표시를 다시 선택하세요.');return;}
+      if(note&&selected.note.offset)note.offset=selected.note.offset;
+      write(selected.key,note,selected);
+    }
+    return {start,move,end,edit,cancel,hits,
+      active:note=>selected?.note===note&&season7CanMark()&&['','plan'].includes(season7Brush.mode),
+      preview:()=>drag?.moved&&drag.mode!=='erase-plan'?drag:null};
+  }
+
   function season7PlanMarks(target,T,cs){
-    const [left,top]=T(0,0),side=cs*GRID;
+    const [left,top]=T(0,0),side=cs*GRID,screen=target===ctx;
+    const preview=screen&&season7PlanInput.preview();
+    if(screen)season7PlanInput.hits.length=0;
+    const items=Object.entries(S.season7Plans||{});
+    if(preview)items.push(['preview',preview.note]);
+    if(!items.length)return;
+    // A ring drawn after a deadline must not obscure the date on screen or in PNG.
+    const layer=note=>note?.kind==='date'?2:note?.kind==='text'?1:0;
+    items.sort((a,b)=>layer(a[1])-layer(b[1]));
     target.save();
     target.beginPath();target.rect(left,top,side,side);target.clip();
     target.textAlign='center';target.textBaseline='middle';
     target.lineJoin='round';target.lineCap='round';
-    for(const [key,note] of Object.entries(S.season7Plans||{})){
-      if(!note||!/^\d{1,2},\d{1,2}$/.test(key))continue;
+    for(const [key,note] of items){
+      const moving=preview&&key==='preview';
+      if(!note||key===preview?.hit?.key||(!moving&&!/^\d{1,2},\d{1,2}(?:,\d+)?$/.test(key)))continue;
       const [col,row]=key.split(',').map(Number);
       if(col>=GRID||row>=GRID)continue;
       const color=S.allies.find(a=>a.id===note.ally)?.color||'#ffcd73';
-      const size=clamp(+note.size||18,10,44)/44;
-      const fs=Math.min(cs*size,target===ctx?64:Infinity);
+      const size=clamp(+note.size||18,6,44)/44;
+      const fs=cs*size;
       const text=String(note.text||'').slice(0,28).trim();
-      const cx=left+(col+.5)*cs,cy=top+(row+.5)*cs;
-      const icon=note.kind!=='text';
-      const r=Math.min(text?cs*.26:cs*.44,fs*.91);
+      const offset=Array.isArray(note.offset)&&note.offset.length===2&&note.offset.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?note.offset:[.5,.5];
+      const cx=moving?preview.x:left+(col+offset[0])*cs,cy=moving?preview.y:top+(row+offset[1])*cs;
+      const icon=!['text','date'].includes(note.kind);
+      const r=icon?Math.min(text?cs*.31:cs*.46,fs*.76):0;
+      const hit={key,note,x:cx,y:cy,r};
+      if(screen&&!moving)season7PlanInput.hits.push(hit);
+      target.globalAlpha=moving?.8:1;
       if(icon){
         target.save();target.translate(cx,cy);target.scale(r,r);
-        target.fillStyle='#132622';target.strokeStyle=color;target.lineWidth=.13;
-        target.beginPath();target.arc(0,0,.92,0,2*Math.PI);target.fill();target.stroke();
-        target.strokeStyle=target.fillStyle='#fffbea';target.lineWidth=.12;
-        if(note.kind==='flag'){
-          target.beginPath();target.moveTo(-.35,.52);target.lineTo(-.35,-.53);target.stroke();
-          target.beginPath();target.moveTo(-.32,-.52);target.lineTo(.56,-.22);target.lineTo(-.32,.12);target.fill();
-        }else if(note.kind==='shield'){
-          target.beginPath();target.moveTo(0,-.54);target.lineTo(.45,-.35);
-          target.quadraticCurveTo(.5,.27,0,.57);target.quadraticCurveTo(-.5,.27,-.45,-.35);
-          target.closePath();target.stroke();
+        if(note.kind==='circle'||note.kind==='star'){
+          target.beginPath();
+          if(note.kind==='circle')target.arc(0,0,.8,0,Math.PI*2);
+          else{
+            for(let i=0;i<10;i++){
+              const a=(i-2.5)*Math.PI/5,rad=i%2?.43:.92;
+              target.lineTo(Math.cos(a)*rad,Math.sin(a)*rad);
+            }
+            target.closePath();target.fillStyle=color;target.fill();
+          }
+          target.lineWidth=note.kind==='circle'?.36:.25;target.strokeStyle='#0b1919';target.stroke();
+          target.lineWidth=note.kind==='circle'?.2:.085;target.strokeStyle=note.kind==='circle'?color:'#fff7d7';target.stroke();
         }else{
-          target.beginPath();target.arc(0,0,.48,0,2*Math.PI);target.stroke();
-          target.beginPath();target.arc(0,0,.17,0,2*Math.PI);target.fill();
-          for(let i=0;i<4;i++){target.rotate(Math.PI/2);target.beginPath();target.moveTo(0,.4);target.lineTo(0,.68);target.stroke();}
+          target.fillStyle='#132622';target.strokeStyle=color;target.lineWidth=.13;
+          target.beginPath();target.arc(0,0,.92,0,2*Math.PI);target.fill();target.stroke();
+          target.strokeStyle=target.fillStyle='#fffbea';target.lineWidth=.12;
+          if(note.kind==='flag'){
+            target.beginPath();target.moveTo(-.35,.52);target.lineTo(-.35,-.53);target.stroke();
+            target.beginPath();target.moveTo(-.32,-.52);target.lineTo(.56,-.22);target.lineTo(-.32,.12);target.fill();
+          }else if(note.kind==='shield'){
+            target.beginPath();target.moveTo(0,-.54);target.lineTo(.45,-.35);
+            target.quadraticCurveTo(.5,.27,0,.57);target.quadraticCurveTo(-.5,.27,-.45,-.35);
+            target.closePath();target.stroke();
+          }else{
+            target.beginPath();target.arc(0,0,.48,0,2*Math.PI);target.stroke();
+            target.beginPath();target.arc(0,0,.17,0,2*Math.PI);target.fill();
+            for(let i=0;i<4;i++){target.rotate(Math.PI/2);target.beginPath();target.moveTo(0,.4);target.lineTo(0,.68);target.stroke();}
+          }
         }
         target.restore();
       }
       if(!text)continue;
       target.font='780 '+fs+'px "Pretendard Variable",Pretendard,sans-serif';
-      const w=Math.min(side-.2*cs,target.measureText(text).width+fs*.95),h=fs*1.44;
+      const width=clamp(+note.width||100,50,250)/100;
+      const w=Math.min(side-.2*cs,Math.max(fs*1.25,(target.measureText(text).width+fs*.77)*width)),h=fs*1.38;
       const tx=clamp(cx,left+w/2+cs*.05,left+side-w/2-cs*.05);
       const dy=r+h/2+fs*.06;
       const ty=icon?cy+(cy+dy+h/2>top+side?-dy:dy):clamp(cy,top+h/2,top+side-h/2);
-      season7NameChip(target,text,tx,ty,w,fs,color);
+      hit.box={x:tx,y:ty,w,h};
+      roundRectPath(target,tx-w/2,ty-h/2,w,h,fs*.29);
+      target.fillStyle='rgba(13,32,28,.94)';target.fill();
+      target.strokeStyle=color;target.lineWidth=Math.max(.65,fs*.078);target.stroke();
+      target.fillStyle='#fffcf4';target.fillText(text,tx,ty+fs*.045,w-fs*.46);
+      if(screen&&!moving&&season7PlanInput.active(note)){
+        const gx=tx+w/2,gy=ty+h/2,rad=coarsePointer()?6:5;
+        hit.grip={x:gx,y:gy,w:rad*3.4,h:rad*3.4};
+        target.beginPath();target.arc(gx,gy,rad,0,Math.PI*2);
+        target.fillStyle='#ffda89';target.fill();target.lineWidth=1.6;target.strokeStyle='#102720';target.stroke();
+      }
     }
     target.restore();
+  }
+
+  function season7BankName(target,bank,id,names,codes,x,y,cs,boxes){
+    const east=bank.endsWith('e'),south=bank.startsWith('s');
+    const small=S.season7TerritoryStyle==='sites';
+    const name=names.get(id),chars=Array.from(name);
+    let label=small?codes.get(id):name;
+    if(!small&&(cs<82||chars.length>4)&&chars.length>2){
+      label=chars.slice(0,2).join('').toUpperCase();
+      if([...names].some(([k,n])=>k!==id&&n.toUpperCase().startsWith(label))){
+        const codeChars=chars.filter(ch=>/[\p{L}\p{N}]/u.test(ch));
+        label=codeChars.length>1?(codeChars[0]+codeChars.at(-1)).toUpperCase():codes.get(id);
+      }
+    }
+    const inset=small?.20:.316;
+    const cx=x+cs*(east?1-inset:inset),cy=y+cs*(south?1-inset:inset);
+    const ratio=clamp(+S.season7NameSize||100,60,150)/100;
+    const fs=small?cs*.146:Math.min(cs*.214,cs*.194*ratio,32*ratio);
+    const h=fs*1.2,w=small?cs*.297:cs*.565;
+    target.save();
+    target.translate(cx,cy);
+    target.rotate(east===south?-Math.PI/4:Math.PI/4);
+    target.fillStyle='#10241f';target.strokeStyle='#f4f1da';
+    target.lineWidth=cs*.012;
+    roundRectPath(target,-w/2,-h/2,w,h,Math.min(w,h)*.2);target.fill();target.stroke();
+    target.font='840 '+fs+'px "Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif';
+    target.fillStyle='#fffef7';target.fillText(label,0,fs*.045,w-fs*.32);
+    target.restore();
+    const side=(w+h)/Math.SQRT2;
+    boxes.push({x:cx-side/2,y:cy-side/2,w:side,h:side});
   }
 
   function season7TerritoryNames(target,T,cs){
@@ -344,6 +519,11 @@
       const [col,row]=key.split(',').map(Number);
       const x=left+col*cs,y=top+row*cs;
       if(screen&&(x+cs<=0||y+cs<=0||x>=W||y>=H))continue;
+      const bank=key.split(',')[2];
+      if(bank){
+        season7BankName(target,bank,id,names,codes,x,y,cs,boxes);
+        continue;
+      }
       if(S.season7TerritoryStyle!=='sites'){
         season7CenterName(target,names.get(id),x,y,cs,boxes,landmarks);
         continue;
@@ -441,8 +621,8 @@
     replace(/if\(map\.watermark!==false\)drawCreatorWatermark\(/g,'drawCreatorWatermark(');
     replace(/function drawCreatorWatermark\([\s\S]*?\n\}(?=\nfunction label\()/,
       'const season7PatternNames='+JSON.stringify(season7PatternNames)+';\n'+
-      [installMark,season7ValidPattern,season7Grouped,season7TeamStyle,season7PatternSwatch,season7Swatch,season7Texture,season7NameChip,season7LabelSpace,season7CenterName,season7TerritoryNames,season7RouteMark,season7PlanMarks]
-        .map(fn=>fn.toString()).join('\n')+'\nconst creatorMark=installMark(),drawCreatorWatermark=creatorMark.draw,season7Reservations=new WeakMap();');
+      [installMark,season7ValidPattern,season7Grouped,season7TeamStyle,season7PatternSwatch,season7Swatch,season7Texture,season7NameChip,season7LabelSpace,season7CenterName,season7BankName,season7TerritoryNames,season7RouteMark,season7PlanController,season7PlanMarks]
+        .map(fn=>fn.toString()).join('\n')+'\nconst creatorMark=installMark(),drawCreatorWatermark=creatorMark.draw,season7Reservations=new WeakMap(),season7PlanInput=season7PlanController();');
     replace(/if\(event\.data\.type==="nxt-tactical-map:configure"\)\{/,`
     if(event.data.type==='nxt-tactical-map:creator-mark'&&event.source===parent&&event.origin===${JSON.stringify(origin)}){
       creatorMark.apply(event.data);draw();return;
@@ -456,9 +636,18 @@
   season7Reservations.delete(target);
   if(!Object.keys(S.territory||{}).length)return;
   const styleById=new Map(S.allies.map(team=>[team.id,season7TeamStyle(S.allies,team)]));`);
-    replace(/target\.fillStyle=hexA\(ally\.color,TERRITORY_FILL_ALPHA\);target\.fillRect\(x,y,cs,cs\);/,`$&
+    replace(/target\.fillStyle=hexA\(ally\.color,TERRITORY_FILL_ALPHA\);target\.fillRect\(x,y,cs,cs\);/,`
+    const half=k.split(',')[2];
+    if(half){
+      const x0=half.endsWith('e')?x+cs:x,y0=half.startsWith('s')?y+cs:y;
+      target.save();target.beginPath();target.moveTo(x0,y0);
+      target.lineTo(x0===x?x+cs:x,y0);target.lineTo(x0,y0===y?y+cs:y);
+      target.closePath();target.clip();
+    }
+    $&
     const style=styleById.get(ally.id);
     season7Texture(target,x,y,cs,style.pattern);`);
+    replace(/target\.strokeRect\(x\+inset,y\+inset,Math\.max\(1,cs-lineWidth\),Math\.max\(1,cs-lineWidth\)\);/,'$&\n    if(half)target.restore();');
     // Paint text after the grid and waterways on both screen and full PNGs.
     replace(/  const siteMarkers=drawSeason7WorldMarkers\((ctx|c),(toScreen|T),cs/g,
       '  season7TerritoryNames($1,$2,cs);\n$&');

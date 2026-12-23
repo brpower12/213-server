@@ -486,7 +486,9 @@ function season7MarkerPairFit(a,b,dx,dy,margin,sizeA,sizeB){
 // The tapered crystal and a centred post meet at their open corners. Allow
 // the crystal to use that space without changing the post's reference size.
 function season7CornerFit(crystal,site,fit,cellSize){
-  if(!crystal.rect.vertex||crystal.cell.poi!=='season7_crystal'||crystal.displaced||
+  // A diagonal with one post on each bank marks the corner as handled, but
+  // leaves the crystal exactly on its vertex. Use the actual separation.
+  if(!crystal.rect.vertex||crystal.cell.poi!=='season7_crystal'||
      site.displaced||site.rect.vertex||site.sharesTile||
      Math.abs(Math.abs(site.cx-crystal.cx)-cellSize/2)>.01||
      Math.abs(Math.abs(site.cy-crystal.cy)-cellSize/2)>.01)return fit;
@@ -552,9 +554,15 @@ function fitSeason7Markers(markers,cellSize){
     const large=season7LargeFacilities&&marker.largeLimit>=1;
     const limit=Math.max(.001,large?marker.largeLimit:marker.limit);
     const base=large?marker.largeSize:marker.size;
-    const requested=Math.min(marker.cornerFit??1,limit)*marker.percent/100;
-    marker.scaleLimited=requested>limit;
-    marker.hitSize=base*Math.min(limit,requested);
+    const reference=Math.min(marker.cornerFit??1,limit);
+    const requested=reference*marker.percent/100;
+    // For a tight crossing, distribute the remaining clearance across the
+    // full upper range. 140, 150 and 160 must not produce the same drawing.
+    const adjustable=marker.cell.poi==='market'||marker.cell.poi==='season7_crystal';
+    const constrained=adjustable&&marker.cornerFit!=null&&marker.percent>100&&limit<reference*season7MaxScale/100;
+    const shown=constrained?reference+(limit-reference)*(marker.percent-100)/(season7MaxScale-100):Math.min(limit,requested);
+    marker.scaleLimited=shown+1e-6<requested;
+    marker.hitSize=base*shown;
     marker.size=marker.miniPost?marker.hitSize:season7IconSize(marker.cell.poi,marker.hitSize);
     if(marker.bankLimit!==undefined){
       if(marker.size>marker.bankLimit)marker.scaleLimited=true;
@@ -683,11 +691,20 @@ function season7PositionSites(markers,cs){
 let season7Layout=null;
 // Hide only the artwork. The original geometry still participates in fitting,
 // so painting one tile never resizes its unpainted neighbours.
-function season7VisibleSites(markers){
+function season7VisibleSites(markers,cs){
   if(S.season7TerritoryStyle==='sites'||!Object.keys(S.territory||{}).length)return markers;
-  return markers.filter(({cell,key,rect})=>{
+  return markers.filter(marker=>{
+    const {cell,key,rect}=marker;
     if(cell.poi==='gate'||rect.vertex||cell.poi==='season7_crystal')return true;
     const [x,y]=key.split(',').map(Number);
+    if(season7IsPointFacility(cell)&&!S.territory[x+','+y]){
+      const slot=season7Slot(marker,cs);
+      const dx=marker.cx-slot.cx,dy=marker.cy-slot.cy;
+      // The two posts can share a baseline. Classify their displayed centres
+      // against the waterway rather than trusting the order of p1, p2 etc.
+      const prefix=x+','+y+',';
+      return !S.territory[prefix+(dx+dy<0?'nw':'se')]&&!S.territory[prefix+(dx<dy?'sw':'ne')];
+    }
     for(let i=0;i<(rect.footprintW||1);i++)for(let j=0;j<(rect.footprintH||1);j++){
       if(!S.territory[(x+i)+','+(y+j)])return true;
     }
@@ -710,7 +727,7 @@ function season7WorldMarkers(transform,cellSize,textScale=1){
       if(label){label.x+=dx;label.y+=dy;}
     }
     season7Layout.x=left;season7Layout.y=top;
-    return season7VisibleSites(markers);
+    return season7VisibleSites(markers,cellSize);
   }
   const markers=[];
   for(const [key,cell] of Object.entries(S.cells)){
@@ -735,7 +752,7 @@ function season7WorldMarkers(transform,cellSize,textScale=1){
   arrangeSeason7Names(markers,cellSize,textScale,transform(0,0));
   arrangeSeason7Gates(markers,cellSize,textScale);
   if(screen)season7Layout={markers,x:left,y:top,signature};
-  return season7VisibleSites(markers);
+  return season7VisibleSites(markers,cellSize);
 }
 function drawSeason7Node(target,cell,cx,cy,size,rotation,nameplate){
   const owner=S.allies.find(a=>a.id===cell.ally);

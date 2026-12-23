@@ -25,6 +25,8 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | AST 공용지도, 권한, 연맹별 배치 게시와 날짜별 점령 기록 | `npm test -- public.spec.js` |
 | 공용지도 무응답과 저장 결과 대조, 원본 보관, 복사본 열기 | `npm test -- public.spec.js --grep '공용지도.*응답'` |
 | 점령지 가운데 연맹명, 시설 복원, 작전 마커와 글자 크기 | `npm test -- display.spec.js --grep '건물 가리기'` |
+| 점령 날짜와 도형 이동, 크기 조절, 기기 저장 실패와 복사본 복원 | `npm test -- display.spec.js --grep '점령 날짜 배치\|공유 미연결'` |
+| 대각선 양쪽 반 칸 점령, 교차점의 상회와 크리스털 크기 | `npm test -- placement.spec.js --grep '수로 양안\|관문 교차점'` |
 | 상회 크기, 겹친 건물과 일반 건물 분리 적용 | `npm test -- placement.spec.js --grep '상회 표식'` |
 | 워터마크 1% 저장, 제작자 PIN, 같은 색 6개와 4개 연맹의 무늬 선택 및 복원 | `npm test -- display.spec.js` |
 | 2진영 색상과 점령 칸별 약자, 초소 주변과 전체 400칸의 PNG 위치 | `npm test -- display.spec.js --grep '2진영\|약자'` |

@@ -662,3 +662,152 @@ test('@coords 건물 가리기와 연맹명 가운데 표시, 작전 마커와 �
   expect((await measure()).icons.some(([a,b])=>Math.abs(a-restored.x-8.5*restored.pitch)<.2&&
     Math.abs(b-restored.y-7.5*restored.pitch)<.2)).toBe(true);
 });
+
+test('@coords 건물과 빈 땅에 점령 날짜 배치, 크기 손잡이와 이동, 원과 별, PNG',async({map,page})=>{
+  test.setTimeout(90000);
+  const el=id=>page.locator('#season7'+id),click=id=>map.click(el(id));
+  const plans=async()=> (await map.state()).season7Plans;
+  await map.placement('market');await map.tap(9.5,8.5);await click('FacilityFinish');
+  await map.ready();
+  const original=await map.state();
+  await map.frame.evaluate(()=>{
+    const {S,draw}=window.__app;
+    const {width,height}=document.querySelector('#stage').getBoundingClientRect();
+    Object.assign(S.view,{scale:76/44,ox:width/2-10*76,oy:height/2-9*76});
+    draw();
+  });
+  await click('MarkMenu > summary');
+  await el('PlanKind').selectOption('date');
+  await el('PlanDate').fill('2026-12-30');
+  await expect(el('PlanText')).toHaveValue('12/30');
+  await el('PlanSize').fill('12');await el('PlanWidth').fill('110');
+  await click('PlanPlace');
+  await map.tap(9.5,8.5);
+  const placed=(await plans())['9,8'];
+  expect(placed).toMatchObject({kind:'date',date:'2026-12-30',text:'12/30',size:12,width:110});
+  const grip=await map.frame.evaluate(()=>{
+    const {S,draw}=window.__app,ctx=document.querySelector('#cv').getContext('2d');
+    const original=ctx.arc;
+    let pos;
+    ctx.arc=function(x,y,r,...args){
+      if(r===5||r===6)pos=[(x-S.view.ox)/76,(y-S.view.oy)/76];
+      return original.call(this,x,y,r,...args);
+    };
+    try{draw();}finally{ctx.arc=original;}
+    return pos;
+  });
+  expect(grip).toBeDefined();
+  await map.drag(grip,[grip[0]+.43,grip[1]+.07]);
+  const resized=(await plans())['9,8'];
+  expect(resized.size).toBeGreaterThan(12);
+  expect(resized.width).toBeGreaterThan(110);
+  await click('PaintToggle');
+  if(map.touch){
+    await map.drag([9.5,8.5],[11.25,9.33],true);
+    expect((await plans())['9,8']).toEqual(resized);
+  }
+  await map.drag([9.5,8.5],[11.25,9.33]);
+  const moved=await plans();
+  expect(Object.keys(moved)).toEqual(['11,9']);
+  const [u,v]=moved['11,9'].offset;
+  expect(Math.abs(u-.25)*76).toBeLessThan(1.5);
+  expect(Math.abs(v-.33)*76).toBeLessThan(1.5);
+  await map.control('s7Undo');
+  expect(await plans()).toEqual({'9,8':resized});
+  await map.control('s7Redo');
+  await map.tap(11.25,9.33);
+  await expect(el('PlanPlace')).toHaveText('변경 적용');
+  await el('PlanDate').fill('2026-12-31');
+  await el('PlanWidth').fill('95');
+  await el('PlanSize').fill('11');
+  await click('PlanPlace');
+  await expect.poll(plans).toEqual({'11,9':{...moved['11,9'],width:95,size:11,date:'2026-12-31',text:'12/31'}});
+  for(const [kind,x] of [['circle',9],['star',10]]){
+    await click('MarkMenu > summary');
+    await el('PlanKind').selectOption(kind);
+    await el('PlanText').fill('');
+    await click('PlanPlace');
+    await map.drag([x+.5,9.8],[x+.24,9.44]);
+    expect((await plans())[x+',9'].kind).toBe(kind);
+    await click('PaintToggle');
+  }
+  await map.drag([10.24,9.44],[9.8,9.8]);
+  expect((await plans())['9,9'].kind).toBe('circle');
+  expect((await plans())['9,9,1'].kind).toBe('star');
+  // A new ring directly over a deadline must not delete or obscure it.
+  await click('MarkMenu > summary');
+  await el('PlanKind').selectOption('circle');
+  await el('PlanSize').fill('24');
+  await click('PlanPlace');await map.tap(11.25,9.33);await click('PaintToggle');
+  expect((await plans())['11,9'].text).toBe('12/31');
+  expect((await plans())['11,9,1'].kind).toBe('circle');
+  await map.tap(11.25,9.33);
+  await expect(el('PlanKind')).toHaveValue('date');
+  await click('PlanCancel');
+  expect((await map.state()).cells).toEqual(original.cells);
+  await watchText(map,['12/31']);
+  const png=(await save(map)).filter(t=>t.text==='12/31');
+  expect(png).toHaveLength(1);
+  expect(png[0].x).toBeCloseTo(18+(11+u)*264,2);
+  const saved=await plans();
+  await page.reload({waitUntil:'domcontentloaded'});await map.open();
+  expect(await plans()).toEqual(saved);
+});
+
+test('공유 미연결 / 날짜별 기기 저장, 같은 날 두 기록 보존, 복사본과 원본 분리',async({map,page})=>{
+  const el=id=>page.locator('#season7'+id),click=id=>map.click(el(id));
+  const offline=async()=>page.evaluate(()=>{window.__testSeason7={workspaces:[],records:[],bases:{},writes:[]};});
+  const menu=async()=>{
+    await click('SharedMenu > summary');
+    await expect(el('SharedStatus')).toContainText('공유 미연결');
+    await expect(el('LocalSave')).toBeEnabled();
+  };
+  await offline();
+  await click('PaintToggle');await map.tap(8.5,7.5);await click('PaintToggle');
+  await click('MarkMenu > summary');
+  await el('PlanKind').selectOption('date');await el('PlanDate').fill('2027-01-03');
+  await click('PlanPlace');await map.tap(12.41,8.27);await click('PaintToggle');
+  const first=await map.state();
+  expect(first.season7Plans['12,8'].text).toBe('01/03');
+  expect(first.territory['8,7']).toBeTruthy();
+  await menu();
+  await el('LocalDate').fill('2027-01-02');await click('LocalSave');
+  await expect(el('SharedStatus')).toContainText('2027-01-02 지도 저장 완료');
+  await expect(el('LocalList option')).toHaveCount(1);
+  await click('SharedMenu > summary');
+  await map.placement('market');await map.tap(9.5,7.5);await click('FacilityFinish');
+  const second=await map.state();
+  expect(second.cells).not.toEqual(first.cells);
+  await menu();await click('LocalSave');
+  await expect(el('LocalList option')).toHaveCount(2);
+  expect(await page.evaluate(()=>window.__testSeason7.writes)).toEqual([]);
+  await page.reload({waitUntil:'domcontentloaded'});await map.open();
+  await offline();await menu();
+  await expect(el('LocalList option')).toHaveCount(2);
+  await el('LocalList').selectOption({index:1});
+  await click('LocalOpen');
+  await expect(el('EditorStatus')).toContainText('복사본');
+  await map.ready();
+  const copy=await map.state();
+  expect(copy.cells).toEqual(first.cells);
+  expect(copy.territory).toEqual(first.territory);
+  expect(copy.season7Plans).toEqual(first.season7Plans);
+  await menu();await click('SharedPersonal');
+  await expect(el('EditorStatus')).toContainText('이 기기에 저장');
+  await map.ready();
+  expect((await map.state()).cells).toEqual(second.cells);
+  expect(await page.evaluate(()=>window.__testSeason7.writes)).toEqual([]);
+  await menu();
+  page.once('dialog',d=>d.dismiss());
+  await click('LocalDelete');
+  await expect(el('LocalList option')).toHaveCount(2);
+  page.once('dialog',d=>d.accept());
+  await click('LocalDelete');
+  await expect(el('LocalList option')).toHaveCount(1);
+  expect((await map.state()).cells).toEqual(second.cells);
+  await page.evaluate(()=>{indexedDB.open=()=>{throw new DOMException('Storage denied','SecurityError');};});
+  await click('LocalSave');
+  await expect(el('SharedStatus')).toContainText('기기 저장 실패');
+  await expect(el('Backup')).toBeEnabled();
+  expect((await map.state()).cells).toEqual(second.cells);
+});

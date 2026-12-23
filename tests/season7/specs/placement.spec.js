@@ -394,3 +394,89 @@ test('@coords 상회 표식과 겹침, 일반 크기 분리 적용 및 원래 �
   await map.open();
   expect((await map.state()).cells).toEqual(expected);
 });
+
+async function focusCrossing(map,col,row,pitch=88) {
+  await map.frame.evaluate(({col,row,pitch})=>{
+    const {S,draw}=window.__app;
+    const {width,height}=document.querySelector('#stage').getBoundingClientRect();
+    Object.assign(S.view,{scale:pitch/44,ox:width/2-col*pitch,oy:height/2-row*pitch});
+    draw();
+  },{col,row,pitch});
+}
+
+test('@coords 대각선 관문 교차점의 상회와 크리스털은 100~160%에서 실제로 커지고 중심은 고정',async({map})=>{
+  await placeCrossing(map,[['gate',5.5,5.5,0],['outpost_faction',5.25,5.25],['outpost',5.75,5.75],
+    ['season7_crystal',6,6],['market',6.5,6.5],['outpost',6.5,5.5],['outpost',5.5,6.5]]);
+  await focusCrossing(map,6,6);
+  const initial=await map.state();
+  for(const [key,c] of [['6,6,v',6],['6,6',6.5]]){
+    const {number,panel}=await selectSize(map,c,c);
+    let last=0;
+    for(const pct of [100,125,140,150,160]){
+      await number.fill(String(pct));
+      await map.click(panel.locator('#season7MarkerScaleApply'));
+      const {x,y,pitch}=await map.layout();
+      const sprite=(await measureSprites(map)).find(([a,b])=>Math.abs(a-x-c*pitch)<.2&&Math.abs(b-y-c*pitch)<.2);
+      expect(sprite,key+' 중심').toBeDefined();
+      expect(sprite[2],key+' '+pct+'%').toBeGreaterThan(last);
+      last=sprite[2];
+    }
+    await map.click(panel.locator('summary'));
+    expect((await map.state()).cells[key].markerScale).toBe(160);
+  }
+  expect((await map.state()).cells).toEqual({...initial.cells,
+    '6,6':{...initial.cells['6,6'],markerScale:160},'6,6,v':{...initial.cells['6,6,v'],markerScale:160}});
+});
+
+test('@coords 수로 양안 점령과 해제, 양쪽 대각선의 실제 남은 초소와 반 칸 집계',async({map,page})=>{
+  const click=id=>map.click(page.locator('#season7'+id));
+  await placeCrossing(map,[['gate',5.5,5.5,0],['outpost_faction',5.25,5.25],['outpost',5.75,5.75],
+    ['gate',14.5,5.5,0],['outpost_faction',14.25,5.75],['outpost',14.75,5.25]]);
+  const {cells}=await map.state();
+  await click('PaintMenu > summary');
+  await click('FactionTwo');
+  await expect(page.locator('#season7PaintPeers button')).toHaveCount(4);
+  const teams=(await map.state()).allies;
+  const nxt=teams.find(t=>t.name==='NXT').id,ast=teams.find(t=>t.name==='AST').id;
+  await page.locator('#season7PaintAlliance').selectOption(nxt);
+  await click('PaintToggle');
+  const count=async col=>{
+    const {x,y,pitch}=await map.layout();
+    return (await measureSprites(map)).filter(([a,b])=>Math.abs(a-x-(col+.5)*pitch)<pitch/2&&Math.abs(b-y-5.5*pitch)<pitch/2);
+  };
+  const land=async()=> (await map.state()).territory;
+  await focusCrossing(map,5.5,5.5);
+  expect(await count(5)).toHaveLength(2);
+  await map.tap(5.15,5.5);
+  expect(await land()).toEqual({'5,5,nw':nxt});
+  await expect(page.locator('#season7TerritoryLegend')).toContainText('0.5칸');
+  const [post]=await count(5);
+  expect(await count(5)).toHaveLength(1);
+  const {x,pitch}=await map.layout();
+  expect(post[0]).toBeGreaterThan(x+5.5*pitch);
+  await map.tap(5.5,5.5);
+  expect(await land()).toEqual({'5,5,nw':nxt});
+  await focusCrossing(map,14.5,5.5);
+  await map.tap(14.15,5.5);
+  expect(await land()).toEqual({'5,5,nw':nxt,'14,5,sw':nxt});
+  expect(await count(14)).toHaveLength(1);
+  await click('PaintMenu > summary');
+  await page.locator('#season7PaintAlliance').selectOption(ast);
+  await click('PaintMenu > summary');
+  await map.tap(14.85,5.5);
+  const both={'5,5,nw':nxt,'14,5,sw':nxt,'14,5,ne':ast};
+  expect(await land()).toEqual(both);
+  expect(await count(14)).toHaveLength(0);
+  await click('EraseMenu > summary');await click('PaintErase');
+  await map.tap(14.15,5.5);
+  const erased={'5,5,nw':nxt,'14,5,ne':ast};
+  expect(await land()).toEqual(erased);
+  expect(await count(14)).toHaveLength(1);
+  await map.control('s7Undo');
+  expect(await land()).toEqual(both);
+  await map.control('s7Redo');
+  expect(await land()).toEqual(erased);
+  await page.reload({waitUntil:'domcontentloaded'});await map.open();
+  expect(await land()).toEqual(erased);
+  expect((await map.state()).cells).toEqual(cells);
+});
