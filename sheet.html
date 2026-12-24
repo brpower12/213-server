@@ -2947,12 +2947,21 @@ body.migration-tab-open footer{display:none!important}
 #season7DraftInfo{color:var(--s7-muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 #season7SharedMenu .season7-save-options{border-top:1px solid var(--s7-line);padding-top:7px;display:grid;gap:6px}
 #season7SharedMenu .season7-save-options button{min-width:0}
+#season7SharedMenu .season7-shared-panel:has(#season7LocalRecords[hidden]) > :is(#season7SharedStatus,#season7DailyView,#season7AstTools,.season7-progress){order:-1}
 #season7SharedMenu #season7LocalSave{background:#9de0cc;color:#142b24;font-weight:750}
 #season7LocalRecords{display:grid;gap:6px}
 #season7LocalRecords select{min-width:0;width:100%}
 #season7LocalRecords .season7-progress-fields{grid-template-columns:1fr}
 #season7SharedMenu #season7ShareDate{background:#ffd881;color:#2c200f;font-weight:750}
 #season7DailyView{border-bottom:1px solid var(--s7-line);padding-bottom:6px}
+#season7AstTools{display:grid;gap:4px;padding:9px 10px;background:#152a24;border:1px solid #466e60;border-radius:8px}
+#season7AstTools strong{color:#9ee5d3;font-size:14px}
+#season7AstTools small{color:#c5d6cf;line-height:1.5;word-break:keep-all}
+#season7AstTools label{display:flex;align-items:center;gap:8px;margin:0;min-height:44px;cursor:pointer}
+#season7AstTools input{width:19px;height:19px;min-height:0;accent-color:#94dfca}
+#season7AstTools button{padding:4px;line-height:1.3}
+#season7AstTools button:not(:disabled){border-color:#75bfae;color:#adf4df}
+#season7AstPublish[hidden]+button{grid-column:1/-1}
 #season7SharedMenu #season7LocalSave:only-child,#season7SharedMenu #season7LocalSave:has(+[hidden]){grid-column:1/-1}
 #season7MarkMenu #season7PlanTools #season7PlanDiameter{width:100px}
 #season7LocalRecords small{color:#b7cfc4;line-height:1.45}
@@ -3959,6 +3968,16 @@ body.mem-modal-open{overflow:hidden}
             <select id="season7ProgressList" disabled><option value="">기록 선택</option></select>
             <button id="season7ProgressOpen" class="btn sm" type="button" disabled>기록 열기</button>
           </div>
+          <section id="season7AstTools" aria-labelledby="season7AstHeading" hidden>
+            <strong id="season7AstHeading">AST와 공유</strong>
+            <div class="season7-shared-buttons">
+              <button id="season7AstPublish" class="btn sm" type="button" hidden>AST에 지도 게시</button>
+              <button id="season7AstRecord" class="btn sm" type="button" disabled>선택 기록 공유</button>
+            </div>
+            <label><input type="checkbox" id="season7AstTogether">이번 날짜 기록을 저장할 때 AST에도 공유</label>
+            <label><input type="checkbox" id="season7AstMarks">진출 기록에 화살표와 전략 표시 포함</label>
+            <small>AST에는 시설과 점령 현황을 공유합니다. 개인 메모와 상세 전장 계획은 제외합니다.</small>
+          </section>
           <div class="season7-save-options">
             <output id="season7DraftInfo"></output>
             <div id="season7LocalRecords" hidden>
@@ -4004,9 +4023,8 @@ body.mem-modal-open{overflow:hidden}
             <input id="season7SharedName" type="text" maxlength="40" autocomplete="off">
             <div class="season7-shared-buttons"><button id="season7SharedCreate" class="btn sm" type="button" disabled>내 작업본 공유</button></div>
           </div>
-          <button id="season7AstPublish" class="btn sm" type="button" hidden>AST에 배치 게시</button>
           <section class="season7-progress" aria-labelledby="season7ProgressHeading">
-            <h3 id="season7ProgressHeading">진행 기록</h3>
+            <h3 id="season7ProgressHeading">날짜별 진출 기록</h3>
             <button id="season7ProgressSave" class="btn sm" type="button" hidden>진행 기록 저장</button>
             <div id="season7ProgressCreateRow" class="season7-progress-fields" hidden>
               <label for="season7ProgressDate">새 기록 날짜</label>
@@ -10509,7 +10527,7 @@ init();
 <script src="./power-screenshot-import.js?v=3"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./season7-shared.js?v=20261222-1"></script>
-<script src="./season7-progress.js?v=20261222-5"></script>
+<script src="./season7-progress.js?v=20261224-1"></script>
 <script src="./season7-tile-detail.js?v=20261222-5"></script>
 <script src="./season7-world.js?v=20261209-3"></script>
 <script src="./season7-facility-view.js?v=20261223-1"></script>
@@ -10518,7 +10536,7 @@ init();
 <script src="./season7-overview-arrows.js?v=20261222-4"></script>
 <script src="./season7-export.js?v=20261221-3"></script>
 <script src="./season7-display.js?v=20261223-2"></script>
-<script src="./season7-editor.js?v=20261223-2"></script>
+<script src="./season7-editor.js?v=20261224-1"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

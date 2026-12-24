@@ -10,7 +10,7 @@ export class MapDriver {
     return this.touch ? locator.tap() : locator.click();
   }
 
-  async open() {
+  async open({personal = true} = {}) {
     const nav = this.page.locator('nav button[data-view="tactical"]');
     await expect(nav).toBeVisible();
     await nav.evaluate(el => el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }));
@@ -19,8 +19,15 @@ export class MapDriver {
     await expect(host.contentFrame().locator('#cv')).toBeVisible();
     this.frame = await (await host.elementHandle()).contentFrame();
     this.stage = this.frame.locator('#stage');
-    await this.frame.waitForFunction(() => document.body.classList.contains('season7-overview') &&
-      window.__app?.S.mapMode === 'world' && window.__tacticalHost?.policy.workspaceCanEdit);
+    const published = this.page.locator('#season7PublicOpen');
+    await expect(published).toBeEnabled();
+    if (personal && await published.getAttribute('aria-pressed') === 'true') {
+      await this.click(this.page.locator('#season7OverviewTab'));
+      await expect(published).toHaveAttribute('aria-pressed','false');
+      await expect(published).toBeEnabled();
+    }
+    await this.frame.waitForFunction(editable => document.body.classList.contains('season7-overview') &&
+      window.__app?.S.mapMode === 'world' && (!editable || window.__tacticalHost?.policy.workspaceCanEdit),personal);
     await this.frame.evaluate(() => document.fonts.ready);
     await this.ready();
   }

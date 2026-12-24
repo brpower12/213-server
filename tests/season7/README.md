@@ -22,7 +22,8 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | PC 또는 모바일만 실행 | `npm test -- --project=desktop` / `npm test -- --project=mobile` |
 | 좌표 정합성 집중 검사 | `npm test -- coordinates.spec.js` |
 | PNG만 검사 | `npm test -- export.spec.js` |
-| AST 공용지도, 권한, 연맹별 배치 게시와 날짜별 점령 기록 | `npm test -- public.spec.js` |
+| NXT와 AST 최초 화면, 공용지도 게시, 보기 권한과 날짜별 진출 공유 | `npm test -- public.spec.js` |
+| 두 연맹의 진출 기록, 공유 범위, 권한 회수, 같은 날짜 재공유 | `npm test -- public.spec.js --grep '진출 공유\|이전 진행 기록\|AST 권한 회수\|날짜별 진출 기록'` |
 | 운영진 공유와 열람, 공용지도 복귀, 영역 초기화, 연맹 색상과 원 크기 | `npm test -- team-map.spec.js` |
 | 지도에서 끈 직후 모바일 도구를 바꾸는 동작 반복 | `npm test -- gestures.spec.js --project=mobile --grep '샛길, 수로, 화살표' --repeat-each=3` |
 | 공용지도 무응답과 저장 결과 대조, 원본 보관, 복사본 열기 | `npm test -- public.spec.js --grep '공용지도.*응답'` |
@@ -47,6 +48,8 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 
 ## 격리 방식
 
+- 게시된 공용지도가 있는 작업공간은 처음에 보기 전용으로 열립니다. 편집 검사의 `MapDriver.open()`은 처음에 공용지도가 보이면 **내 작업본**을 누릅니다. 접속 직후 상태를 확인하는 검사는 `open({personal:false})`로 최초 화면을 유지합니다.
+- AST 공유 검사는 모의 서버의 NXT 기록과 AST 기록을 작업공간별로 나눕니다. AST 단독 열람자는 NXT 기록과 기기 저장소에 접근할 수 없는 별도 환경에서 공유된 날짜만 열어 봅니다. 실제 운영 계정의 권한을 부여하거나 변경하지 않습니다.
 - 날짜별 운영진 공유 검사는 작성자와 열람자를 별도 브라우저 환경에 둡니다. 열람자 쪽 모의 서버에 저장 결과를 전달하고 보기 권한에서 같은 지도를 읽을 수 있는지 검사합니다. 브라우저의 기기 저장 기록과 입력자 이름은 공유하지 않습니다.
 - `@creator` 검사에서만 테스트용 제작자 계정을 사용합니다. PIN의 승인과 거부는 브라우저 안의 모의 서버에서 처리합니다. 운영 PIN을 입력하거나 파일에 저장할 필요가 없습니다.
 - `support/fixture.js`가 `https://season7.test/213-server/sheet.html` 요청에 로컬 파일로 응답합니다. 별도 웹 서버나 실계정 로그인이 필요 없습니다.
@@ -68,7 +71,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | --- | --- |
 | `specs/display.spec.js` | 진하기 조절과 복원, 제작자 권한, PIN 오류와 승인, 숨김 만료, 같은 색의 영역과 화살표, 화면과 PNG의 칸별 약자 |
 | `specs/coordinates.spec.js` | 기본 시설 17곳, 모든 칸 중심, 축별 게임 좌표, 내부 경계의 양옆과 선 위, 화면과 저장값 |
-| `specs/public.spec.js` | AST 첫 화면, 내 작업본 복귀, 게시 취소와 권한 확인, 연맹별 전투 계획 분리, 날짜별 저장과 복원 |
+| `specs/public.spec.js` | NXT와 AST의 공용지도 우선 표시, 내 작업본 복귀, 게시 취소, 권한 회수, 연맹별 전투 계획 분리, 날짜별 복사와 같은 날짜 재공유 |
 | `specs/team-map.spec.js` | 공용지도 연결 상태별 복귀, 같은 날짜의 여러 공유 지도와 보기 권한, 반 칸 초기화와 복원, 원 지름과 PNG, 연맹 색상 목록 |
 | `specs/placement.spec.js` | 신전, 관문 7종과 방향, 쉘터, 방주 코어, 대각선 양쪽 초소, 교차점 추출지, 구간 확대와 맞춤 복귀, 개별 삭제와 복원 |
 | `specs/gestures.spec.js` | 마커 위치, 이동과 확대, 영역 색칠과 지우기, 샛길과 수로 구분, 화살표 변경과 삭제, 다시 열기 |

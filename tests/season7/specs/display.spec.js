@@ -715,6 +715,7 @@ test('@coords 건물과 빈 땅에 점령 날짜 배치, 크기 손잡이와 이
   await map.control('s7Undo');
   expect(await plans()).toEqual({'9,8':resized});
   await map.control('s7Redo');
+  expect(await plans()).toEqual(moved);
   await map.tap(11.25,9.33);
   await expect(el('PlanPlace')).toHaveText('변경 적용');
   await el('PlanDate').fill('2026-12-31');

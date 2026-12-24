@@ -38,6 +38,40 @@
     return parts ? `${parts.year}년 ${parts.month}월 ${parts.day}일 진행상황` : '';
   }
 
+  function advanceDate(title) {
+    const date = /^\[NXT\] (\d{4}-\d{2}-\d{2}) 진출(?: #\d+)?$/.exec(title)?.[1];
+    return parseDate(date) ? date : '';
+  }
+
+  // A cross-alliance report carries its own geometry. Neither later changes
+  // to the public layout nor an AST operator's edits can alter that record.
+  function advanceState(source, date, includeMarks) {
+    if (!record(source?.cells) || !parseDate(date)) return null;
+    const pick = (object, keys) => Object.fromEntries(keys.filter(key =>
+      ['string','number','boolean'].includes(typeof object?.[key])).map(key => [key,object[key]]));
+    const layer = overlayState(source, date);
+    layer.allies = layer.allies.filter(record).map(team => pick(team,['id','name','color','season7Pattern']));
+    layer.arrows = includeMarks ? layer.arrows.filter(record).map(arrow =>
+      pick(arrow,['x1','y1','x2','y2','ally','color','width'])) : [];
+    layer.season7Plans = includeMarks ? Object.fromEntries(Object.entries(layer.season7Plans)
+      .filter(([key,note]) => /^\d+,\d+(?:,\d+)?$/.test(key) && record(note)).map(([key,note]) => {
+        const mark = pick(note,['ally','kind','text','size','width','date','diameter']);
+        if (Array.isArray(note.offset) && note.offset.length === 2 && note.offset.every(Number.isFinite)) {
+          mark.offset = [...note.offset];
+        }
+        return [key,mark];
+      })) : {};
+    const allowed = new Set(layer.allies.map(team => team.id).filter(id => typeof id === 'string'));
+    layer.territory = Object.fromEntries(Object.entries(layer.territory).filter(([key,owner]) =>
+      /^\d+,\d+(?:,(?:nw|ne|sw|se))?$/.test(key) && allowed.has(owner)));
+    const result = compose(copyLayout(source,null,[]), layer);
+    for (const [key,site] of Object.entries(result.cells)) {
+      const owner = source.cells[key]?.ally;
+      if (allowed.has(owner)) site.ally = owner;
+    }
+    return result;
+  }
+
   function publicState(state, defaultAllies) {
     const source = record(state) ? state : {};
     const tacticalMaps = record(source.tacticalMaps) ? copy(source.tacticalMaps) : {};
@@ -150,5 +184,5 @@
     return result;
   }
 
-  window.Season7Progress = Object.freeze({publicState, copyLayout, projectTitle, dateFromTitle, dateLabel, overlayState, compose});
+  window.Season7Progress = Object.freeze({publicState, copyLayout, projectTitle, dateFromTitle, dateLabel, overlayState, compose, advanceDate, advanceState});
 })();

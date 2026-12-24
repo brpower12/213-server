@@ -45,6 +45,10 @@
     id,document.getElementById('season7'+id)
   ]));
   const astPublish=document.getElementById('season7AstPublish');
+  const astTools=document.getElementById('season7AstTools');
+  const astRecord=document.getElementById('season7AstRecord');
+  const astTogether=document.getElementById('season7AstTogether');
+  const astMarks=document.getElementById('season7AstMarks');
   const progressUI=Object.fromEntries(['List','Open','Date','CreateRow','Create','Save'].map(key=>[
     key.toLowerCase(),document.getElementById('season7Progress'+key)
   ]));
@@ -447,6 +451,7 @@ function setSeason7Mode(overview,returnWorld){
     replace(/document\.getElementById\("btnRedo"\)\.onclick=redo;/,`$&
 document.getElementById('s7Undo').onclick=undo;
 document.getElementById('s7Redo').onclick=redo;
+document.querySelectorAll('#s7History button').forEach(${bindSeason7Tap.toString()});
 window.addEventListener('nxt-map:host-policy',()=>{
   document.getElementById('s7History').hidden=!HOST_POLICY.workspaceCanEdit;
 });`);
@@ -1022,6 +1027,7 @@ function cellAt(sx,sy){`);
     files.ShareDate.hidden=!target?.workspace?.canEdit;
     files.ShareDate.disabled=!ready||target.createUnknown;
     files.ShareHint.textContent=files.ShareDate.hidden?'현재 지도 저장은 이 기기에만 보관합니다. 다른 기기에서는 JSON 백업을 사용하세요.':
+      !astTools.hidden&&astTogether.checked?'현재 지도 저장은 이 기기에만 보관합니다. NXT · AST 공유는 NXT에 전체 기록을, AST에 진출 기록을 저장합니다.':
       `현재 지도 저장은 이 기기에만 보관합니다. 운영진 공유를 누르면 ${target.alliance} 작업공간 권한이 있는 운영진이 시설, 색칠, 전략 표시를 볼 수 있습니다.`;
     files.Backup.disabled=!ready;
     files.Import.disabled=!ready||!!(target.mapView||target.project||target.unsaved);
@@ -1119,7 +1125,8 @@ function cellAt(sx,sy){`);
   }
 
   function canEditProject(target=session){
-    return !!(target?.project&&target.workspace?.id===target.projectWorkspace&&target.workspace.canEdit);
+    return !!(target?.project&&!progress.advanceDate(target.project.title)&&
+      target.workspace?.id===target.projectWorkspace&&target.workspace.canEdit);
   }
 
   function canEditProgress(target=session){
@@ -1588,8 +1595,10 @@ function cellAt(sx,sy){`);
   }
 
   function canPublishAst(target){
-    return !!(target?.alliance==='NXT'&&target.mapView==='public'&&target.baseChecked&&
-      target.base&&target.workspace?.role==='manage'&&target.workspace.canPublishAst);
+    return !!(target?.alliance==='NXT'&&target.workspace?.role==='manage'&&target.workspace.canPublishAst);
+  }
+  function viewingCopy(target=session){
+    return target?.mapView==='public'||!!(target?.project&&!canEditProject(target));
   }
 
   function updateSharedControls(){
@@ -1610,10 +1619,19 @@ function cellAt(sx,sy){`);
     publicOpen.setAttribute('aria-pressed',String(session?.mapView==='public'));
     publicPublish.hidden=!canPublish;
     publicPublish.disabled=!idle||!canPublish;
-    astPublish.hidden=!canPublishAst(session);
+    astTools.hidden=!canPublishAst(session);
+    astPublish.hidden=astTools.hidden||!session?.baseChecked||!session?.base;
     astPublish.disabled=!idle||astPublish.hidden;
     progressUI.list.disabled=!idle||progressUI.list.options.length<2;
     progressUI.open.disabled=!idle||!progressUI.list.value||!!progressUI.list.selectedOptions[0]?.disabled;
+    astRecord.disabled=astTools.hidden||progressUI.open.disabled;
+    const datedProject=canEditProject()&&fullMapDate(session.project.title);
+    astTogether.parentElement.hidden=!(canCreate||canEditProgress()||datedProject);
+    astTogether.disabled=astMarks.disabled=!idle||astTools.hidden;
+    const together=!astTools.hidden&&astTogether.checked;
+    files.ShareDate.textContent=together?'NXT · AST 공유':'운영진 공유';
+    progressUI.save.textContent=together?'진행 기록 저장 및 AST 공유':'진행 기록 저장';
+    sharedUI.save.textContent=together&&datedProject?'저장 및 AST 공유':'공유본 저장';
     progressUI.createrow.hidden=!canCreateProgress;
     progressUI.date.disabled=!idle||!canCreateProgress;
     progressUI.create.disabled=!idle||!canCreateProgress||!progress.projectTitle(progressUI.date.value);
@@ -1626,13 +1644,15 @@ function cellAt(sx,sy){`);
   // Daily snapshots include the full map. Older [S7] progress records are
   // overlays on a published base and still use their original loader.
   function fullMapDate(title){
+    const advance=progress.advanceDate(title);
+    if(advance)return advance;
     const match=/^(\d{4}-\d{2}-\d{2})(?: 지도(?: #\d+)?)?$/.exec(title);
     return match&&progress.projectTitle(match[1])?match[1]:'';
   }
   function showSharedProjects(target, preferred){
     const dateOf=project=>progress.dateFromTitle(project.title)||fullMapDate(project.title);
     const keep=String(preferred||sharedUI.projects.value||target.project?.id||'');
-    const options=target.projects.filter(project=>!progress.dateFromTitle(project.title)).map(({id,title})=>new Option(title,String(id)));
+    const options=target.projects.filter(project=>!progress.dateFromTitle(project.title)&&!progress.advanceDate(project.title)).map(({id,title})=>new Option(title,String(id)));
     sharedUI.projects.replaceChildren(new Option('작업본 선택',''),...options);
     if(options.some(option=>option.value===keep))sharedUI.projects.value=keep;
     const previous=String(progressUI.list.value||target.progressProject?.id||'');
@@ -1648,7 +1668,7 @@ function cellAt(sx,sy){`);
     }));
     const choice=preferred||previous;
     if(records.some(row=>String(row.id)===String(choice)))progressUI.list.value=String(choice);
-    else if(records.length)progressUI.list.selectedIndex=1;
+    else if(records.length)progressUI.list.selectedIndex=Math.max(0,Array.from(progressUI.list.options).findIndex((opt,i)=>i>0&&!opt.disabled));
     updateSharedControls();
   }
 
@@ -1749,6 +1769,7 @@ function cellAt(sx,sy){`);
     if(!project)try{personal=readDraft(target);}catch(_){target.protectDraft=true;}
     const snapshot=addAtlasToPreviousDraft(project?project.state:personal);
     const baseline=project?snapshotContent(snapshot):null;
+    if(!project&&target.mapView==='public')target.baseChecked=false;
     target.project=project;
     target.projectWorkspace=project?target.workspace.id:null;
     target.mapView='';target.progressDate='';target.progressProject=null;
@@ -1799,7 +1820,7 @@ function cellAt(sx,sy){`);
     status.textContent='공용지도를 확인하고 있습니다.';
     let opened=false,cancelled=false;
     await withShared(async(target,stillCurrent)=>{
-      const needsWorkspace=!target.workspace;
+      const needsWorkspace=!target.workspace||!target.baseChecked;
       if(needsWorkspace&&!await loadSharedWorkspace(target,stillCurrent)){
         if(stillCurrent())status.textContent=sharedUI.status.textContent;
         return;
@@ -1858,25 +1879,29 @@ function cellAt(sx,sy){`);
       if(!base||tacticalCanonical(base.state)!==tacticalCanonical(state))throw Object.assign(new Error(),{code:'verify'});
       target.base=base;
       status.textContent=`${target.alliance} 공용지도 게시 확인 / 시설 ${count}개`;
-      sharedMessage(target.workspace.canPublishAst?'NXT 공용지도를 게시했습니다. 공용지도를 열고 공유 작업본에서 AST에도 게시할 수 있습니다.':
+      sharedMessage(target.workspace.canPublishAst?'NXT 공용지도를 게시했습니다. AST와 공유에서 AST에 지도 게시를 누르면 같은 배치를 볼 수 있습니다.':
         '공용지도를 게시했습니다. 위의 공용지도 버튼으로 열 수 있습니다.');
     },true);
   }
 
   async function publishAstLayout(){
     await withShared(async(target,stillCurrent)=>{
-      if(!canPublishAst(target))return;
+      if(!canPublishAst(target)||!target.baseChecked||!target.base)return;
       const [source,destination]=await Promise.all([sharedApi.readBase(target.workspace),sharedApi.openWorkspace('AST')]);
       if(!stillCurrent())return;
       if(destination?.workspace.role!=='manage'){
         sharedMessage('AST 공용지도를 게시하려면 AST 관리 권한이 필요합니다.');return;
       }
-      if(!source||snapshotContent(progress.publicState(source.state,geography.allies))!==snapshotContent(target.snapshot)){
+      if(!source||tacticalCanonical(source.state)!==tacticalCanonical(target.base.state)){
         sharedMessage('NXT 공용지도가 변경되었습니다. 공용지도를 다시 열어 주세요.');return;
       }
       const state=progress.copyLayout(source.state,destination.base?.state,geography.allies);
+      if(!siteCount(state)){sharedMessage('게시된 NXT 공용지도에 시설이 없습니다.');return;}
+      if(destination.base&&tacticalCanonical(state)===tacticalCanonical(destination.base.state)){
+        sharedMessage('AST에 이미 같은 공용지도가 게시되어 있습니다.');return;
+      }
       const action=destination.base?'기존 AST 공용지도의 배치를 교체합니다.':'AST 공용지도를 새로 만듭니다.';
-      if(!confirm('NXT 공용지도의 시설, 관문, 수로를 AST에도 게시할까요?\n'+action+
+      if(!confirm('게시된 NXT 공용지도에서 시설 '+siteCount(state)+'개와 수로를 AST에도 게시할까요?\n'+action+
         '\n개인 작업본, 점령 기록, 상세 전투 계획은 복사하지 않습니다.'))return;
       sharedMessage('AST 공용지도를 게시하는 중입니다.');
       await sharedApi.publishBase(destination.workspace,state,destination.base);
@@ -1887,6 +1912,68 @@ function cellAt(sx,sy){`);
       status.textContent=`AST 공용지도 게시 확인 / 시설 ${siteCount(state)}개`;
       sharedMessage('AST에 게시했습니다. AST 작업공간을 열면 공용지도가 먼저 표시됩니다.');
     },true);
+  }
+
+  // Send a saved date, never the current editor buffer. AST reads its own
+  // verified copy through the normal workspace API, without NXT credentials.
+  async function shareAdvance(target,stillCurrent,row,afterSave=false){
+    const date=progress.dateFromTitle(row?.title)||fullMapDate(row?.title);
+    if(!date||!canPublishAst(target)||progress.advanceDate(row.title))return;
+    const includeMarks=astMarks.checked;
+    const scope=includeMarks?'시설, 점령 현황, 화살표와 전략 표시를':'시설과 점령 현황을';
+    if(!afterSave&&!confirm(row.title+' 기록의 '+scope+' AST에도 공유할까요?\nAST의 기존 공용지도와 날짜 기록은 유지됩니다.'))return;
+    const prefix=afterSave?'NXT 저장 완료 / ':'';
+    astTogether.checked=astMarks.checked=false;
+    sharedMessage(prefix+date+' AST 진출 기록을 확인하고 있습니다.');
+    try{
+      const [base,destination,saved]=await Promise.all([
+        sharedApi.readBase(target.workspace),sharedApi.openWorkspace('AST'),sharedApi.open(target.workspace,row.id),
+      ]);
+      if(!stillCurrent())return;
+      if(destination?.workspace.role!=='manage'){
+        sharedMessage(prefix+'AST 관리 권한을 확인하세요. AST에 공유하지 않았습니다.');return;
+      }
+      if(saved.title!==row.title||(row.revision&&saved.revision!==row.revision)){
+        sharedMessage(prefix+'선택한 기록이 변경되었습니다. 새로고침 후 다시 선택하세요.');return;
+      }
+      const overlay=!!progress.dateFromTitle(saved.title);
+      if(overlay&&(!base||saved.state.season7ProgressDate!==date)){
+        sharedMessage(prefix+'진행 기록의 날짜와 공용지도를 확인해 주세요.');return;
+      }
+      const source=overlay?progress.compose(base.state,saved.state):saved.state;
+      const state=progress.advanceState(source,date,includeMarks);
+      if(!state||!siteCount(state)){
+        sharedMessage(prefix+'시설 배치가 없는 기록입니다. AST에 공유하지 않았습니다.');return;
+      }
+      const ast=destination.workspace;
+      const records=(await sharedApi.list(ast)).filter(p=>progress.advanceDate(p.title)===date).sort((a,b)=>b.id-a.id);
+      if(!stillCurrent())return;
+      const expected=tacticalCanonical(state);
+      if(records.length){
+        const last=await sharedApi.open(ast,records[0].id);
+        if(!stillCurrent())return;
+        if(tacticalCanonical(last.state)===expected){
+          sharedMessage(prefix+last.title+' / 이미 같은 기록을 AST에 공유했습니다.');return;
+        }
+      }
+      const titleBase='[NXT] '+date+' 진출';
+      let title=titleBase;
+      for(let n=2;records.some(r=>r.title===title);n++)title=titleBase+' #'+n;
+      const created=await sharedApi.createProject(ast,title,state);
+      if(!stillCurrent())return;
+      const [verified,listed]=await Promise.all([sharedApi.open(ast,created.id),sharedApi.list(ast)]);
+      if(!stillCurrent())return;
+      if(verified.title!==title||tacticalCanonical(verified.state)!==expected||
+          !listed.some(r=>r.id===created.id&&r.title===title)){
+        sharedMessage(prefix+'AST 저장 결과를 확인하지 못했습니다. AST의 운영진 공유 기록을 확인하세요.');return;
+      }
+      sharedMessage(prefix+title+' / AST 공유 완료. AST의 운영진 공유 기록에서 열 수 있습니다.');
+    }catch(error){
+      if(!stillCurrent())return;
+      const reason=error?.code==='auth'||error?.code==='stale'?'두 작업공간의 관리 권한을 확인하세요.':
+        'AST의 운영진 공유 기록을 확인한 뒤 필요하면 선택 기록 공유를 다시 누르세요.';
+      sharedMessage(prefix+'AST 공유 결과를 확인하지 못했습니다. '+reason);
+    }
   }
 
   async function openProgress(create){
@@ -1963,6 +2050,7 @@ function cellAt(sx,sy){`);
       showSharedProjects(target,saved.id);
       status.textContent=sharedStatus(target);
       sharedMessage(`${progress.dateLabel(date)}을 저장했습니다.`);
+      if(astTogether.checked)await shareAdvance(target,stillCurrent,saved,true);
     },true);
   }
 
@@ -2010,7 +2098,7 @@ function cellAt(sx,sy){`);
         for(let n=2;existing.some(row=>row.title===title);n++)title=prefix+' #'+n;
       }
       if(!target.workspace?.canEdit||target.project||target.mapView||target.createUnknown||!title)return;
-      if(progress.dateFromTitle(title)){sharedMessage('날짜별 진행 기록은 진행 기록 메뉴에서 작성해 주세요.');return;}
+      if(progress.dateFromTitle(title)||progress.advanceDate(title)){sharedMessage('날짜별 진행 기록은 진행 기록 메뉴에서 작성해 주세요.');return;}
       const snapshot=await requestSnapshot(target);
       if(!stillCurrent())return;
       if(!validState(snapshot)){sharedMessage('먼저 편집 화면을 다시 열어 주세요.');return;}
@@ -2038,6 +2126,7 @@ function cellAt(sx,sy){`);
       showSharedProjects(target,created.id);
       sharedMessage(byDate?`${target.alliance} / ${title} 공유 완료. 해당 작업공간의 운영진이 공유 기록에서 열 수 있습니다.`:
         `${created.title} 작업본을 공유했습니다. 목록에서 열 수 있습니다.`);
+      if(byDate&&astTogether.checked)await shareAdvance(target,stillCurrent,created,true);
     },true);
   }
 
@@ -2067,6 +2156,7 @@ function cellAt(sx,sy){`);
       status.textContent=sharedStatus(target);
       sharedMessage(`${target.project.title} 작업본을 저장했습니다.`);
       frame.contentWindow.postMessage({type:'season7-editor:saved',ok:true,message:'공유 작업본에 저장됨'},origin);
+      if(astTogether.checked&&fullMapDate(saved.title))await shareAdvance(target,stillCurrent,saved,true);
     },true);
   }
 
@@ -2194,19 +2284,19 @@ function cellAt(sx,sy){`);
     try{
       const seed=await loadGeography();
       if(session!==request||!sessionCurrent())return;
-      const automatic=request.alliance!=='AST';
-      const readPersonal=()=>{
-        try{request.snapshot=addAtlasToPreviousDraft(readDraft(request));}
-        catch(_){request.protectDraft=true;}
-      };
-      if(automatic)readPersonal();
-      if(sharedApi&&(!automatic||(autoChoose&&!request.snapshot&&!request.protectDraft))){
+      // Both workspaces start from their published map. Never write a public
+      // snapshot to the operator's personal storage on entry or on fallback.
+      if(sharedApi){
         let remote;
-        try{remote=await sharedApi.openWorkspace('AST',automatic);}
-        catch(_){if(!automatic)request.startupNotice='공용지도 조회 실패 / 내 작업본을 열었습니다.';}
+        try{
+          remote=await sharedApi.openWorkspace(request.alliance);
+          if(!remote&&autoChoose&&session===request&&sessionCurrent()){
+            remote=await sharedApi.openWorkspace('AST',true);
+          }
+        }catch(_){request.startupNotice='공용지도 조회 실패 / 내 작업본을 열었습니다.';}
         if(session!==request||!sessionCurrent())return;
-        if(remote&&automatic){
-          request.alliance=selectedAlliance=alliancePicker.value='AST';
+        if(remote&&remote.workspace.alliance_name!==request.alliance){
+          request.alliance=selectedAlliance=alliancePicker.value=remote.workspace.alliance_name;
           resetSharedPanel();
         }
         if(remote?.base){
@@ -2216,7 +2306,10 @@ function cellAt(sx,sy){`);
           strategyEditing=false;
         }
       }
-      if(request.alliance==='AST'&&!request.mapView)readPersonal();
+      if(!request.mapView){
+        try{request.snapshot=addAtlasToPreviousDraft(readDraft(request));}
+        catch(_){request.protectDraft=true;}
+      }
       renderMode();
       frame.srcdoc=instanceHtml(getEmbeddedTacticalMapHtml(),seed,nonce,request.alliance);
       request.timeout=setTimeout(()=>{
@@ -2232,9 +2325,10 @@ function cellAt(sx,sy){`);
     }
   }
   function renderMode(focus=false){
+    overviewTab.textContent=viewingCopy()?'내 작업본':'전체 맵';
     editorTab.disabled=!!session?.mapView||!!session?.project&&!canEditProject();
     for(const [tab,selected] of [[overviewTab,!strategyEditing],[editorTab,strategyEditing]]){
-      tab.setAttribute('aria-selected',String(selected&&session?.mapView!=='public'));tab.tabIndex=selected?0:-1;
+      tab.setAttribute('aria-selected',String(selected&&!viewingCopy()));tab.tabIndex=selected?0:-1;
       if(selected&&focus)tab.focus();
     }
     editorPane.setAttribute('aria-labelledby',strategyEditing?editorTab.id:overviewTab.id);
@@ -2243,7 +2337,7 @@ function cellAt(sx,sy){`);
 
   function select(editor,focus=false){
     if(!authorized()||!active()||(editor&&editorTab.disabled))return;
-    if(!editor&&session?.mapView==='public'&&!session.busy&&!session.loading){
+    if(!editor&&viewingCopy()&&!session.busy&&!session.loading){
       switchDraft(session,null);
       sharedUI.menu.open=false;
       return;
@@ -2267,14 +2361,17 @@ function cellAt(sx,sy){`);
       frame.replaceWith(replacement);frame=replacement;
     }
   }
-  function defaultMapDate(){
-    files.LocalDate.value=files.LocalDate.dataset.autoDate=localTime(Date.now()).slice(0,10);
+  function defaultMapDate(force=false){
+    const today=localTime(Date.now()).slice(0,10);
+    for(const field of [files.LocalDate,progressUI.date]){
+      if(force||!field.value||field.value===field.dataset.autoDate)field.value=field.dataset.autoDate=today;
+    }
   }
   function resetSharedPanel(){
     ++localListRequest;
     files.LocalList.replaceChildren();
     files.LocalFiles.hidden=true;
-    defaultMapDate();
+    defaultMapDate(true);
     status.textContent='이 기기에 저장';
     resetPublish();
     plan.PlanText.value='';
@@ -2288,7 +2385,7 @@ function cellAt(sx,sy){`);
     mark.menu.open=false;
     sharedUI.menu.open=false;
     sharedUI.name.value='';
-    progressUI.date.value='';
+    astTogether.checked=astMarks.checked=false;
     progressUI.list.value='';
     showSharedProjects({projects:[]});
     sharedMessage(`시즌 7 / 213 ${selectedAlliance} 공유 작업본`);
@@ -2373,11 +2470,12 @@ function cellAt(sx,sy){`);
     if(menu===mark.menu&&!menu.open){editingPlan=null;updatePlanPanel();}
     if(menu===sharedUI.menu){
       if(!menu.open){
+        if(!session?.busy?.writing)astTogether.checked=astMarks.checked=false;
         if(session?.publishCheck)sharedMessage('교체 확인이 취소되었습니다. 기존 공용지도는 그대로입니다.');
         resetPublish();
       }else{
         menu.querySelector('.season7-shared-panel').scrollTop=0;
-        if(!files.LocalDate.value||files.LocalDate.value===files.LocalDate.dataset.autoDate)defaultMapDate();
+        defaultMapDate();
         refreshFiles();
         void listLocal(session);
       }
@@ -2531,8 +2629,7 @@ function cellAt(sx,sy){`);
   quickArrow.addEventListener('click',()=>{editingArrow=null;});
   // Browsers may suppress a click immediately after dragging in the map
   // iframe. Activate a stationary tap once, keeping native keyboard clicks.
-  const menuToggles=overviewMenus.map(menu=>menu.querySelector('summary'));
-  for(const trigger of [overviewTab,editorTab,publicOpen,paint.toggle,...menuToggles]){
+  function bindSeason7Tap(trigger){
     let tapStart=null;
     trigger.addEventListener('touchstart',event=>{
       tapStart=event.touches.length===1?event.touches[0]:null;
@@ -2548,6 +2645,8 @@ function cellAt(sx,sy){`);
       trigger.click();
     },{passive:false});
   }
+  const menuToggles=overviewMenus.map(menu=>menu.querySelector('summary'));
+  [overviewTab,editorTab,publicOpen,paint.toggle,...menuToggles].forEach(bindSeason7Tap);
   arrowMenu.addEventListener('toggle',()=>{
     if(!arrowMenu.open){editingArrow=null;return;}
     if(!canMarkTerritory()){arrowMenu.open=false;return;}
@@ -2654,6 +2753,11 @@ function cellAt(sx,sy){`);
     catch(_){sharedMessage('최근 복사본을 읽지 못했습니다.');}
   });
   astPublish.addEventListener('click',()=>void publishAstLayout());
+  astTogether.addEventListener('change',updateSharedControls);
+  astRecord.addEventListener('click',()=>void withShared((target,stillCurrent)=>{
+    const row=target.projects.find(p=>p.id===Number(progressUI.list.value));
+    if(row)return shareAdvance(target,stillCurrent,row);
+  },true));
   progressUI.list.addEventListener('change',updateSharedControls);
   progressUI.date.addEventListener('input',updateSharedControls);
   progressUI.open.addEventListener('click',()=>void openProgress(false));

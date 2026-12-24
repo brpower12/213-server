@@ -1,4 +1,5 @@
-import { test, expect } from '../support/fixture.js';
+import { test, expect, isolate } from '../support/fixture.js';
+import { MapDriver } from '../support/map.js';
 
 function workspaces() {
   if (window !== top || location.origin !== 'https://season7.test') return;
@@ -79,7 +80,7 @@ test('AST 공용지도 우선 열기, 새로고침과 개인 작업본 복귀', 
   await board(map,false);
   expect((await map.state()).cells['4,4'].poi).toBe('outpost_faction');
   await expect(button(page,'EditorTab')).toBeEnabled();
-  await switchTo(map,'NXT',false);
+  await switchTo(map,'NXT',true);
   expect(await page.evaluate(() => window.__testSeason7.writes)).toEqual([]);
 });
 
@@ -135,7 +136,7 @@ test('AST 공용지도 최초 게시와 날짜별 점령 기록 분리', async (
   await menu(map);
   await map.click(button(page,'PublicPublish'));
   await expect(button(page,'SharedStatus')).toContainText('공용지도를 게시했습니다');
-  await switchTo(map,'NXT',false);
+  await switchTo(map,'NXT',true);
   await switchTo(map,'AST',true);
   const cells = (await map.state()).cells;
   for (const [date,x,label] of [['2026-12-30',4,'2026년 12월 30일'],['2027-01-02',6,'2027년 1월 2일']]) {
@@ -164,7 +165,7 @@ test('AST 공용지도 최초 게시와 날짜별 점령 기록 분리', async (
   await board(map,true);
   expect((await map.state()).territory).toEqual({});
   expect((await map.state()).cells).toEqual(cells);
-  await switchTo(map,'NXT',false);
+  await switchTo(map,'NXT',true);
   await menu(map);
   await expect(button(page,'ProgressList').locator('option')).toHaveCount(1);
 });
@@ -319,4 +320,183 @@ test('공용지도 응답 누락 시 게시 중지와 안내, 다른 탭의 저�
   await map.tap(7.5,6.5);
   await expect(button(page,'EditorStatus')).toContainText('저장 실패');
   expect(await page.evaluate(key=>localStorage.getItem(key),key)).toEqual(newer);
+});
+
+test('게시된 NXT 공용지도 우선, 별도 개인 작업본과 AST 배치 보존',async({map,page})=>{
+  const key='nxt-213-season7-editor-v1:'+encodeURIComponent('지도테스트');
+  const personal=JSON.stringify({cells:{'4,4':{poi:'outpost_faction',lvl:1,size:1}}});
+  await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,personal]);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await map.open({personal:false});
+  await board(map,true);
+  await expect(button(page,'WorkspaceAlliance')).toHaveValue('NXT');
+  await expect(button(page,'OverviewTab')).toHaveText('내 작업본');
+  expect((await map.state()).cells['7,7'].poi).toBe('market');
+  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toEqual(personal);
+  await map.click(button(page,'OverviewTab'));
+  await board(map,false);
+  expect((await map.state()).cells['4,4'].poi).toBe('outpost_faction');
+  const {bases,writes}=await page.evaluate(()=>window.__testSeason7);
+  expect(Object.keys(bases[701].cells)).toEqual(['3,3']);
+  expect(writes).toEqual([]);
+});
+
+test('@coords NXT와 AST에 날짜별 진출 공유, AST 보기 계정으로 배치와 점령 확인',async({map,page,browser})=>{
+  test.setTimeout(90000);
+  const click=name=>map.click(button(page,name));
+  await click('PaintMenu > summary');await click('FactionTwo');
+  await expect(button(page,'PaintPeers').locator('button')).toHaveCount(4);
+  await click('PaintMenu > summary');
+  await map.placement('season7_crystal');await map.tap(8,7);await click('FacilityFinish');
+  await click('PaintToggle');await map.tap(5.15,5.5);await map.tap(8,7);await click('PaintToggle');
+  await click('MarkMenu > summary');await button(page,'PlanKind').selectOption('date');
+  await button(page,'PlanDate').fill('2026-12-29');
+  await click('PlanPlace');await map.tap(10.25,7.25);await click('PaintToggle');
+  const original=await map.state();
+  expect(original.cells['8,7,v'].ally).toBeTruthy();
+  expect(original.territory['5,5,nw']).toBeTruthy();
+  await menu(map);
+  await button(page,'LocalDate').fill('2026-12-24');
+  await click('AstTogether');
+  await expect(button(page,'ShareDate')).toHaveText('NXT · AST 공유');
+  await click('ShareDate');
+  await expect(button(page,'SharedStatus')).toContainText('AST 공유 완료');
+  await expect(button(page,'AstTogether')).not.toBeChecked();
+  const both=await page.evaluate(()=>window.__testSeason7);
+  expect(both.records.map(r=>r.workspace_id)).toEqual([700,701]);
+  const [nxt,ast]=both.records;
+  expect(ast.title).toBe('[NXT] 2026-12-24 진출');
+  expect(nxt.state.season7Plans).toEqual(original.season7Plans);
+  expect(ast.state.territory).toEqual(original.territory);
+  expect(ast.state.cells['8,7,v'].ally).toBe(original.cells['8,7,v'].ally);
+  expect(ast.state.season7Plans).toEqual({});
+  expect(ast.state.arrows).toEqual([]);
+  expect(ast.state.tacticalMaps).toEqual({});
+  expect(both.writes).toEqual([]);
+  expect(Object.keys(both.bases[701].cells)).toEqual(['3,3']);
+  const errors=[],viewer=await browser.newContext({viewport:page.viewportSize(),isMobile:map.touch,
+    hasTouch:map.touch,deviceScaleFactor:map.touch?3:1,locale:'ko-KR',timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+  try{
+    await isolate(viewer,errors,false,'AST열람');
+    const other=await viewer.newPage();
+    await other.addInitScript(store=>{
+      if(window===top&&location.origin==='https://season7.test')window.__testSeason7=store;
+    },{workspaces:[{...both.workspaces[1],role:'view'}],bases:{701:both.bases[701]},records:[ast],writes:[]});
+    await other.goto(page.url(),{waitUntil:'domcontentloaded'});
+    const reader=new MapDriver(other,map.touch);
+    await reader.open({personal:false});
+    await board(reader,true);
+    await expect(button(other,'WorkspaceAlliance')).toHaveValue('AST');
+    await menu(reader);
+    await expect(button(other,'AstTools')).toBeHidden();
+    await expect(button(other,'ProgressList').locator('option:checked')).toHaveText(ast.title);
+    await reader.click(button(other,'ProgressOpen'));
+    await expect(button(other,'EditorStatus')).toContainText('보기 전용');
+    await expect(button(other,'EditorTab')).toBeDisabled();
+    await expect(button(other,'PaintToggle')).toBeHidden();
+    await reader.ready();
+    const received=await reader.state();
+    expect(received.territory).toEqual(original.territory);
+    expect(received.cells['8,7,v'].ally).toBe(original.cells['8,7,v'].ally);
+    expect(received.walls).toEqual(original.walls);
+    await reader.click(button(other,'PublicOpen'));await board(reader,true);
+    expect((await reader.state()).cells['3,3'].poi).toBe('outpost');
+    expect(await other.evaluate(()=>window.__testSeason7.writes)).toEqual([]);
+  }finally{await viewer.close();expect(errors).toEqual([]);}
+});
+
+test('@coords 이전 진행 기록을 AST에 공유, 같은 날짜를 재전송해도 보존하고 선택한 표시만 복사',async({map,page})=>{
+  const click=name=>map.click(button(page,name));
+  await page.evaluate(()=>{
+    const store=window.__testSeason7;
+    store.records.push({id:1,workspace_id:700,revision:1,title:'[S7] 2026-12-26',state:{
+      cells:{},season7ProgressDate:'2026-12-26',territory:{'5,5,se':'team'},
+      allies:[{id:'team',color:'#d49735',name:'NXT',season7Pattern:1,secret:'NXT 전용'}],
+      arrows:[{x1:30,y1:10,x2:420,y2:44,width:4,color:'#d49735',ally:'team',memo:'NXT 전용'}],
+      season7Plans:{'5,6':{kind:'circle',size:18,diameter:3.4,ally:'team',text:'집결',secret:'NXT 전용'}}}});
+  });
+  const share=async(accept=true)=>{
+    page.once('dialog',dialog=>accept?dialog.accept():dialog.dismiss());
+    await click('AstRecord');
+    await expect(button(page,'SharedReload')).toBeEnabled();
+  };
+  await menu(map);
+  await share(false);
+  expect(await page.evaluate(()=>window.__testSeason7.records.length)).toBe(1);
+  await share();
+  await expect(button(page,'SharedStatus')).toContainText('AST 공유 완료');
+  await share();
+  await expect(button(page,'SharedStatus')).toContainText('이미 같은 기록');
+  await click('AstMarks');await share();
+  await expect(button(page,'SharedStatus')).toContainText('진출 #2');
+  const {records,writes}=await page.evaluate(()=>window.__testSeason7);
+  expect(records).toHaveLength(3);
+  const [original,first,second]=records;
+  for(const row of [first,second]){
+    expect(row.workspace_id).toBe(701);
+    expect(row.state.territory).toEqual(original.state.territory);
+    expect(row.state.cells['7,7']).toMatchObject({poi:'market',markerScale:.8});
+    expect(row.state.cells['5,5,v'].diagonal).toEqual({start:[5,6],end:[6,5]});
+    expect(row.state.tacticalMaps).toEqual({});
+    expect(JSON.stringify(row.state)).not.toContain('NXT 전용');
+  }
+  expect(first.state.arrows).toEqual([]);
+  expect(first.state.season7Plans).toEqual({});
+  expect(second.state.arrows[0].x2).toBe(420);
+  expect(second.state.season7Plans['5,6'].diameter).toBe(3.4);
+  expect(writes).toEqual([]);
+  await switchTo(map,'AST',true);
+  await menu(map);
+  await expect(button(page,'ProgressList').locator('option:checked')).toContainText('진출 #2');
+  await click('ProgressOpen');await expect(button(page,'EditorStatus')).toContainText('보기 전용');
+  await expect(button(page,'EditorTab')).toBeDisabled();
+  await menu(map);await expect(button(page,'SharedSave')).toBeDisabled();
+  expect((await map.state()).territory).toEqual({'5,5,se':'team'});
+});
+
+test('AST 권한 회수 시 NXT 날짜 저장을 유지하고 기존 기록에서 공유 재시도',async({map,page})=>{
+  const click=name=>map.click(button(page,name));
+  await menu(map);await click('AstTogether');
+  await page.evaluate(()=>window.__testSeason7.workspaces[1].role='view');
+  await click('ShareDate');
+  await expect(button(page,'SharedStatus')).toContainText('NXT 저장 완료 / AST 관리 권한');
+  const rows=()=>page.evaluate(()=>window.__testSeason7.records.map(row=>row.workspace_id));
+  expect(await rows()).toEqual([700]);
+  await page.evaluate(()=>window.__testSeason7.workspaces[1].role='manage');
+  page.once('dialog',dialog=>dialog.accept());
+  await click('AstRecord');
+  await expect(button(page,'SharedStatus')).toContainText('AST 공유 완료');
+  expect(await rows()).toEqual([700,701]);
+  expect(await page.evaluate(()=>window.__testSeason7.writes)).toEqual([]);
+});
+
+test('@coords 공용지도에서 날짜별 진출 기록 저장, 다음 저장은 NXT만 변경하고 AST는 원본 유지',async({map,page})=>{
+  const el=name=>button(page,name),click=name=>map.click(el(name));
+  await click('PublicOpen');await board(map,true);
+  await menu(map);
+  await expect(el('ProgressDate')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await el('ProgressDate').fill('2027-01-03');await click('ProgressCreate');await board(map,false);
+  await click('PaintToggle');await map.tap(3.5,6.5);await click('PaintToggle');
+  const first=(await map.state()).territory;
+  expect(Object.keys(first)).toEqual(['3,6']);
+  await menu(map);await click('AstTogether');await click('ProgressSave');
+  await expect(el('SharedStatus')).toContainText('AST 공유 완료');
+  await expect(el('AstTogether')).not.toBeChecked();
+  await click('SharedMenu > summary');
+  await click('PaintToggle');await map.tap(10.5,7.5);await click('PaintToggle');
+  const next=(await map.state()).territory;
+  expect(Object.keys(next)).toHaveLength(2);
+  await menu(map);await click('ProgressSave');
+  await expect(el('SharedStatus')).toContainText('진행상황을 저장했습니다');
+  const records=await page.evaluate(()=>window.__testSeason7.records);
+  expect(records).toHaveLength(2);
+  expect(records[0].state.territory).toEqual(next);
+  expect(records[1].state.territory).toEqual(first);
+  await switchTo(map,'AST',true);
+  await menu(map);await click('ProgressOpen');
+  await expect(el('EditorStatus')).toContainText('[NXT] 2027-01-03 진출 / 보기 전용');
+  await map.ready();expect((await map.state()).territory).toEqual(first);
+  await expect(el('OverviewTab')).toHaveText('내 작업본');
+  await click('OverviewTab');await board(map,false);
+  await expect(el('EditorTab')).toBeEnabled();
 });
