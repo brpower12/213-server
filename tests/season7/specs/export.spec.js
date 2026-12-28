@@ -21,6 +21,45 @@ async function download(map, action, label, width, height, info) {
 const save = map => map.click(map.page.locator('#season7SavePng'));
 const limit = map => map.touch ? 3960 : 5376;
 
+test('@coords 연맹명과 마커 색상 / 고화질 PNG의 원래 칸에서 글자, 배경, 별, 테두리 확인', async ({map,page},info)=>{
+  test.setTimeout(90000);
+  const el=id=>page.locator('#season7'+id),click=id=>map.click(el(id));
+  await click('PaintMenu > summary');await click('FactionTwo');
+  await expect(el('PaintPeers button')).toHaveCount(4);
+  await click('PaintMenu > summary');await click('PaintToggle');
+  await map.tap(7.5,7.5);await click('PaintToggle');
+  await click('MarkMenu > summary');await click('NameColors > summary');
+  await expect(el('NameTeam option:checked')).toHaveText('NXT');
+  await el('NameBg').fill('#135381');
+  await el('NameColor').fill('#aaffcf');
+  await el('PlanKind').selectOption('star');await el('PlanText').fill('12/31');
+  await click('PlanColors > summary');
+  await el('PlanColor').fill('#ff825a');
+  await el('PlanTextColor').fill('#ffe9b3');await el('PlanBg').fill('#3b1a46');
+  await click('PlanPlace');await map.tap(12.5,9.5);await click('PaintToggle');
+  await map.control('zfit');
+  const before=await map.state();
+  expect(before.allies.find(t=>t.name==='NXT')).toMatchObject({color:'#b7a816',season7NameBg:'#135381',season7NameColor:'#aaffcf'});
+  expect(before.season7Plans['12,9']).toMatchObject({kind:'star',color:'#ff825a',textColor:'#ffe9b3',bgColor:'#3b1a46'});
+  const bytes=await download(map,()=>save(map),'전체지도',limit(map),limit(map),info);
+  const {data,width}=PNG.sync.read(bytes,{checkCRC:true});
+  const px=cell=>Math.round(width*(18+cell*264)/5316);
+  const count=(x,y,half,hex)=>{
+    const rgb=parseInt(hex,16);
+    let hits=0;
+    for(let j=px(y-half);j<px(y+half);j++)for(let i=px(x-half);i<px(x+half);i++){
+      if(data.readUIntBE((j*width+i)*4,3)===rgb)hits++;
+    }
+    return hits;
+  };
+  expect(count(7.5,7.5,.49,'135381')).toBeGreaterThan(100);
+  expect(count(7.5,7.5,.49,'aaffcf')).toBeGreaterThan(100);
+  expect(count(12.5,9.5,.25,'ff825a')).toBeGreaterThan(100);
+  for(const hex of ['ff825a','ffe9b3','3b1a46'])expect(count(12.5,10.12,.33,hex),hex).toBeGreaterThan(30);
+  expect((await map.state()).territory).toEqual(before.territory);
+  expect((await map.state()).season7Plans).toEqual(before.season7Plans);
+});
+
 function checkWorld(bytes) {
   const { width, height, data } = PNG.sync.read(bytes, { checkCRC: true });
   expect(width).toBe(height);

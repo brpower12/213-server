@@ -22,6 +22,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | PC 또는 모바일만 실행 | `npm test -- --project=desktop` / `npm test -- --project=mobile` |
 | 좌표 정합성 집중 검사 | `npm test -- coordinates.spec.js` |
 | PNG만 검사 | `npm test -- export.spec.js` |
+| 연맹별 이름표, 개별 마커와 PNG의 지정 색상 | `npm test -- colors.spec.js export.spec.js --grep '색상'` |
 | NXT와 AST 최초 화면, 공용지도 게시, 보기 권한과 날짜별 진출 공유 | `npm test -- public.spec.js` |
 | 두 연맹의 진출 기록, 공유 범위, 권한 회수, 같은 날짜 재공유 | `npm test -- public.spec.js --grep '진출 공유\|이전 진행 기록\|AST 권한 회수\|날짜별 진출 기록'` |
 | 운영진 공유와 열람, 공용지도 복귀, 영역 초기화, 연맹 색상과 원 크기 | `npm test -- team-map.spec.js` |
@@ -69,13 +70,14 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 
 | 파일 | 검사 대상 |
 | --- | --- |
+| `specs/colors.spec.js` | 같은 진영의 연맹별 이름표, 자동 글자색과 대비 안내, 전체 적용과 취소, 날짜 마커 편집과 이동, 다시 열기 |
 | `specs/display.spec.js` | 진하기 조절과 복원, 제작자 권한, PIN 오류와 승인, 숨김 만료, 같은 색의 영역과 화살표, 화면과 PNG의 칸별 약자 |
 | `specs/coordinates.spec.js` | 기본 시설 17곳, 모든 칸 중심, 축별 게임 좌표, 내부 경계의 양옆과 선 위, 화면과 저장값 |
 | `specs/public.spec.js` | NXT와 AST의 공용지도 우선 표시, 내 작업본 복귀, 게시 취소, 권한 회수, 연맹별 전투 계획 분리, 날짜별 복사와 같은 날짜 재공유 |
 | `specs/team-map.spec.js` | 공용지도 연결 상태별 복귀, 같은 날짜의 여러 공유 지도와 보기 권한, 반 칸 초기화와 복원, 원 지름과 PNG, 연맹 색상 목록 |
 | `specs/placement.spec.js` | 신전, 관문 7종과 방향, 쉘터, 방주 코어, 대각선 양쪽 초소, 교차점 추출지, 구간 확대와 맞춤 복귀, 개별 삭제와 복원 |
 | `specs/gestures.spec.js` | 마커 위치, 이동과 확대, 영역 색칠과 지우기, 샛길과 수로 구분, 화살표 변경과 삭제, 다시 열기 |
-| `specs/export.spec.js` | 실제 PNG 다운로드, 크기, 픽셀 위치, 정방향과 역방향 선택, 취소, 원본 보존 |
+| `specs/export.spec.js` | 실제 PNG 다운로드, 크기, 픽셀 위치, 이름표와 마커의 지정 색상, 정방향과 역방향 선택, 취소, 원본 보존 |
 | `specs/ui.spec.js` | 한글 글꼴, 도구 가림과 넘침, 가로와 세로 화면의 메뉴 위치, 지우기 6종과 영역 초기화 버튼, 관문 버튼 정렬, 시설 삭제 잠금, 연맹 색과 방향 선택 |
 
 검사 범위와 재현 방법은 [검증 보고서](REPORT.md)를 참고하세요.

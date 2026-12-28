@@ -1024,12 +1024,19 @@ function drawSeason7CrystalOwner(target,marker,code,textScale){
   const x=cx-w/2,y=cy+size*.42-h;
   const textW=w-gap-font*.32,tagW=textW*codeW/(codeW+levelW);
   const divider=x+font*.16+tagW+gap/2;
+  const style=season7NameStyle(owner);
   target.fillStyle='#101e1bf5';
   roundRectPath(target,x,y,w,h,h*.22);target.fill();
+  if(style.bg){
+    // Only recolor the owner. Keep the separate gold level readable.
+    target.save();target.clip();
+    target.fillStyle=style.bg;target.fillRect(x,y,level?divider-x:w,h);
+    target.restore();
+  }
   target.fillStyle=owner.color;
   if(level)target.fillRect(divider-font*.045,y+h*.15,font*.09,h*.70);
   else target.fillRect(x+w*.15,y+h*.91,w*.7,h*.09);
-  target.fillStyle='#fff';
+  target.fillStyle=style.ink||'#fff';
   target.fillText(code,x+font*.16+tagW/2,y+h*.54,tagW);
   if(level){
     target.fillStyle='#ffdf99';

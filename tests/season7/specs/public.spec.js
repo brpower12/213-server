@@ -206,7 +206,7 @@ test('@coords 크리스털 소유 / 날짜별 점령과 해제, 공용지도와 
     await map.tap(8,7);
     expect((await map.state()).cells[key]).toEqual({...original.cells[key],ally:owner});
     if(!i){
-      await map.click(button(page,'MarkMenu').locator('summary'));
+      await map.click(button(page,'MarkMenu > summary'));
       await button(page,'PlanText').fill('내일 점령');
       await button(page,'PlanSize').fill('24');
       await click('PlanPlace');
@@ -411,9 +411,10 @@ test('@coords 이전 진행 기록을 AST에 공유, 같은 날짜를 재전송�
     const store=window.__testSeason7;
     store.records.push({id:1,workspace_id:700,revision:1,title:'[S7] 2026-12-26',state:{
       cells:{},season7ProgressDate:'2026-12-26',territory:{'5,5,se':'team'},
-      allies:[{id:'team',color:'#d49735',name:'NXT',season7Pattern:1,secret:'NXT 전용'}],
+      allies:[{id:'team',color:'#d49735',name:'NXT',season7Pattern:1,season7NameColor:'#ecfeff',season7NameBg:'#135060',secret:'NXT 전용'}],
       arrows:[{x1:30,y1:10,x2:420,y2:44,width:4,color:'#d49735',ally:'team',memo:'NXT 전용'}],
-      season7Plans:{'5,6':{kind:'circle',size:18,diameter:3.4,ally:'team',text:'집결',secret:'NXT 전용'}}}});
+      season7Plans:{'5,6':{kind:'circle',size:18,diameter:3.4,ally:'team',text:'집결',color:'#d43214',
+        textColor:'#ffff00',bgColor:'#124455',secret:'NXT 전용'}}}});
   });
   const share=async(accept=true)=>{
     page.once('dialog',dialog=>accept?dialog.accept():dialog.dismiss());
@@ -437,6 +438,7 @@ test('@coords 이전 진행 기록을 AST에 공유, 같은 날짜를 재전송�
     expect(row.state.territory).toEqual(original.state.territory);
     expect(row.state.cells['7,7']).toMatchObject({poi:'market',markerScale:.8});
     expect(row.state.cells['5,5,v'].diagonal).toEqual({start:[5,6],end:[6,5]});
+    expect(row.state.allies[0]).toMatchObject({color:'#d49735',season7NameColor:'#ecfeff',season7NameBg:'#135060'});
     expect(row.state.tacticalMaps).toEqual({});
     expect(JSON.stringify(row.state)).not.toContain('NXT 전용');
   }
@@ -444,6 +446,7 @@ test('@coords 이전 진행 기록을 AST에 공유, 같은 날짜를 재전송�
   expect(first.state.season7Plans).toEqual({});
   expect(second.state.arrows[0].x2).toBe(420);
   expect(second.state.season7Plans['5,6'].diameter).toBe(3.4);
+  expect(second.state.season7Plans['5,6']).toMatchObject({color:'#d43214',textColor:'#ffff00',bgColor:'#124455'});
   expect(writes).toEqual([]);
   await switchTo(map,'AST',true);
   await menu(map);
@@ -452,6 +455,8 @@ test('@coords 이전 진행 기록을 AST에 공유, 같은 날짜를 재전송�
   await expect(button(page,'EditorTab')).toBeDisabled();
   await menu(map);await expect(button(page,'SharedSave')).toBeDisabled();
   expect((await map.state()).territory).toEqual({'5,5,se':'team'});
+  expect((await map.state()).allies.find(team=>team.id==='team')).toMatchObject({season7NameColor:'#ecfeff',season7NameBg:'#135060'});
+  expect((await map.state()).season7Plans['5,6']).toEqual(second.state.season7Plans['5,6']);
 });
 
 test('AST 권한 회수 시 NXT 날짜 저장을 유지하고 기존 기록에서 공유 재시도',async({map,page})=>{

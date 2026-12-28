@@ -1,6 +1,21 @@
 /* Drawing preferences for Season 7. Keep credentials and hidden state out of map files. */
 (()=>{
   'use strict';
+  const {season7Colors}=window.Season7Progress;
+  function season7Luminance(hex){
+    const [r,g,b]=[1,3,5].map(i=>{
+      const c=parseInt(hex.slice(i,i+2),16)/255;
+      return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;
+    });
+    return .2126*r+.7152*g+.0722*b;
+  }
+  function season7AutoInk(bg){
+    return season7Luminance(bg)>.179?'#000000':'#ffffff';
+  }
+  function season7NameStyle(team){
+    const {season7NameColor:ink,season7NameBg:bg}=season7Colors(team);
+    return {bg,ink:ink||(bg&&season7AutoInk(bg))};
+  }
   function watermarkControl({current,send}){
     const menu=document.getElementById('season7MarkMenu');
     const strength=document.getElementById('season7MarkStrength');
@@ -246,7 +261,7 @@
     return space;
   }
 
-  function season7CenterName(target,name,x,y,cs,boxes,landmarks){
+  function season7CenterName(target,name,x,y,cs,boxes,landmarks,style){
     // Keep the badge centred in the usable part of this square. A vertical
     // gate covers part of its bank and a crystal can cover either corner.
     const gap=cs*.026;
@@ -270,9 +285,9 @@
     const width=Math.min(right-left,Math.max(...lines.map(line=>target.measureText(line).width))+font*.43);
     const height=font*(lines.length+.25);
     const cx=clamp(x+cs/2,left+width/2,right-width/2),cy=clamp(y+cs/2,top+height/2,bottom-height/2);
-    target.fillStyle='rgba(10,29,24,.90)';
+    target.fillStyle=style.bg||'rgba(10,29,24,.90)';
     roundRectPath(target,cx-width/2,cy-height/2,width,height,font*.24);target.fill();
-    target.fillStyle='#fffdf4';
+    target.fillStyle=style.ink||'#fffdf4';
     lines.forEach((line,i)=>target.fillText(line,cx,cy+font*(i+(1-lines.length)/2+.045),width-font*.26));
     boxes.push({x:cx-width/2,y:cy-height/2,w:width,h:height});
   }
@@ -422,7 +437,8 @@
       if(!note||key===preview?.hit?.key||(!moving&&!/^\d{1,2},\d{1,2}(?:,\d+)?$/.test(key)))continue;
       const [col,row]=key.split(',').map(Number);
       if(col>=GRID||row>=GRID)continue;
-      const color=S.allies.find(a=>a.id===note.ally)?.color||'#ffcd73';
+      const custom=season7Colors(note,true);
+      const color=custom.color||S.allies.find(a=>a.id===note.ally)?.color||'#ffcd73';
       const size=clamp(+note.size||18,6,44)/44;
       const fs=cs*size;
       const text=String(note.text||'').slice(0,28).trim();
@@ -465,9 +481,10 @@
           target.lineWidth=.085;target.strokeStyle='#fff7d7';target.stroke();
         }else{
           target.scale(r,r);
-          target.fillStyle='#132622';target.strokeStyle=color;target.lineWidth=.13;
+          target.fillStyle=custom.color||'#132622';
+          target.strokeStyle=custom.color?'#0b1919':color;target.lineWidth=.13;
           target.beginPath();target.arc(0,0,.92,0,2*Math.PI);target.fill();target.stroke();
-          target.strokeStyle=target.fillStyle='#fffbea';target.lineWidth=.12;
+          target.strokeStyle=target.fillStyle=custom.color?season7AutoInk(color):'#fffbea';target.lineWidth=.12;
           if(note.kind==='flag'){
             target.beginPath();target.moveTo(-.35,.52);target.lineTo(-.35,-.53);target.stroke();
             target.beginPath();target.moveTo(-.32,-.52);target.lineTo(.56,-.22);target.lineTo(-.32,.12);target.fill();
@@ -492,9 +509,10 @@
       const ty=clamp(icon?cy+(cy+dy+h/2>top+side?-dy:dy):cy,top+h/2,top+side-h/2);
       hit.box={x:tx,y:ty,w,h};
       roundRectPath(target,tx-w/2,ty-h/2,w,h,fs*.29);
-      target.fillStyle='rgba(13,32,28,.94)';target.fill();
+      target.fillStyle=custom.bgColor||'rgba(13,32,28,.94)';target.fill();
       target.strokeStyle=color;target.lineWidth=Math.max(.65,fs*.078);target.stroke();
-      target.fillStyle='#fffcf4';target.fillText(text,tx,ty+fs*.045,w-fs*.46);
+      target.fillStyle=custom.textColor||(custom.bgColor?season7AutoInk(custom.bgColor):'#fffcf4');
+      target.fillText(text,tx,ty+fs*.045,w-fs*.46);
       if(screen&&!moving&&!circle&&season7PlanInput.active(note)){
         const gx=tx+w/2,gy=ty+h/2,rad=coarsePointer()?6:5;
         hit.grip={x:gx,y:gy,w:rad*3.4,h:rad*3.4};
@@ -505,7 +523,7 @@
     target.restore();
   }
 
-  function season7BankName(target,bank,id,names,codes,x,y,cs,boxes){
+  function season7BankName(target,bank,id,names,codes,x,y,cs,boxes,style){
     const east=bank.endsWith('e'),south=bank.startsWith('s');
     const small=S.season7TerritoryStyle==='sites';
     const name=names.get(id),chars=Array.from(name);
@@ -525,11 +543,11 @@
     target.save();
     target.translate(cx,cy);
     target.rotate(east===south?-Math.PI/4:Math.PI/4);
-    target.fillStyle='#10241f';target.strokeStyle='#f4f1da';
+    target.fillStyle=style.bg||'#10241f';target.strokeStyle='#f4f1da';
     target.lineWidth=cs*.012;
     roundRectPath(target,-w/2,-h/2,w,h,Math.min(w,h)*.2);target.fill();target.stroke();
     target.font='840 '+fs+'px "Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif';
-    target.fillStyle='#fffef7';target.fillText(label,0,fs*.045,w-fs*.32);
+    target.fillStyle=style.ink||'#fffef7';target.fillText(label,0,fs*.045,w-fs*.32);
     target.restore();
     const side=(w+h)/Math.SQRT2;
     boxes.push({x:cx-side/2,y:cy-side/2,w:side,h:side});
@@ -540,6 +558,7 @@
     if(!territory.length)return;
     const screen=target===ctx;
     const codes=season7TerritoryCodes(S.allies);
+    const styles=new Map(S.allies.map(team=>[team.id,season7NameStyle(team)]));
     const names=new Map(S.allies.map(a=>[a.id,a.name.match(/\[([^\]]+)\]/)?.[1]||a.name]));
     const {boxes,left,top,obstacles,landmarks}=season7LabelSpace(target,T,cs);
     const routes=S.arrows.map(a=>[...T(a.x1,a.y1),...T(a.x2,a.y2)]);
@@ -555,12 +574,13 @@
       const x=left+col*cs,y=top+row*cs;
       if(screen&&(x+cs<=0||y+cs<=0||x>=W||y>=H))continue;
       const bank=key.split(',')[2];
+      const style=styles.get(id);
       if(bank){
-        season7BankName(target,bank,id,names,codes,x,y,cs,boxes);
+        season7BankName(target,bank,id,names,codes,x,y,cs,boxes,style);
         continue;
       }
       if(S.season7TerritoryStyle!=='sites'){
-        season7CenterName(target,names.get(id),x,y,cs,boxes,landmarks);
+        season7CenterName(target,names.get(id),x,y,cs,boxes,landmarks,style);
         continue;
       }
       const tile={x,y,w:cs,h:cs};
@@ -585,10 +605,10 @@
         });
         if(!anchor)continue;
         const bx=x+anchor[0],by=y+anchor[1];
-        target.fillStyle='rgba(12,34,28,.91)';
+        target.fillStyle=style.bg||'rgba(12,34,28,.91)';
         roundRectPath(target,bx,by,w,h,h*.19);target.fill();
         target.font='800 '+h+'px "Pretendard Variable",Pretendard,sans-serif';
-        target.fillStyle='#fffcf4';
+        target.fillStyle=style.ink||'#fffcf4';
         target.fillText(text,bx+w/2,by+h*.54,w-h*.22);
         boxes.push({x:bx,y:by,w,h});
         break;
@@ -646,7 +666,7 @@
     // The legacy loader rebuilds each alliance. Keep only explicit, valid
     // choices. Omitting the property leaves pre-existing maps automatic.
     replace(/normalizedAllies\.push\(\{id,name:/,
-      'normalizedAllies.push({id,...(season7ValidPattern(ally.season7Pattern)?{season7Pattern:ally.season7Pattern}:{}),name:');
+      'normalizedAllies.push({id,...season7Colors(ally),...(season7ValidPattern(ally.season7Pattern)?{season7Pattern:ally.season7Pattern}:{}),name:');
     replace(/    el\.appendChild\(row\);\n    const selectAlly=/,
       '    season7Swatch(row.querySelector(".sw"),S.allies,a);\n$&');
     // Replace the unprotected legacy battle toggle in this frame only.
@@ -656,7 +676,8 @@
     replace(/if\(map\.watermark!==false\)drawCreatorWatermark\(/g,'drawCreatorWatermark(');
     replace(/function drawCreatorWatermark\([\s\S]*?\n\}(?=\nfunction label\()/,
       'const season7PatternNames='+JSON.stringify(season7PatternNames)+';\n'+
-      [installMark,season7ValidPattern,season7Grouped,season7TeamStyle,season7PatternSwatch,season7Swatch,season7Texture,season7NameChip,season7LabelSpace,season7CenterName,season7BankName,season7TerritoryNames,season7RouteMark,season7PlanController,season7PlanMarks]
+      [installMark,season7Colors,season7Luminance,season7AutoInk,season7NameStyle,
+       season7ValidPattern,season7Grouped,season7TeamStyle,season7PatternSwatch,season7Swatch,season7Texture,season7NameChip,season7LabelSpace,season7CenterName,season7BankName,season7TerritoryNames,season7RouteMark,season7PlanController,season7PlanMarks]
         .map(fn=>fn.toString()).join('\n')+'\nconst creatorMark=installMark(),drawCreatorWatermark=creatorMark.draw,season7Reservations=new WeakMap(),season7PlanInput=season7PlanController();');
     replace(/if\(event\.data\.type==="nxt-tactical-map:configure"\)\{/,`
     if(event.data.type==='nxt-tactical-map:creator-mark'&&event.source===parent&&event.origin===${JSON.stringify(origin)}){
@@ -705,5 +726,5 @@
   }
 
   window.Season7Display=Object.freeze({adapt,watermarkControl,season7Grouped,season7TeamStyle,season7Swatch,
-    season7PatternNames,season7PatternSwatch});
+    season7PatternNames,season7PatternSwatch,season7Luminance,season7AutoInk});
 })();

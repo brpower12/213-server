@@ -55,6 +55,11 @@
   const progress=window.Season7Progress;
   const diameter=document.getElementById('season7PlanDiameter');
   let editingPlan=null;
+  let newMarkColors={},editMarkColors=null;
+  const inks=Object.fromEntries(['NameColors','NameTeam','NameColor','NameBg','NameReset','NameAuto','NameAll','NamePreview','NameWarning',
+    'PlanColors','PlanColor','PlanTextColor','PlanBg','PlanFollow','PlanReset','PlanAuto','PlanPreview','PlanWarning'].map(id=>[
+    id,document.getElementById('season7'+id)
+  ]));
   const plan=Object.fromEntries(['PlanTools','PlanTeam','PlanText','PlanKind','PlanSize','PlanPlace','PlanErase','PlanWidth','PlanDateRow','PlanDate','PlanEdit','PlanDelete','PlanCancel','PlanTip','TerritoryStyle','NameSize'].map(id=>[
     id,document.getElementById('season7'+id)
   ]));
@@ -84,7 +89,7 @@
     ['1번 빨강','빨강'],['1번 산호색','빨강'],['2번 노란색','노랑'],['3번 보라색','보라'],['4번 녹색','녹색'],
   ]);
   const paintTeamName=team=>/^season7-faction-[1-4]$/.test(team.id)?oldColorLabels.get(team.name)||team.name:team.name;
-  const {season7Grouped,season7TeamStyle,season7Swatch,season7PatternNames,season7PatternSwatch}=window.Season7Display;
+  const {season7Grouped,season7TeamStyle,season7Swatch,season7PatternNames,season7PatternSwatch,season7Luminance,season7AutoInk}=window.Season7Display;
   const paintPeers=document.getElementById('season7PaintPeers');
   const patterns=document.getElementById('season7PaintPatterns');
   const patternField=document.getElementById('season7PatternField');
@@ -847,6 +852,31 @@ function season7TerritoryCommand(data){
   if(HOST_POLICY.season7FacilitiesEditable===false&&
       (data.action==='placement'||data.action==='facility-lock'||data.mode==='erase-facility'))return;
   const ally=S.allies.find(team=>team.id===data.ally);
+  if(data.action==='name-colors'&&ally){
+    const keys=['season7NameColor','season7NameBg'];
+    const next=season7Colors(ally);
+    if(data.field==='reset'){
+      for(const key of keys)delete next[key];
+    }else if(keys.includes(data.field)){
+      if(data.value===null)delete next[data.field];
+      else{
+        const value=season7Colors({[data.field]:data.value})[data.field];
+        if(!value)return;
+        next[data.field]=value;
+      }
+    }else if(data.field!=='all')return;
+    let changed=false;
+    for(const team of data.field==='all'?S.allies:[ally]){
+      for(const key of keys){
+        if(team[key]===next[key])continue;
+        changed=true;
+        if(next[key])team[key]=next[key];
+        else delete team[key];
+      }
+    }
+    if(changed)commit();
+    return;
+  }
   if(data.action==='territory-style'){
     if(!['sites','names'].includes(data.style)||!Number.isInteger(data.size)||data.size<60||data.size>150)return;
     S.season7TerritoryStyle=data.style;S.season7NameSize=data.size;
@@ -857,7 +887,7 @@ function season7TerritoryCommand(data){
     if(data.mode==='delete-plan'){season7PlanInput.edit(data.request,null);return;}
     if(!ally||!['text','date','target','shield','flag','star','circle'].includes(data.kind)||typeof data.text!=='string'||
       !Number.isInteger(data.size)||data.size<6||data.size>44)return;
-    const note={kind:data.kind,text:data.text.trim().slice(0,28),size:data.size};
+    const note={kind:data.kind,text:data.text.trim().slice(0,28),size:data.size,...season7Colors(data,true)};
     if(data.kind==='circle'&&Number.isFinite(data.diameter)&&data.diameter>=.2&&data.diameter<=20)note.diameter=data.diameter;
     if(Number.isInteger(data.width)&&data.width>=50&&data.width<=250&&data.width!==100)note.width=data.width;
     if(data.kind==='date'&&typeof data.date==='string'&&data.date.length===10)note.date=data.date;
@@ -1264,6 +1294,9 @@ function cellAt(sx,sy){`);
     const identity=JSON.stringify(list.map(({id,name,color})=>[id,name,color]));
     if(paint.alliance.dataset.roster!==identity){
       paint.alliance.dataset.roster=identity;
+      const previous=inks.NameTeam.value;
+      inks.NameTeam.replaceChildren(...season7Grouped(list).map(team=>new Option(paintTeamName(team),team.id)));
+      if(list.some(team=>team.id===previous))inks.NameTeam.value=previous;
       paint.alliance.replaceChildren(new Option('연맹 선택',''),...season7Grouped(list).map(team=>new Option(paintTeamName(team),team.id)));
       if(list.length<50)paint.alliance.add(new Option('연맹 추가…',addAllianceOption));
     }
@@ -1367,6 +1400,12 @@ function cellAt(sx,sy){`);
     paint.controls.hidden=eraseMenu.hidden=!canMarkTerritory();
     const current=paintRoster.find(ally=>ally.id===paintAlliance);
     plan.PlanTools.hidden=!canMarkTerritory();
+    if(inks.NameTeam.dataset.selected!==paintAlliance){
+      inks.NameTeam.dataset.selected=paintAlliance;
+      inks.NameTeam.value=paintAlliance;
+    }
+    renderNameColors();
+    renderMarkColors();
     plan.PlanTeam.textContent=' / '+(current?paintTeamName(current):'연맹 선택');
     plan.PlanPlace.setAttribute('aria-pressed',String(paintMode==='plan'));
     plan.PlanErase.setAttribute('aria-pressed',String(paintMode==='erase-plan'));
@@ -1467,7 +1506,51 @@ function cellAt(sx,sy){`);
   function planMessage(mode){
     return {action:'plan',mode,ally:paintAlliance,request:editingPlan,kind:plan.PlanKind.value,
       text:plan.PlanText.value,size:plan.PlanSize.valueAsNumber,width:plan.PlanWidth.valueAsNumber,date:plan.PlanDate.value,
-      diameter:diameter.valueAsNumber};
+      diameter:diameter.valueAsNumber,...(editMarkColors||newMarkColors)};
+  }
+
+  function colorSample(input,hex){
+    if(input.value!==hex)input.value=hex;
+    input.parentElement.style.setProperty('--sample',hex);
+  }
+
+  function colorPreview(prefix,label,ink,bg){
+    const sample=inks[prefix+'Preview'];
+    sample.textContent=label;
+    sample.style.backgroundColor=bg;
+    sample.style.color=ink;
+    const fgLight=season7Luminance(ink),bgLight=season7Luminance(bg);
+    inks[prefix+'Warning'].hidden=(Math.max(fgLight,bgLight)+.05)/(Math.min(fgLight,bgLight)+.05)>=4.5;
+  }
+
+  function renderNameColors(preview){
+    const team=paintRoster.find(t=>t.id===inks.NameTeam.value);
+    const colors=preview||progress.season7Colors(team);
+    const bg=colors.season7NameBg||'#0a1d18';
+    const ink=colors.season7NameColor||(colors.season7NameBg?season7AutoInk(bg):'#fffdf4');
+    colorSample(inks.NameColor,ink);
+    colorSample(inks.NameBg,bg);
+    colorPreview('Name',team?paintTeamName(team):'연맹 선택',ink,bg);
+    inks.NameAuto.disabled=!colors.season7NameColor;
+    inks.NameReset.disabled=!colors.season7NameColor&&!colors.season7NameBg;
+    inks.NameAll.disabled=!team;
+  }
+
+  function renderMarkColors(){
+    const colors=editMarkColors||newMarkColors;
+    const ally=paintRoster.find(t=>t.id===paintAlliance);
+    const accent=colors.color||(color(ally?.color)?ally.color.toLowerCase():'#ffcd73');
+    const bg=colors.bgColor||'#0d201c';
+    const ink=colors.textColor||(colors.bgColor?season7AutoInk(bg):'#fffcf4');
+    colorSample(inks.PlanColor,accent);
+    colorSample(inks.PlanTextColor,ink);
+    colorSample(inks.PlanBg,bg);
+    colorPreview('Plan',colors.color?'직접 지정':'연맹색',ink,bg);
+    inks.PlanPreview.style.setProperty('--marker',accent);
+    inks.PlanPreview.style.borderColor=accent;
+    inks.PlanAuto.disabled=!colors.textColor;
+    inks.PlanFollow.disabled=!colors.color;
+    inks.PlanReset.disabled=!Object.keys(colors).length;
   }
 
   function updatePlanPanel(){
@@ -1480,7 +1563,7 @@ function cellAt(sx,sy){`);
     plan.PlanPlace.textContent=editingPlan?'변경 적용':'표시 찍기';
     plan.PlanErase.textContent=editingPlan?'새로 찍기':'표시 지우기';
     plan.PlanTip.textContent=circle?'원 지름은 0.2~20칸입니다. 테두리를 끌면 이동하고 금색 점을 끌면 커지거나 작아집니다.':
-      editingPlan?'문구나 크기를 바꾼 뒤 변경 적용을 누르세요.':
+      editingPlan?'문구, 색상, 크기를 바꾼 뒤 변경 적용을 누르세요.':
       '땅이나 건물 위에 찍고 끌어 옮기세요. 금색 점을 끌면 상자 크기가 바뀝니다. 완료 후 표시를 누르면 수정할 수 있습니다.';
     plan.PlanText.placeholder=date?'날짜 선택 또는 직접 입력':'예) 12/30 AST 점령';
     plan.PlanText.setCustomValidity('');
@@ -2222,6 +2305,7 @@ function cellAt(sx,sy){`);
       const note=data.note;
       if(!note||!paintRoster.some(a=>a.id===note.ally))return;
       editingPlan=data.request;
+      editMarkColors=progress.season7Colors(note,true);
       selectPaintTeam(note.ally);
       plan.PlanKind.value=note.kind;
       plan.PlanText.value=note.text||'';
@@ -2235,7 +2319,7 @@ function cellAt(sx,sy){`);
       updatePlanPanel();
       mark.menu.open=true;
       positionOverviewMenu(mark.menu);
-      mark.menu.querySelector('.season7-mark-panel').scrollTop=0;
+      scrollMarkMenu();
       return;
     }
     if(data?.type==='season7-editor:arrow-team'&&data.channel===session.nonce&&canMarkTerritory()){
@@ -2381,7 +2465,8 @@ function cellAt(sx,sy){`);
     diameter.value='1';
     plan.PlanWidth.value='100';
     plan.PlanDate.value='';
-    editingPlan=null;updatePlanPanel();
+    editingPlan=null;newMarkColors={};editMarkColors=null;updatePlanPanel();
+    inks.NameColors.open=inks.PlanColors.open=false;
     mark.menu.open=false;
     sharedUI.menu.open=false;
     sharedUI.name.value='';
@@ -2453,6 +2538,17 @@ function cellAt(sx,sy){`);
     status.textContent=sharedStatus();
   }
   const overviewMenus=[sharedUI.menu,paint.menu,arrowMenu,place.menu,eraseMenu,mark.menu];
+  function scrollMarkMenu(){
+    const panel=mark.menu.querySelector('.season7-mark-panel');
+    panel.scrollTop=0;
+    if(editingPlan)panel.scrollTop=plan.PlanTeam.closest('strong').getBoundingClientRect().top-panel.getBoundingClientRect().top-10;
+  }
+  for(const group of [inks.NameColors,inks.PlanColors])group.addEventListener('toggle',()=>{
+    if(!group.open||!mark.menu.open)return;
+    const panel=mark.menu.querySelector('.season7-mark-panel'),bounds=panel.getBoundingClientRect();
+    const bottom=(group===inks.NameColors?group:plan.PlanPlace).getBoundingClientRect().bottom;
+    panel.scrollTop+=Math.min(group.getBoundingClientRect().top-bounds.top-8,Math.max(0,bottom-bounds.bottom+8));
+  });
   window.addEventListener('beforeunload',event=>{
     if(sessionCurrent()&&(session.unsaved||session.dirty||session.busy?.writing)){
       event.preventDefault();event.returnValue=true;
@@ -2467,7 +2563,10 @@ function cellAt(sx,sy){`);
     if(!place.menu.open)showGateChoices(false);
   });
   for(const menu of overviewMenus)menu.addEventListener('toggle',()=>{
-    if(menu===mark.menu&&!menu.open){editingPlan=null;updatePlanPanel();}
+    if(menu===mark.menu&&!menu.open){
+      editingPlan=null;editMarkColors=null;updatePlanPanel();renderMarkColors();
+      inks.NameColors.open=inks.PlanColors.open=false;
+    }
     if(menu===sharedUI.menu){
       if(!menu.open){
         if(!session?.busy?.writing)astTogether.checked=astMarks.checked=false;
@@ -2484,6 +2583,7 @@ function cellAt(sx,sy){`);
     if(!menu.open)return;
     for(const other of overviewMenus)if(other!==menu)other.open=false;
     positionOverviewMenu(menu);
+    if(menu===mark.menu)scrollMarkMenu();
     if(menu===place.menu)place.panel.scrollTop=0;
     if(menu===sharedUI.menu)openSharedMenu();
   });
@@ -2576,6 +2676,38 @@ function cellAt(sx,sy){`);
     if(canMarkTerritory()&&paintAlliance&&paint.color.value)send('territory',{action:'color',ally:paintAlliance,color:paint.color.value});
   });
   paint.toggle.addEventListener('click',()=>setPaintMode(paintMode?'':'paint'));
+  // Preview the native picker immediately. Only its committed color creates
+  // an undo entry, and changing the target here never changes the paint tool.
+  function setNameColor(field,value=null){
+    if(canMarkTerritory()&&inks.NameTeam.value)send('territory',{action:'name-colors',ally:inks.NameTeam.value,field,value});
+  }
+  inks.NameTeam.addEventListener('change',()=>renderNameColors());
+  for(const [input,field] of [[inks.NameColor,'season7NameColor'],[inks.NameBg,'season7NameBg']]){
+    input.addEventListener('input',()=>{
+      const team=paintRoster.find(t=>t.id===inks.NameTeam.value);
+      renderNameColors({...progress.season7Colors(team),[field]:input.value});
+    });
+    input.addEventListener('change',()=>setNameColor(field,input.value));
+  }
+  inks.NameAuto.addEventListener('click',()=>setNameColor('season7NameColor'));
+  inks.NameReset.addEventListener('click',()=>setNameColor('reset'));
+  inks.NameAll.addEventListener('click',()=>{
+    const name=inks.NameTeam.selectedOptions[0]?.text;
+    if(name&&confirm(name+'의 글자색과 배경색을 현재 지도의 모든 연맹명에 적용할까요?\n점령지 색과 무늬는 유지됩니다.'))setNameColor('all');
+  });
+  function setMarkColor(key,value){
+    const colors=editMarkColors||newMarkColors;
+    if(!key){for(const field of Object.keys(colors))delete colors[field];}
+    else if(value)colors[key]=value;
+    else delete colors[key];
+    renderMarkColors();
+  }
+  for(const [input,field] of [[inks.PlanColor,'color'],[inks.PlanTextColor,'textColor'],[inks.PlanBg,'bgColor']]){
+    input.addEventListener('input',()=>setMarkColor(field,input.value));
+  }
+  inks.PlanFollow.addEventListener('click',()=>setMarkColor('color'));
+  inks.PlanAuto.addEventListener('click',()=>setMarkColor('textColor'));
+  inks.PlanReset.addEventListener('click',()=>setMarkColor());
   for(const field of [plan.TerritoryStyle,plan.NameSize])field.addEventListener('change',()=>{
     if(!canMarkTerritory())return;
     if(!plan.NameSize.value||!plan.NameSize.reportValidity()){plan.NameSize.value=String(session.snapshot?.season7NameSize||100);return;}
@@ -2592,6 +2724,7 @@ function cellAt(sx,sy){`);
       send('territory',planMessage('edit-plan'));
       mark.menu.open=false;return;
     }
+    if(editMarkColors)newMarkColors={...editMarkColors};
     setPaintMode('plan');
   }
   plan.PlanPlace.addEventListener('click',()=>placePlan(!!editingPlan));

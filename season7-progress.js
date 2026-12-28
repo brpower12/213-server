@@ -43,6 +43,18 @@
     return parseDate(date) ? date : '';
   }
 
+  // Only explicit overrides travel with an alliance or a strategic marker.
+  // An absent marker color follows its alliance, including later changes.
+  function season7Colors(item, marker=false) {
+    const keys=marker?['color','textColor','bgColor']:['season7NameColor','season7NameBg'];
+    const result={};
+    for(const key of keys){
+      const value=item?.[key];
+      if(typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value))result[key]=value.toLowerCase();
+    }
+    return result;
+  }
+
   // A cross-alliance report carries its own geometry. Neither later changes
   // to the public layout nor an AST operator's edits can alter that record.
   function advanceState(source, date, includeMarks) {
@@ -50,7 +62,9 @@
     const pick = (object, keys) => Object.fromEntries(keys.filter(key =>
       ['string','number','boolean'].includes(typeof object?.[key])).map(key => [key,object[key]]));
     const layer = overlayState(source, date);
-    layer.allies = layer.allies.filter(record).map(team => pick(team,['id','name','color','season7Pattern']));
+    layer.allies = layer.allies.filter(record).map(team => ({
+      ...pick(team,['id','name','color','season7Pattern']), ...season7Colors(team)
+    }));
     layer.arrows = includeMarks ? layer.arrows.filter(record).map(arrow =>
       pick(arrow,['x1','y1','x2','y2','ally','color','width'])) : [];
     layer.season7Plans = includeMarks ? Object.fromEntries(Object.entries(layer.season7Plans)
@@ -59,7 +73,7 @@
         if (Array.isArray(note.offset) && note.offset.length === 2 && note.offset.every(Number.isFinite)) {
           mark.offset = [...note.offset];
         }
-        return [key,mark];
+        return [key,{...mark,...season7Colors(note,true)}];
       })) : {};
     const allowed = new Set(layer.allies.map(team => team.id).filter(id => typeof id === 'string'));
     layer.territory = Object.fromEntries(Object.entries(layer.territory).filter(([key,owner]) =>
@@ -184,5 +198,5 @@
     return result;
   }
 
-  window.Season7Progress = Object.freeze({publicState, copyLayout, projectTitle, dateFromTitle, dateLabel, overlayState, compose, advanceDate, advanceState});
+  window.Season7Progress = Object.freeze({publicState, copyLayout, projectTitle, dateFromTitle, dateLabel, overlayState, compose, advanceDate, advanceState, season7Colors});
 })();

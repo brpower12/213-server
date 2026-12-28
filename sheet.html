@@ -2796,6 +2796,23 @@ body.migration-tab-open footer{display:none!important}
 .season7-mark-panel input{grid-column:1/-1;width:100%;margin:0;height:34px;accent-color:#98dfc9}
 .season7-mark-panel div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .season7-mark-panel div:has([hidden]){grid-template-columns:1fr}
+#season7PlanTools{min-width:0;grid-template-columns:minmax(0,1fr)}
+.s7-color-panel{min-width:0;background:#13241e;border:1px solid #496458;border-radius:8px}
+.s7-color-panel summary{display:flex;gap:8px;align-items:center;min-height:44px;padding:6px 10px;font-weight:700;cursor:pointer;list-style:none}
+.s7-color-panel summary::-webkit-details-marker{display:none}
+.s7-color-panel summary::after{content:"";width:7px;height:7px;flex:none;border:solid #afc9be;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.s7-color-panel[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.s7-color-panel[open]{border-color:#84b9a9}
+.s7-color-panel summary b{margin-left:auto;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #ffffff36;border-radius:5px;padding:3px 7px;font-weight:800}
+#season7PlanPreview::before{content:"";display:inline-block;vertical-align:middle;width:10px;height:10px;border-radius:50%;background:var(--marker);margin:0 5px 2px 0}
+.s7-color-panel section{display:grid;gap:6px;padding:0 7px 8px;grid-template-columns:minmax(0,1fr)}
+#season7PlanTools .s7-color-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#season7PlanTools .s7-color-row label{position:relative;justify-content:center;min-height:46px;gap:6px;cursor:pointer;border:1px solid #527466;border-radius:7px;background:#1e342b;white-space:nowrap}
+#season7PlanTools .s7-color-row label:focus-within{outline:2px solid #98dfc9}
+#season7PlanTools .s7-color-row label::before{content:"";width:21px;height:21px;border-radius:5px;background:var(--sample);border:1px solid #ffffff58}
+#season7PlanTools .s7-color-row input[type=color]{position:absolute;inset:0;height:100%;padding:0;opacity:0;cursor:pointer}
+#season7PlanTools .s7-color-panel button{padding:4px;font-size:13px}
+#season7PlanTools .s7-color-panel p{color:#ffc98d;text-align:center}
 #season7PinDialog{margin:auto;box-sizing:border-box;width:min(352px,100% - 24px);background:#192b25;color:#f3f8ef;border:1px solid #567469;border-radius:12px;padding:18px}
 #season7PinDialog::backdrop{background:#040e0bbb}
 #season7PinDialog form{display:grid;gap:10px}
@@ -3090,7 +3107,7 @@ body.migration-tab-open footer{display:none!important}
   #season7Panel .season7-map-tools:has(#season7FacilityFinish:not([hidden])) #season7PaintToggle{display:none}
   #season7Panel #season7FacilityFinish{order:-1;background:#3c3829;border-color:#ddb674;color:#ffe6a2}
   #season7Panel .season7-editor-note details{min-width:0}
-  #season7Panel .season7-editor-note :is(#season7PaintToggle,details>summary,#season7FacilityFinish,#season7SavePng){
+  #season7Panel .season7-editor-note :is(#season7PaintToggle,details:not(.s7-color-panel)>summary,#season7FacilityFinish,#season7SavePng){
     display:flex;flex-flow:column nowrap;align-items:center;justify-content:center;gap:3px;
     width:100%;min-width:44px;height:48px;padding:0 1px;
     font-size:clamp(11px,3.1vw,13px);line-height:1.16;font-weight:650;white-space:nowrap
@@ -4179,6 +4196,22 @@ body.mem-modal-open{overflow:hidden}
               <label>연맹명 크기 (%)
                 <input type="number" min="60" max="150" step="1" inputmode="numeric" id="season7NameSize" value="100">
               </label>
+              <details class="s7-color-panel" id="season7NameColors" name="season7Colors">
+                <summary>연맹명 색상 <b id="season7NamePreview"></b></summary>
+                <section>
+                  <label>적용 연맹<select id="season7NameTeam"></select></label>
+                  <div class="s7-color-row">
+                    <label>글자<input type="color" id="season7NameColor" aria-label="연맹명 글자색"></label>
+                    <label>배경<input type="color" id="season7NameBg" aria-label="연맹명 배경색"></label>
+                  </div>
+                  <p id="season7NameWarning" hidden>글자가 잘 안 보이면 글자 자동을 누르세요.</p>
+                  <div class="s7-color-row">
+                    <button type="button" id="season7NameAuto">글자 자동</button>
+                    <button type="button" id="season7NameReset">기본색</button>
+                    <button type="button" id="season7NameAll">전체 적용</button>
+                  </div>
+                </section>
+              </details>
               <strong>전략 표시 <small id="season7PlanTeam"></small></strong>
               <label>마커
                 <select id="season7PlanKind">
@@ -4198,6 +4231,22 @@ body.mem-modal-open{overflow:hidden}
                 <input type="number" id="season7PlanDiameter" min="0.2" max="20" step="0.1" value="1" inputmode="decimal" required>
               </label>
               <input type="text" maxlength="28" id="season7PlanText" aria-label="전략 문구" placeholder="예) 12/30 AST 점령">
+              <details class="s7-color-panel" id="season7PlanColors" name="season7Colors">
+                <summary>마커 색상 <b id="season7PlanPreview"></b></summary>
+                <section>
+                  <div class="s7-color-row">
+                    <label>표식<input type="color" id="season7PlanColor" aria-label="마커와 테두리 색상"></label>
+                    <label>글자<input type="color" id="season7PlanTextColor" aria-label="마커 글자색"></label>
+                    <label>배경<input type="color" id="season7PlanBg" aria-label="마커 문구 배경색"></label>
+                  </div>
+                  <p id="season7PlanWarning" hidden>글자가 잘 안 보이면 글자 자동을 누르세요.</p>
+                  <div class="s7-color-row">
+                    <button type="button" id="season7PlanFollow">연맹색</button>
+                    <button type="button" id="season7PlanAuto">글자 자동</button>
+                    <button type="button" id="season7PlanReset">기본색</button>
+                  </div>
+                </section>
+              </details>
               <div class="s7-plan-numbers">
                 <label>글자 / 마커
                   <input type="number" min="6" max="44" step="1" inputmode="numeric" id="season7PlanSize" value="18" required>
@@ -10527,16 +10576,16 @@ init();
 <script src="./power-screenshot-import.js?v=3"></script>
 <script src="./sheet-ui.js?v=20261127-growth"></script>
 <script src="./season7-shared.js?v=20261222-1"></script>
-<script src="./season7-progress.js?v=20261224-1"></script>
+<script src="./season7-progress.js?v=20261228-1"></script>
 <script src="./season7-tile-detail.js?v=20261222-5"></script>
 <script src="./season7-world.js?v=20261209-3"></script>
-<script src="./season7-facility-view.js?v=20261223-1"></script>
+<script src="./season7-facility-view.js?v=20261228-1"></script>
 <script src="./season7-waterways.js?v=20261215-2"></script>
 <script src="./season7-overview-placement.js?v=20261221-3"></script>
 <script src="./season7-overview-arrows.js?v=20261222-4"></script>
 <script src="./season7-export.js?v=20261221-3"></script>
-<script src="./season7-display.js?v=20261223-2"></script>
-<script src="./season7-editor.js?v=20261224-1"></script>
+<script src="./season7-display.js?v=20261228-1"></script>
+<script src="./season7-editor.js?v=20261228-1"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>
