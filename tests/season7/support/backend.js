@@ -48,6 +48,7 @@
             if (store.failList) return {data:null,error:{message:'unavailable'}};
             return ok(store.records.filter(item => item.workspace_id === id));
           case 'get_tactical_shared_project_v325':
+            if (store.delayOpen) await store.delayOpen;
             return ok(store.records.find(item => item.workspace_id === id && item.id === args.p_project_id));
           case 'create_tactical_shared_project_v325': {
             const row = {id:store.records.length + 1, workspace_id:id, title:args.p_title, state:args.p_state, revision:1};

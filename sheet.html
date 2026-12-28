@@ -2970,40 +2970,40 @@ body.migration-tab-open footer{display:none!important}
 .season7-erase-panel svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .season7-erase-panel button:disabled{color:#b3c3bd;background:#1c2c26;cursor:not-allowed}
 #season7FacilityErase:enabled .erase-locked,#season7FacilityErase:disabled .erase-building{display:none}
-.season7-shared-panel label{display:block;margin-bottom:3px;font-weight:650}
+.season7-shared-panel label{display:block;font-weight:650}
 .season7-shared-panel :is(select,input){color-scheme:dark}
-.season7-shared-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.season7-shared-buttons>:only-child,#season7PreviousPlanExport{grid-column:1/-1}
-#season7SharedCreateRow .season7-shared-buttons{margin-top:6px}
-#season7SharedStatus{position:sticky;top:0;z-index:2;background:#1a3029;padding:7px 9px;margin:0;color:#d5f2e7;line-height:1.4;border-radius:6px;overflow-wrap:anywhere}
-#season7SharedMenu #season7PublicPublish{color:#142b24;background:#9de0cc;font-weight:750}
-#season7SharedMenu #season7PublicPublish[data-confirm]{background:#ffda91}
-#season7DraftInfo{color:var(--s7-muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
-#season7SharedMenu .season7-save-options{border-top:1px solid var(--s7-line);padding-top:7px;display:grid;gap:6px}
-#season7SharedMenu .season7-save-options button{min-width:0}
-#season7SharedMenu .season7-shared-panel:has(#season7LocalRecords[hidden]) > :is(#season7SharedStatus,#season7DailyView,#season7AstTools,.season7-progress){order:-1}
-#season7SharedMenu #season7LocalSave{background:#9de0cc;color:#142b24;font-weight:750}
-#season7LocalRecords{display:grid;gap:6px}
-#season7LocalRecords select{min-width:0;width:100%}
-#season7LocalRecords .season7-progress-fields{grid-template-columns:1fr}
-#season7SharedMenu #season7ShareDate{background:#ffd881;color:#2c200f;font-weight:750}
-#season7DailyView{border-bottom:1px solid var(--s7-line);padding-bottom:6px}
-#season7AstTools{display:grid;gap:4px;padding:9px 10px;background:#152a24;border:1px solid #466e60;border-radius:8px}
-#season7AstTools strong{color:#9ee5d3;font-size:14px}
-#season7AstTools small{color:#c5d6cf;line-height:1.5;word-break:keep-all}
-#season7AstTools label{display:flex;align-items:center;gap:8px;margin:0;min-height:44px;cursor:pointer}
-#season7AstTools input{width:19px;height:19px;min-height:0;accent-color:#94dfca}
-#season7AstTools button{padding:4px;line-height:1.3}
-#season7AstTools button:not(:disabled){border-color:#75bfae;color:#adf4df}
-#season7AstPublish[hidden]+button{grid-column:1/-1}
-#season7SharedMenu #season7LocalSave:only-child,#season7SharedMenu #season7LocalSave:has(+[hidden]){grid-column:1/-1}
+#season7SharedMenu .season7-shared-panel :is(button,select,input){min-width:0}
+.season7-file-stack,.season7-progress-fields,.season7-file-status{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:6px
+}
+.season7-shared-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.season7-shared-buttons>button{flex:1 1 42%}
+#season7PreviousPlanExport{flex-basis:100%}
+.season7-file-status{grid-template-columns:minmax(0,1fr) 44px;align-items:center;background:#152620;border-radius:7px}
+#season7SharedStatus{margin:0;padding:5px 0 5px 9px;color:#d5f2e7;line-height:1.4;overflow-wrap:anywhere}
+@media(min-height:520px){.season7-file-status{position:sticky;top:0;z-index:2;box-shadow:0 -10px #192b25}}
+#season7SharedReload{display:grid;place-items:center}
+.season7-progress-fields{grid-template-columns:minmax(0,1fr) 92px;row-gap:4px}
+.season7-progress-fields>:is(label,small){grid-column:1/-1}
+.season7-progress-fields>label,.season7-file-stack>label{color:#c1e5d8}
+#season7SharedMenu .season7-shared-panel small,#season7DraftInfo{color:#bfcec8;font-size:13px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+#season7SharedMenu #season7ProgressOpen{color:#b6f5e2;border-color:#73bda7}
+#season7DailyView,#season7LocalRecords{padding:3px 0 10px;border-bottom:1px solid var(--s7-line)}
+#season7AstTools{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 4px}
+#season7SharedMenu .season7-file-check{display:flex;align-items:center;gap:6px;margin:0;min-height:44px;cursor:pointer;font-size:clamp(12px,3.5vw,14px)}
+#season7SharedMenu .season7-file-check input{width:18px;height:18px;min-height:0;accent-color:#94dfca;margin:0}
+#season7AstHint{flex-basis:100%;margin-bottom:5px}
+#season7SharedMenu :is(#season7ShareDate,#season7ShareDate[hidden]+#season7LocalSave){background:#9de0cc;color:#142b24;font-weight:750}
+#season7LocalFiles{padding:7px 0;border-top:1px solid var(--s7-line)}
+#season7SharedMenu #season7LocalDelete{color:#efc9b4}
+.season7-file-extra{border-top:1px solid var(--s7-line)}
+.season7-file-extra>summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;min-height:44px;font-weight:650;list-style:none;color:#d4e5de}
+.season7-file-extra>summary::-webkit-details-marker{display:none}
+.season7-file-extra>summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:5px}
+.season7-file-extra[open]>summary::after{transform:rotate(225deg)}
+.season7-file-extra .season7-file-stack{padding-bottom:6px;gap:9px}
+#season7SharedMenu #season7PublicPublish[data-confirm]{background:#ffda91;color:#2c200f}
 #season7MarkMenu #season7PlanTools #season7PlanDiameter{width:100px}
-#season7LocalRecords small{color:#b7cfc4;line-height:1.45}
-.season7-progress{display:grid;gap:6px;padding-top:8px;border-top:1px solid var(--s7-line)}
-.season7-progress h3{margin:0;font:inherit;font-weight:750}
-.season7-progress-fields{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:3px 6px}
-.season7-progress-fields>label{grid-column:1/-1;margin:0}
-.season7-mode-tabs #season7ProgressSave{border-color:var(--s7-active);background:#393327;color:#f4dca8}
 @media(min-width:821px){
   /* A populated legend gets its own row so the save state and PNG control stay readable. */
   .season7-mode-tabs{flex-wrap:wrap}
@@ -4014,80 +4014,92 @@ body.mem-modal-open{overflow:hidden}
         <select id="season7WorkspaceAlliance"><option value="NXT">NXT</option><option value="AST">AST</option></select>
       </label>
       <details id="season7SharedMenu" class="season7-shared-menu">
-        <summary>공유 작업본</summary>
+        <summary>저장·열기</summary>
         <div class="season7-shared-panel">
-          <p id="season7SharedStatus" role="status">213 시즌 7 공유 작업본</p>
-          <button id="season7PublicPublish" class="btn sm" type="button" hidden>공용지도 게시</button>
-          <button id="season7CancelPublish" class="btn sm" type="button" hidden>게시 취소</button>
+          <div class="season7-file-status">
+            <p id="season7SharedStatus" role="status">시즌 7 지도</p>
+            <button id="season7SharedReload" class="btn sm" type="button" title="저장 목록 새로고침" aria-label="저장 목록 새로고침">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
+            </button>
+          </div>
           <div id="season7DailyView" class="season7-progress-fields" hidden>
-            <label for="season7ProgressList">운영진 공유 기록</label>
+            <label for="season7ProgressList">운영진 기록 불러오기</label>
             <select id="season7ProgressList" disabled><option value="">기록 선택</option></select>
-            <button id="season7ProgressOpen" class="btn sm" type="button" disabled>기록 열기</button>
+            <button id="season7ProgressOpen" class="btn sm" type="button" disabled>불러오기</button>
           </div>
-          <section id="season7AstTools" aria-labelledby="season7AstHeading" hidden>
-            <strong id="season7AstHeading">AST와 공유</strong>
-            <div class="season7-shared-buttons">
-              <button id="season7AstPublish" class="btn sm" type="button" hidden>AST에 지도 게시</button>
-              <button id="season7AstRecord" class="btn sm" type="button" disabled>선택 기록 공유</button>
+          <div id="season7LocalRecords" class="season7-file-stack" hidden>
+            <div class="season7-progress-fields">
+              <label for="season7LocalDate">현재 지도 저장 날짜</label>
+              <input id="season7LocalDate" type="date" aria-describedby="season7ShareHint">
+              <button id="season7Today" type="button" class="btn sm">오늘</button>
             </div>
-            <label><input type="checkbox" id="season7AstTogether">이번 날짜 기록을 저장할 때 AST에도 공유</label>
-            <label><input type="checkbox" id="season7AstMarks">진출 기록에 화살표와 전략 표시 포함</label>
-            <small>AST에는 시설과 점령 현황을 공유합니다. 개인 메모와 상세 전장 계획은 제외합니다.</small>
-          </section>
-          <div class="season7-save-options">
-            <output id="season7DraftInfo"></output>
-            <div id="season7LocalRecords" hidden>
-              <div class="season7-progress-fields">
-                <label for="season7LocalDate">현재 지도 저장 날짜</label>
-                <input id="season7LocalDate" type="date">
-                <div class="season7-shared-buttons">
-                  <button id="season7LocalSave" type="button" class="btn sm">현재 지도 저장</button>
-                  <button id="season7ShareDate" type="button" class="btn sm" hidden>운영진 공유</button>
-                </div>
-                <small id="season7ShareHint"></small>
-              </div>
-              <div id="season7LocalFiles" hidden>
-                <label for="season7LocalList">이 기기의 저장 기록</label>
-                <select id="season7LocalList"></select>
-                <div class="season7-shared-buttons">
-                  <button id="season7LocalOpen" type="button" class="btn sm">기록 복사본 열기</button>
-                  <button id="season7LocalDelete" type="button" class="btn sm">선택 기록 삭제</button>
-                </div>
-              </div>
+            <small id="season7ShareHint"></small>
+            <div id="season7AstTools" hidden>
+              <label class="season7-file-check"><input type="checkbox" id="season7AstTogether">AST에도 공유</label>
+              <label class="season7-file-check" hidden><input type="checkbox" id="season7AstMarks">화살표·전략 표시 포함</label>
+              <small id="season7AstHint" hidden>AST에는 시설과 점령 현황만 공유합니다.</small>
             </div>
             <div class="season7-shared-buttons">
-              <button id="season7Backup" type="button" class="btn sm">JSON 백업</button>
-              <button id="season7Import" type="button" class="btn sm">복사본 열기</button>
-              <button id="season7Previous" type="button" class="btn sm" hidden>이전 저장본 받기</button>
-              <button id="season7Reopen" type="button" class="btn sm" hidden>최근 복사본</button>
+              <button id="season7ShareDate" type="button" class="btn sm" hidden>운영진 새 기록 저장</button>
+              <button id="season7LocalSave" type="button" class="btn sm">기기에만 저장</button>
             </div>
-            <input type="file" id="season7BackupInput" accept=".json,application/json" hidden>
-          </div>
-          <div id="season7RemoteList">
-            <label for="season7SharedProjects">저장된 작업본</label>
-            <select id="season7SharedProjects" disabled><option value="">작업본 선택</option></select>
           </div>
           <div class="season7-shared-buttons">
-            <button id="season7SharedOpen" class="btn sm" type="button" disabled>열기</button>
-            <button id="season7SharedReload" class="btn sm" type="button">새로고침</button>
-            <button id="season7SharedPersonal" class="btn sm" type="button" disabled>내 작업본</button>
-            <button id="season7SharedSave" class="btn sm" type="button" disabled>공유본 저장</button>
-            <button id="season7PreviousPlanExport" class="btn sm" type="button" hidden>이전 표시 JSON</button>
+            <button id="season7SharedPersonal" class="btn sm" type="button" disabled>내 작업본 열기</button>
+            <button id="season7Backup" type="button" class="btn sm">JSON 백업</button>
           </div>
-          <div id="season7SharedCreateRow" hidden>
-            <label for="season7SharedName">새 공유 작업본 이름</label>
-            <input id="season7SharedName" type="text" maxlength="40" autocomplete="off">
-            <div class="season7-shared-buttons"><button id="season7SharedCreate" class="btn sm" type="button" disabled>내 작업본 공유</button></div>
-          </div>
-          <section class="season7-progress" aria-labelledby="season7ProgressHeading">
-            <h3 id="season7ProgressHeading">날짜별 진출 기록</h3>
-            <button id="season7ProgressSave" class="btn sm" type="button" hidden>진행 기록 저장</button>
-            <div id="season7ProgressCreateRow" class="season7-progress-fields" hidden>
-              <label for="season7ProgressDate">새 기록 날짜</label>
-              <input id="season7ProgressDate" type="date">
-              <button id="season7ProgressCreate" class="btn sm" type="button">새 기록 작성</button>
+          <div id="season7LocalFiles" class="season7-file-stack" hidden>
+            <label for="season7LocalList">이 기기의 저장 기록</label>
+            <select id="season7LocalList"></select>
+            <div class="season7-shared-buttons">
+              <button id="season7LocalOpen" type="button" class="btn sm">복사본 불러오기</button>
+              <button id="season7LocalDelete" type="button" class="btn sm">선택 기록 삭제</button>
             </div>
-          </section>
+          </div>
+          <details id="season7FileOptions" class="season7-file-extra">
+            <summary>작업본·파일 관리</summary>
+            <div class="season7-file-stack">
+              <output id="season7DraftInfo"></output>
+              <button id="season7SharedSave" class="btn sm" type="button" hidden disabled>공유본 저장</button>
+              <button id="season7ProgressSave" class="btn sm" type="button" hidden>진행 기록 저장</button>
+              <div id="season7AstRecordOptions" class="season7-file-stack" hidden>
+                <label class="season7-file-check"><input type="checkbox" id="season7AstRecordMarks">AST에 화살표·전략 표시도 전송</label>
+                <button id="season7AstRecord" class="btn sm" type="button" disabled>선택한 운영진 기록을 AST에 공유</button>
+              </div>
+              <div id="season7RemoteList" class="season7-progress-fields" hidden>
+                <label for="season7SharedProjects">이름으로 저장한 작업본</label>
+                <select id="season7SharedProjects" disabled><option value="">작업본 선택</option></select>
+                <button id="season7SharedOpen" class="btn sm" type="button" disabled>불러오기</button>
+              </div>
+              <div id="season7SharedCreateRow" class="season7-progress-fields" hidden>
+                <label for="season7SharedName">새 공유 작업본 이름</label>
+                <input id="season7SharedName" type="text" maxlength="40" autocomplete="off">
+                <button id="season7SharedCreate" class="btn sm" type="button" disabled>공유</button>
+              </div>
+              <div class="season7-shared-buttons">
+                <button id="season7Import" type="button" class="btn sm">JSON 불러오기</button>
+                <button id="season7Previous" type="button" class="btn sm" hidden>이전 저장본 받기</button>
+                <button id="season7Reopen" type="button" class="btn sm" hidden>최근 복사본</button>
+                <button id="season7PreviousPlanExport" class="btn sm" type="button" hidden>이전 표시 JSON</button>
+              </div>
+              <input type="file" id="season7BackupInput" accept=".json,application/json" hidden>
+            </div>
+          </details>
+          <details id="season7BaseOptions" class="season7-file-extra" hidden>
+            <summary>공용지도 관리</summary>
+            <div class="season7-file-stack">
+              <small id="season7PublishHint">공용지도에는 시설과 수로를 게시합니다. 점령지와 전략 표시는 날짜별 기록에 저장하세요.</small>
+              <button id="season7PublicPublish" class="btn sm" type="button" hidden>공용지도 게시</button>
+              <button id="season7CancelPublish" class="btn sm" type="button" hidden>게시 취소</button>
+              <button id="season7AstPublish" class="btn sm" type="button" hidden>AST에 공용지도 게시</button>
+              <div id="season7ProgressCreateRow" class="season7-progress-fields" hidden>
+                <label for="season7ProgressDate">공용지도에서 시작할 날짜</label>
+                <input id="season7ProgressDate" type="date">
+                <button id="season7ProgressCreate" class="btn sm" type="button">시작</button>
+                <small>해당 날짜의 진행 기록이 있으면 그 기록을 엽니다.</small>
+              </div>
+            </div>
+          </details>
         </div>
       </details>
       <div class="season7-editor-note">
@@ -10720,7 +10732,7 @@ init();
 <script src="./season7-overview-arrows.js?v=20261222-4"></script>
 <script src="./season7-export.js?v=20261221-3"></script>
 <script src="./season7-display.js?v=20261228-1"></script>
-<script src="./season7-editor.js?v=20261228-2"></script>
+<script src="./season7-editor.js?v=20261228-3"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>
