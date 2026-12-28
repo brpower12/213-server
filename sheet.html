@@ -2593,7 +2593,7 @@ nav button.active::after{
 .rank-band-head h3{margin:0 0 4px;font-size:1rem}
 .rank-band-head p{margin:0;color:var(--muted);font-size:.78rem;line-height:1.5}
 .rank-band-summary{flex:0 0 auto;padding:6px 10px;border:1px solid rgba(84,163,255,.24);border-radius:999px;color:#8fc3ff;background:rgba(84,163,255,.045);font-size:.74rem;font-weight:850;white-space:nowrap}
-.rank-band-grid{display:grid;grid-template-columns:1fr 1fr 1.05fr .9fr 1.05fr;gap:10px;align-items:end}
+.rank-band-grid{display:grid;grid-template-columns:1fr 1fr 1.05fr .9fr .9fr 1.05fr;gap:10px;align-items:end}
 .rank-band-grid label,.rank-band-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .rank-band-grid label>span,.rank-band-field>span{color:var(--muted);font-size:.72rem;font-weight:850}
 .rank-band-grid select{width:100%;min-width:0;padding:8px 10px}
@@ -2807,10 +2807,27 @@ body.migration-tab-open footer{display:none!important}
 #season7PlanPreview::before{content:"";display:inline-block;vertical-align:middle;width:10px;height:10px;border-radius:50%;background:var(--marker);margin:0 5px 2px 0}
 .s7-color-panel section{display:grid;gap:6px;padding:0 7px 8px;grid-template-columns:minmax(0,1fr)}
 #season7PlanTools .s7-color-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
-#season7PlanTools .s7-color-row label{position:relative;justify-content:center;min-height:46px;gap:6px;cursor:pointer;border:1px solid #527466;border-radius:7px;background:#1e342b;white-space:nowrap}
-#season7PlanTools .s7-color-row label:focus-within{outline:2px solid #98dfc9}
-#season7PlanTools .s7-color-row label::before{content:"";width:21px;height:21px;border-radius:5px;background:var(--sample);border:1px solid #ffffff58}
-#season7PlanTools .s7-color-row input[type=color]{position:absolute;inset:0;height:100%;padding:0;opacity:0;cursor:pointer}
+
+#season7Panel #season7PlanTools .s7-color-slot{display:block;min-width:0;overflow:hidden;padding:0;background:#192b25;border:1px solid #527466;border-radius:8px}
+#season7Panel #season7PlanTools .s7-color-slot:has([aria-pressed=true]){border-color:#f3cb76;background:#383526}
+#season7Panel #season7PlanTools .s7-color-slot button{width:100%;display:flex;gap:6px;align-items:center;justify-content:center;background:none;border:0;color:#eef4ee}
+#season7Panel #season7PlanTools .s7-color-slot [aria-pressed=true]{color:#ffdf94}
+#season7Panel .s7-color-slot button::before{content:"";display:block;width:17px;height:17px;border:1px solid #ffffff66;border-radius:4px;background:var(--sample)}
+#season7Panel #season7PlanTools .s7-color-slot input{display:block;font:inherit;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em;text-align:center;text-transform:uppercase;padding:3px 0;border:0;border-top:1px solid #ffffff26;border-radius:0}
+#season7Panel #season7PlanTools .s7-color-slot input[aria-invalid=true]{box-shadow:inset 0 0 0 2px #ff8975}
+#season7Panel #season7PlanTools .s7-palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#season7Panel #season7PlanTools .s7-palette :is(button,label){cursor:pointer;position:relative;min-height:46px;min-width:0;padding:0;border-radius:7px;display:flex;justify-content:center;align-items:center;border:1px solid #ffffff50;font-weight:800;font-size:13px}
+#season7Panel #season7PlanTools .s7-palette button::before{content:"";background:var(--sample);width:26px;height:26px;border-radius:50%;border:1px solid #ffffff36}
+#season7Panel #season7PlanTools .s7-palette [aria-pressed=true]::after{position:absolute;content:"✓";color:var(--check);font-size:16px}
+#season7Panel #season7PlanTools .s7-palette label{background:#34594c}
+#season7Panel #season7PlanTools .s7-palette label:focus-within{outline:2px solid #98dfc9}
+#season7Panel #season7PlanTools .s7-palette input[type=color]{position:absolute;inset:0;height:100%;padding:0;opacity:0;cursor:pointer}
+@media(max-width:350px){
+  #season7Panel #season7PlanTools .s7-palette{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #season7Panel #season7PlanTools #season7NameColors .s7-color-slot{display:grid;grid-template-columns:48px 1fr}
+  #season7Panel #season7PlanTools #season7NameColors .s7-color-slot input{grid-column:auto;border-top:0}
+  #season7Panel #season7PlanTools #season7NameColors .s7-color-slot button{flex-direction:column;gap:2px;font-size:11px}
+}
 #season7PlanTools .s7-color-panel button{padding:4px;font-size:13px}
 #season7PlanTools .s7-color-panel p{color:#ffc98d;text-align:center}
 #season7PinDialog{margin:auto;box-sizing:border-box;width:min(352px,100% - 24px);background:#192b25;color:#f3f8ef;border:1px solid #567469;border-radius:12px;padding:18px}
@@ -3510,11 +3527,12 @@ body.migration-tab-open footer{display:none!important}
   #view-polls .poll-result-table th:nth-child(5){width:5%}
   #view-polls .poll-result-table th:nth-child(6){width:3.75%}
   #view-polls .poll-result-table th:nth-child(7){width:6.75%}
-  #view-polls .poll-result-table th:nth-child(8){width:14%}
+  #view-polls .poll-result-table th:nth-child(8){width:7%;white-space:normal;word-break:keep-all}
   #view-polls .poll-result-table th:nth-child(9){width:11%}
-  #view-polls .poll-result-table th:nth-child(10){width:14%}
-  #view-polls .poll-result-table th:nth-child(11){width:9%}
-  #view-polls .poll-result-table th:nth-child(12){width:10.5%}
+  #view-polls .poll-result-table th:nth-child(10){width:11%}
+  #view-polls .poll-result-table th:nth-child(11){width:10%}
+  #view-polls .poll-result-table th:nth-child(12){width:9%}
+  #view-polls .poll-result-table th:nth-child(13){width:10.5%}
   #view-polls .poll-cell-choice .poll-choice-chip,#view-polls .poll-state-chip{padding-inline:5px}
   #view-polls .poll-cell-state .poll-state-chip{white-space:normal;overflow-wrap:anywhere}
   #view-polls .poll-role-select,#view-polls .poll-note-input{padding-inline:4px}
@@ -3774,6 +3792,27 @@ body.mem-modal-open{overflow:hidden}
   #view-entry .entry-control-panel>.hint{word-break:keep-all;overflow-wrap:anywhere}
   #expOverlay .btn,#expOverlay select{min-height:44px}
   #expOverlay select{font-size:16px}
+}
+</style>
+<style>
+.tier-badge{display:inline-block;vertical-align:middle;line-height:1.25;border:1px solid #997b3c;background:#372c19;color:#ffdf89;font-size:.71rem;padding:1px 4px;border-radius:5px;font-weight:800}
+.tier-switch{display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;min-height:36px}
+.tier-switch input[type=checkbox],#memOverlay .tier-switch input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:#f0bb54;margin:0;padding:0;cursor:pointer}
+.tier-switch:has(:checked){color:var(--gold)}
+#memOverlay .mfield:has(.tier-switch){grid-column:1/-1}
+#memOverlay .mfield .tier-switch{display:flex;min-height:44px;font-size:.85rem;border:1px solid var(--line);border-radius:8px;margin:0;gap:9px}
+#memOverlay .mfield .tier-switch:has(:checked){border-color:#997b3c;background:#372c19;color:#ffdf89}
+.tier-summary{display:flex;align-items:center;flex-wrap:wrap;gap:7px 14px;padding:9px 12px;margin:0 0 12px;border:1px solid #36465d;border-radius:9px;background:#121c29;color:var(--muted);font-size:.82rem}
+.tier-summary[hidden]{display:none}
+.tier-summary b{font-variant-numeric:tabular-nums;color:#f7d47e}
+.tier-summary .tier-switch{margin-left:auto}
+#view-polls .poll-cell-teleports{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#view-polls .poll-cell-industry .tier-badge{display:block;width:fit-content;margin:2px auto;font-size:10px;padding-inline:2px}
+@media(max-width:900px){
+  #view-polls .poll-cell-teleports{grid-column:1/-1;grid-row:4}
+  #view-polls .poll-cell-teleports:empty{display:none}
+  #view-polls .poll-cell-industry .tier-badge{display:inline-block;margin:0}
+  .tier-summary .tier-switch{min-height:44px}
 }
 </style>
 <script src="./migration-config.js?v=20261126-round"></script>
@@ -4197,12 +4236,21 @@ body.mem-modal-open{overflow:hidden}
                 <input type="number" min="60" max="150" step="1" inputmode="numeric" id="season7NameSize" value="100">
               </label>
               <details class="s7-color-panel" id="season7NameColors" name="season7Colors">
-                <summary>연맹명 색상 <b id="season7NamePreview"></b></summary>
+                <summary>점령지 연맹명 색상 <b id="season7NamePreview"></b></summary>
                 <section>
                   <label>적용 연맹<select id="season7NameTeam"></select></label>
-                  <div class="s7-color-row">
-                    <label>글자<input type="color" id="season7NameColor" aria-label="연맹명 글자색"></label>
-                    <label>배경<input type="color" id="season7NameBg" aria-label="연맹명 배경색"></label>
+                  <div class="s7-color-row" role="group" aria-label="색상 변경 대상">
+                    <section class="s7-color-slot">
+                      <button type="button" data-ink="NameColor">글자</button>
+                      <input id="season7NameColor" type="text" aria-label="연맹명 글자색 HEX" spellcheck="false" autocomplete="off">
+                    </section>
+                    <section class="s7-color-slot">
+                      <button type="button" data-ink="NameBg">배경</button>
+                      <input id="season7NameBg" type="text" aria-label="연맹명 배경색 HEX" spellcheck="false" autocomplete="off">
+                    </section>
+                  </div>
+                  <div class="s7-palette" id="season7NamePalette">
+                    <label title="사용자 지정 색상">직접<input id="season7NamePicker" type="color" aria-label="사용자 지정 색상"></label>
                   </div>
                   <p id="season7NameWarning" hidden>글자가 잘 안 보이면 글자 자동을 누르세요.</p>
                   <div class="s7-color-row">
@@ -4234,10 +4282,22 @@ body.mem-modal-open{overflow:hidden}
               <details class="s7-color-panel" id="season7PlanColors" name="season7Colors">
                 <summary>마커 색상 <b id="season7PlanPreview"></b></summary>
                 <section>
-                  <div class="s7-color-row">
-                    <label>표식<input type="color" id="season7PlanColor" aria-label="마커와 테두리 색상"></label>
-                    <label>글자<input type="color" id="season7PlanTextColor" aria-label="마커 글자색"></label>
-                    <label>배경<input type="color" id="season7PlanBg" aria-label="마커 문구 배경색"></label>
+                  <div class="s7-color-row" role="group" aria-label="색상 변경 대상">
+                    <section class="s7-color-slot">
+                      <button type="button" data-ink="PlanColor">표식</button>
+                      <input id="season7PlanColor" type="text" aria-label="마커와 테두리 색상 HEX" spellcheck="false" autocomplete="off">
+                    </section>
+                    <section class="s7-color-slot">
+                      <button type="button" data-ink="PlanTextColor">글자</button>
+                      <input id="season7PlanTextColor" type="text" aria-label="마커 글자색 HEX" spellcheck="false" autocomplete="off">
+                    </section>
+                    <section class="s7-color-slot">
+                      <button type="button" data-ink="PlanBg">배경</button>
+                      <input id="season7PlanBg" type="text" aria-label="마커 문구 배경색 HEX" spellcheck="false" autocomplete="off">
+                    </section>
+                  </div>
+                  <div class="s7-palette" id="season7PlanPalette">
+                    <label title="사용자 지정 색상">직접<input id="season7PlanPicker" type="color" aria-label="사용자 지정 색상"></label>
                   </div>
                   <p id="season7PlanWarning" hidden>글자가 잘 안 보이면 글자 자동을 누르세요.</p>
                   <div class="s7-color-row">
@@ -4394,6 +4454,9 @@ body.mem-modal-open{overflow:hidden}
       <label><span>병종</span><select id="rankBandTroop" onchange="onRankBandTroopChange()">
         <option value="">전체 병종</option><option value="슈터">슈터</option><option value="파이터">파이터</option><option value="라이더">라이더</option>
       </select></label>
+      <label><span>병사</span><select id="rankBandTier" onchange="renderRank()">
+        <option value="">전체 병사</option><option value="t11">T11만</option>
+      </select></label>
       <label><span>정렬</span><select id="rankBandSort" onchange="onRankBandSortChange()">
         <option value="desc">전투력 높은 순</option><option value="asc">전투력 낮은 순</option><option value="name">닉네임 순</option>
       </select></label>
@@ -4532,6 +4595,10 @@ body.mem-modal-open{overflow:hidden}
     </div>
   </div>
   <div id="uidRenameIssues" role="status"></div>
+  <div id="subTierBar" class="tier-summary" hidden>
+    <span id="subTierStats"></span>
+    <label class="tier-switch"><input type="checkbox" id="subTierOnly" onchange="subVisibleLimit=40;renderSubs()">T11만 보기</label>
+  </div>
   <div id="subList"><div class="empty">불러오는 중...</div></div>
   <dialog id="uidRosterDialog" aria-labelledby="uidRosterTitle">
     <form method="dialog">
@@ -4626,15 +4693,17 @@ body.mem-modal-open{overflow:hidden}
       </section>
       <button class="btn poll-mobile-filter-toggle" id="pollMobileFilterToggle" type="button" aria-expanded="false" aria-controls="pollFilters" onclick="togglePollMobileFilters()"><span>⚙ 필터 / 정렬</span><span class="poll-mobile-filter-state" id="pollMobileFilterState">펼치기</span></button>
       <div class="poll-filters" id="pollFilters">
-        <select id="pollResultState" onchange="renderPollResults()"><option value="all">전체 상태</option><option value="attend">참여</option><option value="partial">부분 참여</option><option value="absent">미참여</option><option value="missing">미응답</option></select>
+        <select id="pollResultState" onchange="renderPollResults()"><option value="all">전체 상태</option><option value="available">참여 + 부분 참여</option><option value="attend">참여</option><option value="partial">부분 참여</option><option value="absent">미참여</option><option value="missing">미응답</option></select>
         <select id="pollResultOption" onchange="renderPollResults()"><option value="all">전체 선택 항목</option></select>
         <select id="pollResultAlliance" onchange="renderPollResults()"><option value="all">전체 연맹</option></select>
         <select id="pollResultTroop" onchange="renderPollResults()"><option value="all">전체 병종</option><option value="슈터">슈터</option><option value="파이터">파이터</option><option value="라이더">라이더</option></select>
-        <select id="pollResultSort" onchange="renderPollResults()"><option value="power_desc">1편대 전투력 높은순</option><option value="power_asc">1편대 전투력 낮은순</option><option value="name">닉네임순</option><option value="recent">최근 응답순</option></select>
+        <select id="pollResultSort" onchange="renderPollResults()"><option value="power_desc">1편대 전투력 높은순</option><option value="power_asc">1편대 전투력 낮은순</option><option value="name">닉네임순</option><option value="recent">최근 응답순</option><option value="teleports">고급 텔레포트 많은순</option></select>
+        <select id="pollResultTier" aria-label="응답자 병사" onchange="renderPollResults()"><option value="all">전체 병사</option><option value="t11">T11 응답만</option></select>
         <input id="pollResultSearch" placeholder="닉네임 검색" oninput="renderPollResults()">
         <button class="btn" onclick="exportPollResultsCsv()">📥 CSV 저장</button>
       </div>
       <div class="poll-result-summary" id="pollResultSummary">투표를 선택해 주세요.</div>
+      <div class="tier-summary" id="pollReadiness" role="status" hidden></div>
       <div class="poll-results-wrap" id="pollResultsTable"><div class="empty">투표를 선택해 주세요.</div></div>
     </div>
   </div>
@@ -4836,6 +4905,7 @@ body.mem-modal-open{overflow:hidden}
     <div class="mgrid">
       <div class="mfield"><label>병종</label><select id="mTroop"><option value=""></option><option>슈터</option><option>파이터</option><option>라이더</option></select></div>
       <div class="mfield"><label>산업</label><input id="mShelter" inputmode="numeric" placeholder="0"></div>
+      <div class="mfield"><label class="tier-switch"><input id="mT11" type="checkbox"> T11 병사 보유</label></div>
     </div>
     <div class="mgrid">
       <div class="mfield"><label>1편대</label><input id="mS1" inputmode="decimal" placeholder="예: 6.22G"></div>
@@ -6343,6 +6413,7 @@ function calcStats(side){
     killSum:scoped.reduce((a,r)=>a+r.kills,0),
     bands:BANDS.map(([lb,lo,hi])=>[lb,withPow.filter(r=>r.p>=lo&&r.p<hi).length]),
     troops:['슈터','파이터','라이더'].map(t=>[t,scoped.filter(r=>r.troop===t).length]),
+    t11:scoped.filter(r=>r.m.has_t11).length,
     ranked:withPow
   };
 }
@@ -6494,6 +6565,7 @@ function renderCompare(nameA,A,nameB,B){
   };
   const percent=value=>value.toFixed(1)+'%';
   const deepRows=[
+    ['T11 병사 보유',A.t11+'명',B.t11+'명',''],
     ['📐 중앙값',powerValue(A,med(A),fmtG),powerValue(B,med(B),fmtG),mk(med(A),med(B))],
     ['🎯 상위 10명 비중',powerValue(A,share(A),percent),powerValue(B,share(B),percent),'<span class="win-eq" title="높을수록 소수 정예 의존">집중도</span>'],
     ['🚀 상위 10명 평균',powerValue(A,t10avg(A),fmtG),powerValue(B,t10avg(B),fmtG),mk(t10avg(A),t10avg(B))]
@@ -6610,6 +6682,7 @@ function resetRankBandFilters(){
 
   populateRankBandSelectors();
   if($('rankBandTroop')) $('rankBandTroop').value='';
+  $('rankBandTier').value='';
   if($('rankBandSort')) $('rankBandSort').value='desc';
   document.querySelectorAll('#rankBandBasisSeg button').forEach(b=>b.classList.toggle('active',b.dataset.b==='s1'));
   document.querySelectorAll('#rankBandPresets button').forEach(b=>b.classList.toggle('active',b.dataset.band==='all'));
@@ -6700,10 +6773,10 @@ async function copyRankBandList(mode){
   if(!rows.length){ toast('복사할 인원이 없습니다'); return; }
 
   const basisLabel=rankBandBasis==='sum4'?'합산':'1편대';
-  const title=`[${rankBandScopeLabel()} / ${rankBandRangeLabel()} / ${basisLabel} 기준]`;
+  const title=`[${rankBandScopeLabel()} / ${rankBandRangeLabel()} / ${basisLabel} 기준${$('rankBandTier').value?' / T11':''}]`;
   const lines=rows.map((r,i)=>{
     if(mode==='names') return `${i+1}. ${r.m.nickname}`;
-    const troop=r.m.troop_type||'-';
+    const troop=(r.m.troop_type||'-')+(r.m.has_t11?' · T11':'');
     return `${i+1}. ${r.m.nickname} — ${troop} — ${fmtG(r.bandPower)}`;
   });
   const result=await writeClipboardText(`${title}\n${lines.join('\n')}\n\n총 ${rows.length}명`);
@@ -6739,7 +6812,7 @@ async function loadRank(force){
     const members=[],pageSize=1000;
     // 서버의 응답 상한이 페이지 크기보다 작아도 빈 페이지까지 조회한다.
     for(let offset=0;;){
-      const page=await sb.from('members').select('id,alliance_id,nickname,troop_type,shelter')
+      const page=await sb.from('members').select('id,alliance_id,nickname,troop_type,shelter,has_t11')
         .eq('is_active',true).order('id').range(offset,offset+pageSize-1);
       if(page.error) throw page.error;
       if(!page.data.length) break;
@@ -6774,6 +6847,7 @@ function renderUserRank(members,recs){
   if(rankBandServerId) rows=rows.filter(r=>r.sv&&String(r.sv.id)===String(rankBandServerId));
   if(rankBandAllianceId) rows=rows.filter(r=>r.al&&String(r.al.id)===String(rankBandAllianceId));
   if(rankBandTroop) rows=rows.filter(r=>r.m.troop_type===rankBandTroop);
+  if($('rankBandTier').value==='t11')rows=rows.filter(r=>r.m.has_t11);
 
   rows=rows.map(r=>({...r,bandPower:rankBandBasis==='sum4'?r.sum4:r.s1})).filter(r=>{
     if(rankBandPreset==='all') return true;
@@ -6802,14 +6876,14 @@ function renderUserRank(members,recs){
 
   const totalFiltered=rows.length;
   const shown=rankTopN>0?rows.slice(0,rankTopN):rows;
-  rankBandLastRows=shown.map(r=>({...r,searchText:[r.m.nickname,r.sv?r.sv.name:'',r.al?r.al.name:'',r.m.troop_type||''].join(' ').toLowerCase()}));
+  rankBandLastRows=shown.map(r=>({...r,searchText:[r.m.nickname,r.sv?r.sv.name:'',r.al?r.al.name:'',r.m.troop_type||'',r.m.has_t11?'T11':''].join(' ').toLowerCase()}));
 
   const basisLabel=rankBandBasis==='sum4'?'합산':'1편대';
   const rangeLabel=rankBandRangeLabel();
   const scopeLabel=rankBandScopeLabel();
   $('rankScopeHint').textContent=`${scopeLabel} / ${rangeLabel} / ${basisLabel} 기준${rankTopN>0?` / 상위 ${rankTopN}명 표시`:''}`;
   const summary=$('rankBandResultSummary');
-  if(summary) summary.textContent=`선별 ${totalFiltered}명${rankTopN>0&&totalFiltered>rankTopN?` / 화면 ${shown.length}명`:''}`;
+  if(summary) summary.textContent=`선별 ${totalFiltered}명 / T11 ${rows.filter(r=>r.m.has_t11).length}명${rankTopN>0&&totalFiltered>rankTopN?` / 화면 ${shown.length}명`:''}`;
 
   shown.forEach((r,i)=>{ r.rank=i+1; });
   const medal=r=>r===1?'🥇':r===2?'🥈':r===3?'🥉':r;
@@ -6823,12 +6897,12 @@ function renderUserRank(members,recs){
 
   $('rankBox').innerHTML=`<table class="rank-table user-rank-table">
     <thead><tr><th>순위</th><th>닉네임</th><th>소속</th><th class="ctr">병종</th><th class="ctr">산업</th><th class="num ${rankBandBasis==='s1'?'selected-power':''}">1편대</th><th class="num ${rankBandBasis==='sum4'?'selected-power':''}">합산</th><th class="num">킬수</th><th class="ctr">기록일</th></tr></thead>
-    <tbody>${shown.map(r=>`<tr class="rank-data-row ${r.mine?'mine':''} ${r.rank<=3?'t'+r.rank:''}" data-search="${esc([r.m.nickname,r.sv?r.sv.name:'',r.al?r.al.name:'',r.m.troop_type||''].join(' ').toLowerCase())}">
+    <tbody>${shown.map(r=>`<tr class="rank-data-row ${r.mine?'mine':''} ${r.rank<=3?'t'+r.rank:''}" data-search="${esc([r.m.nickname,r.sv?r.sv.name:'',r.al?r.al.name:'',r.m.troop_type||'',r.m.has_t11?'T11':''].join(' ').toLowerCase())}">
       <td>${medal(r.rank)}</td>
       <td><b>${esc(r.m.nickname)}</b>${r.mine?'<span class="rank-origin-badge">213</span>':''}</td>
       <td><span class="sub2">${esc(r.sv?r.sv.name:'?')} / ${esc(r.al?r.al.name:'?')}</span></td>
       <td class="ctr">${esc(r.m.troop_type||'-')}</td>
-      <td class="ctr">${esc(r.m.shelter||'-')}</td>
+      <td class="ctr">${esc(r.m.shelter||'-')}${r.m.has_t11?' '+tierBadge:''}</td>
       <td class="num ${rankBandBasis==='s1'?'selected-power':''}"><b>${fmtG(r.s1)}</b></td>
       <td class="num ${rankBandBasis==='sum4'?'selected-power':''}">${fmtG(r.sum4)}</td>
       <td class="num">${r.kills?r.kills.toLocaleString():'-'}</td>
@@ -6844,21 +6918,21 @@ function renderRank(){
   if(rankMode==='faction'&&!factions.length){ $('rankBox').innerHTML='<div class="empty">아직 파벌이 없습니다. 🛠️ 관리 탭에서 만들어주세요.</div>'; return; }
   const groups=new Map();
   const s213=servers.find(s=>s.name==='213');
-  const ensure=(key,name,sub,mine)=>{ if(!groups.has(key)) groups.set(key,{name,sub,mine,total:0,list:[]}); return groups.get(key); };
-  const add=(g,rec)=>{ g.total++; const s1=rec?(+rec.squad1||0):0; if(s1>0) g.list.push({s1,sum4:basisPow(rec,4)}); };
+  const ensure=(key,name,sub,mine)=>{ if(!groups.has(key)) groups.set(key,{name,sub,mine,total:0,t11:0,list:[]}); return groups.get(key); };
+  const add=(g,rec,t11)=>{ g.total++; if(t11)g.t11++; const s1=rec?(+rec.squad1||0):0; if(s1>0) g.list.push({s1,sum4:basisPow(rec,4),t11}); };
   for(const m of members){
     const al=alliances.find(a=>a.id===m.alliance_id); if(!al) continue;
     const sv=servers.find(s=>s.id===al.server_id);
     const rec=recs.get(m.id);
     if(rankMode==='server'){
-      add(ensure('s'+al.server_id, sv?sv.name+' 서버':'?', '', sv&&sv.name==='213'), rec);
+      add(ensure('s'+al.server_id, sv?sv.name+' 서버':'?', '', sv&&sv.name==='213'), rec,m.has_t11);
     }else if(rankMode==='alliance'){
-      add(ensure('a'+al.id, al.name, sv?sv.name+' 서버':'', sv&&sv.name==='213'&&al.name==='NXT'), rec);
+      add(ensure('a'+al.id, al.name, sv?sv.name+' 서버':'', sv&&sv.name==='213'&&al.name==='NXT'), rec,m.has_t11);
     }else{
       for(const f of factions){
         const sids=factionServerIds(f.id);
         if(sids.includes(al.server_id)){
-          add(ensure('f'+f.id, f.name, sids.map(id=>{const x=servers.find(s=>s.id===id);return x?x.name:'?';}).join('/'), s213&&sids.includes(s213.id)), rec);
+          add(ensure('f'+f.id, f.name, sids.map(id=>{const x=servers.find(s=>s.id===id);return x?x.name:'?';}).join('/'), s213&&sids.includes(s213.id)), rec,m.has_t11);
         }
       }
     }
@@ -6868,6 +6942,7 @@ function renderRank(){
     g.list.sort((a,b)=>b.s1-a.s1);
     const take=rankTopN>0?g.list.slice(0,rankTopN):g.list;
     g.cnt=rankTopN>0?take.length:g.total;
+    if(rankTopN>0)g.t11=take.filter(r=>r.t11).length;
     g.s1=take.reduce((a,r)=>a+r.s1,0);
     g.avg=take.length?g.s1/take.length:0;
     g.tot4=take.reduce((a,r)=>a+r.sum4,0);
@@ -6879,11 +6954,11 @@ function renderRank(){
   list.forEach((g,i)=>{ if(g.s1!==prevS1){rank=i+1;prevS1=g.s1;} g.rank=rank; });
   const medal=r=>r===1?'🥇':r===2?'🥈':r===3?'🥉':r;
   $('rankBox').innerHTML=`<table class="rank-table group-rank-table">
-    <thead><tr><th>순위</th><th>${rankMode==='server'?'서버':rankMode==='alliance'?'연맹':'파벌'}</th><th class="num">인원</th><th class="num">1편대 총합</th><th class="num">1편대 평균</th><th class="num">합산 총합</th></tr></thead>
+    <thead><tr><th>순위</th><th>${rankMode==='server'?'서버':rankMode==='alliance'?'연맹':'파벌'}</th><th class="num">인원</th><th class="num">T11</th><th class="num">1편대 총합</th><th class="num">1편대 평균</th><th class="num">합산 총합</th></tr></thead>
     <tbody>${list.map(g=>`<tr class="rank-data-row ${g.mine?'mine':''} ${g.rank<=3?'t'+g.rank:''}" data-search="${esc([g.name,g.sub].join(' ').toLowerCase())}">
       <td>${medal(g.rank)}</td>
       <td>${esc(g.name)}${g.mine?'<span class="rank-origin-badge">213</span>':''}${g.sub?` <span class="sub2">${esc(g.sub)}</span>`:''}</td>
-      <td class="num">${g.cnt}명</td>
+      <td class="num">${g.cnt}명</td><td class="num">${g.t11}명</td>
       <td class="num"><b>${fmtG(g.s1)}</b></td>
       <td class="num">${fmtG(g.avg)}</td>
       <td class="num">${fmtG(g.tot4)}</td></tr>`).join('')}</tbody>
@@ -6928,7 +7003,7 @@ async function loadEntryTable(){
   m.data.sort((x,y)=>((+((recs.get(y.id)||{}).squad1))||0)-((+((recs.get(x.id)||{}).squad1))||0));
   entryRows=[];
   const tb=document.createElement('table'); tb.className='entry-table';
-  tb.innerHTML=`<thead><tr><th>#</th><th>닉네임</th><th>병종</th><th>산업</th><th>1편대</th><th>2편대</th><th>3편대</th><th class="col4">4편대</th><th class="colblack">블머</th><th>킬수</th><th>합산</th><th>마지막 수정</th><th></th></tr></thead><tbody></tbody>`;
+  tb.innerHTML=`<thead><tr><th>#</th><th>닉네임</th><th>병종</th><th>산업</th><th>T11</th><th>1편대</th><th>2편대</th><th>3편대</th><th class="col4">4편대</th><th class="colblack">블머</th><th>킬수</th><th>합산</th><th>마지막 수정</th><th></th></tr></thead><tbody></tbody>`;
   const tbody=tb.tBodies[0];
   m.data.forEach((mem,i)=>tbody.appendChild(buildRow(mem,recs.get(mem.id),i+1)));
   const svSel=servers.find(s=>s.id===entrySid());
@@ -7005,6 +7080,7 @@ function buildRow(mem,rec,idx){
     <td><input class="nick" value="${mem?esc(mem.nickname):''}" placeholder="닉네임" data-f="nickname"></td>
     <td><select data-f="troop_type"><option value=""></option>${['슈터','파이터','라이더'].map(t=>`<option ${mem&&mem.troop_type===t?'selected':''}>${t}</option>`).join('')}</select></td>
     <td><input class="ind" value="${mem&&mem.shelter?esc(mem.shelter):''}" placeholder="0" data-f="shelter"></td>
+    <td><label class="tier-switch"><input type="checkbox" aria-label="T11 병사 보유" data-f="has_t11" ${mem?.has_t11?'checked':''}></label></td>
     <td><input class="pwr" inputmode="decimal" value="${fp(rec.squad1)}" placeholder="예: 6.22G" data-f="squad1"></td>
     <td><input class="pwr" inputmode="decimal" value="${fp(rec.squad2)}" data-f="squad2"></td>
     <td><input class="pwr" inputmode="decimal" value="${fp(rec.squad3)}" data-f="squad3"></td>
@@ -7016,7 +7092,7 @@ function buildRow(mem,rec,idx){
     <td><div class="entry-row-actions"><button class="btn sm" title="다른 서버/연맹으로 이동" onclick="openMove(this)">⇄</button><button class="btn sm danger" title="목록에서 제외" onclick="removeMember(this)">✕</button></div></td>`;
   const n=x=>x==null?null:+x;
   const row={memberId:mem?mem.id:null, el:tr, powerInputs:{},
-    origMeta:{nickname:mem?mem.nickname:'', troop_type:mem?mem.troop_type||'':'', shelter:mem?mem.shelter||'':''},
+    origMeta:{nickname:mem?mem.nickname:'', troop_type:mem?mem.troop_type||'':'', shelter:mem?mem.shelter||'':'', has_t11:!!mem?.has_t11},
     origPow:{squad1:n(rec.squad1), squad2:n(rec.squad2), squad3:n(rec.squad3), squad4:n(rec.squad4), black:n(rec.black), kills:n(rec.kills)}
   };
   tr._row=row; entryRows.push(row);
@@ -7031,7 +7107,7 @@ function buildRow(mem,rec,idx){
         if(!target) return false;
         target.focus();
         // 입력 칸 이동 시 기존 값을 바로 덮어쓸 수 있도록 전체 선택
-        if(typeof target.select==='function' && target.tagName!=='SELECT') target.select();
+        if(typeof target.select==='function' && target.tagName!=='SELECT' && target.type!=='checkbox') target.select();
         return true;
       };
 
@@ -7101,7 +7177,7 @@ function updSum(tr){
   const g=f=>{const v=rowPow(tr._row,f);return (v&&!isNaN(v))?v:0;};
   tr.querySelector('.sum-cell').textContent=fmtG(g('squad1')+g('squad2')+g('squad3')+g('squad4'))||'-';
 }
-function rowMeta(r,f){ const el=r.el.querySelector(`[data-f=${f}]`); return el?el.value.trim():''; }
+function rowMeta(r,f){ const el=r.el.querySelector(`[data-f=${f}]`); return el?.type==='checkbox'?el.checked:el?el.value.trim():''; }
 function setRowPow(r,f,value){
   const el=r.el.querySelector(`[data-f=${f}]`);if(!el)return;
   el.value=value==null?'':(f==='kills'?value.toLocaleString():fmtG(value));
@@ -7193,7 +7269,7 @@ async function addMemberRows(){
     $('memTitle').textContent=count===1?'＋ 인원 추가':`＋ 신규 인원 1 / ${count}`;
     ['mNick','mShelter','mS1','mS2','mS3','mS4','mBlack','mKills']
       .forEach(id=>$(id).value='');
-    $('mTroop').value='';
+    $('mTroop').value='';$('mT11').checked=false;
     $('mBlackWrap').style.display=entryIsOurs?'':'none';
     $('mS4Wrap').style.display=entryIsOurs?'':'none';
     showMemModal(true);
@@ -7254,6 +7330,7 @@ async function saveRow(r,screenshotState){
   }
   if(isNaN(rowPow(r,'kills'))){toast(`${nick}: 킬수는 숫자만 입력해주세요 (예: 27,066,265)`);return false;}
   const meta={nickname:nick,troop_type:rowMeta(r,'troop_type')||null,shelter:rowMeta(r,'shelter')||null};
+  if(rowMeta(r,'has_t11')!==r.origMeta.has_t11)meta.has_t11=rowMeta(r,'has_t11');
   let mid=r.memberId, isNew=!mid;
   if(!mid){
     const ins=await sb.from('members').insert({...meta,alliance_id:aid}).select().single();
@@ -7353,7 +7430,7 @@ function renderEntryCards(){
     const isNew=!r.memberId;
     const nickname=rowVal(r,'nickname')||(isNew?`신규 인원 ${i+1}`:'이름 없음');
     const s1=rowPow(r,'squad1');
-    const sub=[rowVal(r,'troop_type'),rowVal(r,'shelter')?'산업'+rowVal(r,'shelter'):''].filter(Boolean).join(' / ');
+    const sub=[rowVal(r,'troop_type'),rowVal(r,'shelter')?'산업'+rowVal(r,'shelter'):'',rowMeta(r,'has_t11')?'T11':''].filter(Boolean).join(' / ');
     const meta=isNew?'저장 전':r.el.querySelector('.meta').textContent;
     return `<div class="mcard" onclick="openMemModal(${i})">
       <div class="t"><b>${esc(nickname)}</b>${isNew?'<span class="entry-new-badge">신규</span>':''}<span class="pw">${s1?fmtG(s1):'-'}</span></div>
@@ -7366,7 +7443,7 @@ function openMemModal(i){
   const r=$('entryCards')._rows[i]; if(!r) return;
   memModalRow=r;
   $('memTitle').textContent=rowVal(r,'nickname')||'인원 수정';
-  $('mNick').value=rowVal(r,'nickname'); $('mTroop').value=rowVal(r,'troop_type'); $('mShelter').value=rowVal(r,'shelter');
+  $('mNick').value=rowVal(r,'nickname'); $('mTroop').value=rowVal(r,'troop_type'); $('mShelter').value=rowVal(r,'shelter'); $('mT11').checked=rowMeta(r,'has_t11');
   $('mS1').value=rowVal(r,'squad1'); $('mS2').value=rowVal(r,'squad2'); $('mS3').value=rowVal(r,'squad3'); $('mS4').value=rowVal(r,'squad4');
   $('mBlack').value=rowVal(r,'black'); $('mKills').value=rowVal(r,'kills');
   $('mBlackWrap').style.display=entryIsOurs?'':'none';
@@ -7394,6 +7471,7 @@ async function memModalSave(){
   const r=memModalRow; if(!r||entrySaving) return;
   const set=(f,v)=>{ const el=r.el.querySelector(`[data-f=${f}]`); el.value=v; };
   set('nickname',$('mNick').value.trim()); set('troop_type',$('mTroop').value); set('shelter',$('mShelter').value.trim());
+  r.el.querySelector('[data-f=has_t11]').checked=$('mT11').checked;
   set('squad1',$('mS1').value); set('squad2',$('mS2').value); set('squad3',$('mS3').value); set('squad4',$('mS4').value);
   set('black',$('mBlack').value); set('kills',$('mKills').value);
   markDirty(r); updSum(r.el);
@@ -7704,6 +7782,31 @@ function submissionMatchesSelectedAlliance(submission){
   const resolved=resolveSubmissionAlliance(submission.alliance_name);
   return !!(resolved.alliance&&normalizeIdentity(resolved.alliance.name)===normalizeIdentity(subAllianceFilter));
 }
+const tierBadge='<span class="tier-badge">T11</span>';
+const tierCell=value=>value==null?'':value?'보유':'미선택';
+function parseTierCell(value){
+  const text=String(value??'').trim().toUpperCase();
+  if(['T11','보유','O','Y','1','TRUE'].includes(text))return true;
+  if(['미선택','미보유','X','N','0','FALSE'].includes(text))return false;
+  return undefined;
+}
+// Count each person once per visible submission scope. Pending UID rows
+// can refer to the same member as an earlier approved row under an old name.
+function latestTierSubmissions(rows){
+  const links=new Map();
+  for(const s of subCache)if(s.game_uid&&s.applied_member_id)links.set(s.game_uid,s.applied_member_id);
+  const latest=new Map();
+  for(const s of rows){
+    if(s.status==='rejected')continue;
+    const id=s.applied_member_id||links.get(s.game_uid);
+    const key=id?'member/'+id:s.game_uid?'uid/'+s.game_uid:
+      JSON.stringify([normalizeIdentity(s.alliance_name),normalizeIdentity(s.nickname)]);
+    const prev=latest.get(key);
+    const time=Date.parse(s.submitted_at)||0,before=Date.parse(prev?.submitted_at)||0;
+    if(!prev||time>before||(time===before&&+s.id>+prev.id))latest.set(key,s);
+  }
+  return [...latest.values()].filter(row=>row.has_t11===true);
+}
 function submissionStatusLabel(status){
   return status==='applied'?'반영됨':status==='rejected'?'거절됨':'대기 중';
 }
@@ -7774,7 +7877,7 @@ function renderSubAudit(){
     const allianceNote=allianceResolved.alliance&&normalizeIdentity(submission.alliance_name)!==normalizeIdentity(allianceResolved.alliance.name)
       ?`<span class="sub-match-note warn">연맹 ${esc(submission.alliance_name)} → ${esc(allianceResolved.alliance.name)}</span>`
       :'';
-    const detail=[fmtTime(submission.submitted_at),submission.squad1!=null?`1편대 ${fmtG(+submission.squad1)}`:null]
+    const detail=[fmtTime(submission.submitted_at),submission.has_t11?'T11':null,submission.squad1!=null?`1편대 ${fmtG(+submission.squad1)}`:null]
       .filter(Boolean).join(' / ');
 
     return `<div class="sub-audit-row submitted">
@@ -7798,7 +7901,7 @@ function renderSubAudit(){
   const viewLabel={all:'전체 표시',submitted:'제출만 표시',missing:'미제출만 표시',unmatched:'명단 일치 실패만 표시'}[subAuditFilter];
 
   $('subList').innerHTML=`
-    <div class="sub-list-head"><h2>${esc(alliance)} 제출 현황</h2><span class="hint">${dateLabel} 이후 / ${viewLabel}</span></div>
+    <div class="sub-list-head"><h2>${esc(alliance)} 제출 현황</h2><span class="hint">${dateLabel} 이후 / ${viewLabel} / 명단 T11 제출 ${latestTierSubmissions(rows.flatMap(row=>row.submission?[row.submission]:[])).length}명</span></div>
     <div class="sub-audit-summary">
       <div class="sub-audit-stat"><span>전체 명단</span><b>${rows.length}명</b></div>
       <div class="sub-audit-stat submitted"><span>제출</span><b>${submittedCount}명</b></div>
@@ -7810,6 +7913,7 @@ function renderSubAudit(){
 }
 function renderSubs(){
   const all=subCache||[];
+  $('subTierBar').hidden=subFilter==='audit'||!all.length;
   const pend=all.filter(isPendingSubmission);
   const done=all.filter(x=>!isPendingSubmission(x));
   if($('subPendingCount')) $('subPendingCount').textContent=pend.length;
@@ -7828,7 +7932,10 @@ function renderSubs(){
     return;
   }
 
-  const shown=subFilter==='pending'?pend:subFilter==='done'?done:all;
+  const selected=subFilter==='pending'?pend:subFilter==='done'?done:all;
+  const tierRows=latestTierSubmissions(selected);
+  $('subTierStats').innerHTML=`<b>T11 ${tierRows.length}명</b> · 현재 탭에서 거절 제외, 1인당 최신 제출 기준`;
+  const shown=$('subTierOnly').checked?tierRows:selected;
   const card=(s)=>{
     const isPend=isPendingSubmission(s);
     const allianceResolved=resolveSubmissionAlliance(s.alliance_name);
@@ -7839,7 +7946,7 @@ function renderSubs(){
     const vals=[['1편대',s.squad1],['2편대',s.squad2],['3편대',s.squad3],['4편대',s.squad4]]
       .filter(([,v])=>v!=null).map(([l,v])=>`<span class="vchip">${l} <b>${fmtG(+v)}</b></span>`)
       .concat(s.kills!=null?[`<span class="vchip">킬수 <b>${fmtKills(+s.kills)||'0'}</b></span>`]:[]).join('');
-    const extra=[s.troop_type,s.shelter?'산업'+esc(s.shelter):null].filter(Boolean).join(' / ');
+    const extra=[esc(s.troop_type||''),s.shelter?'산업 '+esc(s.shelter):null,s.has_t11?tierBadge:''].filter(Boolean).join(' / ');
     const stale=isPend&&(Date.now()-new Date(s.submitted_at).getTime()>86400000);
     return `<div class="sub-card ${isPend?'pending':'done'}">
       <div class="top"><b>${esc(s.nickname)}</b><span class="where">213서버 / ${esc(s.alliance_name)}${extra?' / '+extra:''}</span>
@@ -7854,9 +7961,10 @@ function renderSubs(){
   const title=subFilter==='pending'?'대기 중':subFilter==='done'?'처리 완료':'전체 제출';
   $('subList').innerHTML=shown.length
     ?`<div class="sub-list-head"><h2>${title}</h2><span class="hint">${shown.length}건 / ${Math.min(shown.length,subVisibleLimit)}건 표시</span></div>${shown.slice(0,subVisibleLimit).map(card).join('')}${subMoreButton(shown.length)}`
-    :`<div class="empty">${title} 항목이 없습니다</div>`;
+    :`<div class="empty">${title} ${$('subTierOnly').checked?'T11 ':''}항목이 없습니다</div>`;
 }
-async function loadSubAuditMembers(){
+let subLoadSeq=0;
+async function loadSubAuditMembers(request){
   subAuditMembers=[];
   const allianceName=ensureSubAuditAlliance();
   if(!allianceName) return;
@@ -7869,6 +7977,7 @@ async function loadSubAuditMembers(){
   }
 
   const r=await readAllRows(()=>sb.from('members').select('id,nickname,is_active').eq('alliance_id',alliance.id).eq('is_active',true).order('nickname').order('id'));
+  if(request!==subLoadSeq)return;
   if(r.error){
     $('subList').innerHTML='<div class="empty">연맹원 명단 오류: '+esc(r.error.message)+'</div>';
     return;
@@ -7876,6 +7985,8 @@ async function loadSubAuditMembers(){
   subAuditMembers=r.data||[];
 }
 async function loadSubs(){
+  const request=++subLoadSeq;
+  $('subTierBar').hidden=true;
   subVisibleLimit=40;
   populateSubAllianceFilter();
   subAllianceFilter=$('subAllianceFilter')?.value||'all';
@@ -7885,23 +7996,24 @@ async function loadSubs(){
 
   $('subList').innerHTML='<div class="empty">불러오는 중...</div>';
 
-  let query=sb.from('submissions')
+  // Count across the selected period, even when the API caps a single page.
+  const r=await readAllRows(()=>sb.from('submissions')
     .select('*')
     .eq('server_name','213')
     .gte('submitted_at',date+'T00:00:00+09:00')
     .order('submitted_at',{ascending:false})
-    .limit(1000);
-
-  const r=await query;
+    .order('id',{ascending:false}));
+  if(request!==subLoadSeq)return;
   if(r.error){
     $('subList').innerHTML='<div class="empty">오류: '+esc(r.error.message)+'</div>';
     return;
   }
 
   subCache=(r.data||[]).filter(submissionMatchesSelectedAlliance);
-  if(subFilter==='audit') await loadSubAuditMembers();
+  if(subFilter==='audit') await loadSubAuditMembers(request);
+  if(request!==subLoadSeq)return;
   await refreshSubBadge();
-  renderSubs();
+  if(request===subLoadSeq)renderSubs();
 }
 const uidApprovalsInFlight=new Set();
 function uidApprovalMessage(status){
@@ -7965,7 +8077,7 @@ async function chooseUidMember(submission,roster,candidates){
   $('uidRosterSource').textContent=`${submission.alliance_name} / ${submission.nickname}\nUID ${submission.game_uid}`;
   const stats=$('uidRosterStats');
   stats.replaceChildren();
-  for(const value of [submission.troop_type,submission.shelter&&'산업 '+submission.shelter]){
+  for(const value of [submission.troop_type,submission.shelter&&'산업 '+submission.shelter,submission.has_t11&&'T11']){
     if(!value)continue;
     const item=document.createElement('span');
     item.textContent=value;stats.append(item);
@@ -8086,6 +8198,7 @@ function confirmUidPower(submission,review,link,correction,rename){
   const formatPower=value=>value==null?'미입력':fmtG(Number(value));
   const formatKills=value=>value==null?'미입력':String(value).replace(/\B(?=(\d{3})+(?!\d))/g,',');
   const lines=[`명단 / ${member.alliance_name} / ${member.nickname}`,`제출 / ${submission.alliance_name} / ${submission.nickname}`,`게임 UID / ${submission.game_uid}`];
+  if(submission.has_t11!=null)lines.push(`산업 ${submission.shelter} / T11 ${submission.has_t11?'보유':'미선택'}`);
   if(correction)lines.push(`제출 연맹 정정 / ${submission.alliance_name} → ${member.alliance_name}`);
   if(link)lines.push(`첫 연결 / 명단 ID ${member.id}\n게임에서 이 인원의 UID가 맞는지 확인하세요.`);
   if(rename)lines.push(`명단 닉네임 변경 / ${member.nickname} → ${uidName(submission.nickname)}`);
@@ -8171,7 +8284,7 @@ async function applyUidSubmission(submission,editor){
         sb.from('submissions').select('*').eq('id',id).single(),
         loadUidRoster(submission),readReview()
       ]);
-      const fields=['status','game_uid','uid_request_id','nickname','server_name','alliance_name','troop_type','shelter','squad1','squad2','squad3','squad4','kills'];
+      const fields=['status','game_uid','uid_request_id','nickname','server_name','alliance_name','troop_type','shelter','has_t11','squad1','squad2','squad3','squad4','kills'];
       if(current.error||fields.some(k=>submission[k]!==current.data?.[k])||check.status!=='link_required'||
         (create?fresh.matches.length:!fresh.members.some(m=>String(m.id)===String(plan.member.id)&&
           String(m.alliance_id)===String(plan.alliance.id)&&m.nickname===plan.member.nickname))){
@@ -8356,6 +8469,7 @@ async function applySub(id,manual=false){
   const meta={
     troop_type:submission.troop_type||undefined,
     shelter:submission.shelter||undefined,
+    has_t11:submission.has_t11??undefined,
     is_active:true
   };
   Object.keys(meta).forEach(key=>meta[key]===undefined&&delete meta[key]);
@@ -9220,8 +9334,9 @@ async function importExcel(file){
   const head=rows[hi].map(c=>String(c));
   const find=key=>head.findIndex(c=>c.includes(key));
   const col={
-    alli:find('연맹'), nick:find('닉네임'), troop:find('병종'), shel:find('산업'),
-    s1:find('1편대'), s2:find('2편대'), s3:find('3편대'), s4:find('4편대'),
+    alli:find('연맹'), nick:find('닉네임'), troop:find('병종'), shel:find('산업'), tier:head.findIndex(h=>h.trim().toUpperCase()==='T11'),
+    // The deployment workbook includes a "1편대 구간" label before the numeric column.
+    s1:head.findIndex(h=>h.includes('1편대')&&!h.includes('구간')), s2:find('2편대'), s3:find('3편대'), s4:find('4편대'),
     black:find('블머'), kills:find('킬')
   };
   const isG={};
@@ -9243,6 +9358,7 @@ async function importExcel(file){
       nick,
       alli:col.alli>=0?String(r[col.alli]||'').trim():'',
       troop:col.troop>=0?String(r[col.troop]||'').trim():'',
+      t11:parseTierCell(r[col.tier]),
       shel:col.shel>=0?String(r[col.shel]||'').trim().replace(/^산업\s*/,''):'',
       s1:pv(r,'s1'),s2:pv(r,'s2'),s3:pv(r,'s3'),s4:pv(r,'s4'),black:pv(r,'black'),kills:pv(r,'kills')
     });
@@ -9279,10 +9395,12 @@ async function importExcel(file){
           mid=f.data[0].id;
           const meta={is_active:true};
           if(p.troop) meta.troop_type=p.troop;
+          if(p.t11!==undefined)meta.has_t11=p.t11;
           if(p.shel) meta.shelter=p.shel;
-          await sb.from('members').update(meta).eq('id',mid);
+          const updated=await sb.from('members').update(meta).eq('id',mid);
+          if(updated.error)throw updated.error;
         }else{
-          const ins=await sb.from('members').insert({alliance_id:aid,nickname:p.nick,troop_type:p.troop||null,shelter:p.shel||null}).select().single();
+          const ins=await sb.from('members').insert({alliance_id:aid,nickname:p.nick,troop_type:p.troop||null,shelter:p.shel||null,has_t11:p.t11}).select().single();
           if(ins.error) throw ins.error;
           mid=ins.data.id; newMem++;
         }
@@ -9446,7 +9564,7 @@ async function runExport(){
       });
     }
     const pages=await Promise.all(chunk(scope.map(alliance=>alliance.id),100).map(ids=>readAllRows(()=>
-      sb.from('members').select('id,alliance_id,nickname,troop_type,shelter').eq('is_active',true).in('alliance_id',ids).order('id'))));
+      sb.from('members').select('id,alliance_id,nickname,troop_type,shelter,has_t11').eq('is_active',true).in('alliance_id',ids).order('id'))));
     const failure=pages.find(page=>page.error);
     if(failure)throw failure.error;
     const members=pages.flatMap(page=>page.data);
@@ -9469,14 +9587,14 @@ async function runExport(){
           tot+=basisPow(r,4);
           planRows.push({
             '서버':sv.name,'연맹':al.name,'연맹 내 순위':idx+1,'닉네임':mm.nickname,
-            '병종':mm.troop_type||'','산업':mm.shelter||'','1편대 구간':exportPowerBand(r.squad1),
+            '병종':mm.troop_type||'','산업':mm.shelter||'','T11':tierCell(mm.has_t11),'1편대 구간':exportPowerBand(r.squad1),
             '1편대(G)':G(r.squad1),'2편대(G)':G(r.squad2),'3편대(G)':G(r.squad3),'4편대(G)':G(r.squad4),
             '합산(G)':G(basisPow(r,4)||null),'블머(G)':G(r.black),'킬수':r.kills!=null?+r.kills:null,
             '역할(공격/수비)':'','배치조':'','메모':'',
             '마지막 수정':r.recorded_at?fmtTime(r.recorded_at):'','입력자':r.editor||''
           });
         });
-        summary.push({'서버':sv.name,'연맹':al.name,'인원':mem.length,'1편대 입력 인원':withPow,'1편대 총합(G)':G(s1),'1편대 평균(G)':withPow?G(s1/withPow):null,'합산 총합(G)':G(tot)});
+        summary.push({'서버':sv.name,'연맹':al.name,'인원':mem.length,'T11 인원':mem.filter(m=>m.has_t11).length,'1편대 입력 인원':withPow,'1편대 총합(G)':G(s1),'1편대 평균(G)':withPow?G(s1/withPow):null,'합산 총합(G)':G(tot)});
       }
     }
     summary.sort((a,b)=>(b['1편대 총합(G)']||0)-(a['1편대 총합(G)']||0));
@@ -9484,11 +9602,11 @@ async function runExport(){
 
     // 운영진이 공격/수비조를 바로 작성할 수 있는 단일 명단을 첫 시트로 제공합니다.
     const planWs=XLSX.utils.json_to_sheet(planRows);
-    setExportSheetLayout(planWs,[9,11,11,18,9,8,11,11,11,11,11,11,10,13,15,11,22,16,12],true,planRows.length);
+    setExportSheetLayout(planWs,[9,11,11,18,9,8,9,11,11,11,11,11,11,10,13,15,11,22,16,12],true,planRows.length);
     XLSX.utils.book_append_sheet(wb,planWs,'배치용 명단');
 
     const sumWs=XLSX.utils.json_to_sheet(summary);
-    setExportSheetLayout(sumWs,[9,12,8,13,15,15,15],true,summary.length);
+    setExportSheetLayout(sumWs,[9,12,8,10,13,15,15,15],true,summary.length);
     XLSX.utils.book_append_sheet(wb,sumWs,'요약');
 
     // 서버별 원본형 시트도 유지합니다.
@@ -9502,7 +9620,7 @@ async function runExport(){
         for(const mm of mem){
           const r=recs.get(mm.id)||{};
           rows.push({
-            '연맹':al.name,'닉네임':mm.nickname,'병종':mm.troop_type||'','산업':mm.shelter||'',
+            '연맹':al.name,'닉네임':mm.nickname,'병종':mm.troop_type||'','산업':mm.shelter||'','T11':tierCell(mm.has_t11),
             '1편대(G)':G(r.squad1),'2편대(G)':G(r.squad2),'3편대(G)':G(r.squad3),'4편대(G)':G(r.squad4),
             '합산(G)':G(basisPow(r,4)||null),'블머(G)':G(r.black),'킬수':r.kills!=null?+r.kills:null,
             '마지막 수정':r.recorded_at?fmtTime(r.recorded_at):'','입력자':r.editor||''
@@ -9511,7 +9629,7 @@ async function runExport(){
       }
       if(rows.length){
         const ws=XLSX.utils.json_to_sheet(rows);
-        setExportSheetLayout(ws,[12,18,9,8,11,11,11,11,11,10,13,16,12],true,rows.length);
+        setExportSheetLayout(ws,[12,18,9,8,9,11,11,11,11,11,10,13,16,12],true,rows.length);
         XLSX.utils.book_append_sheet(wb,ws,safe(sv.name));
       }
     }
@@ -10020,7 +10138,7 @@ function updatePollMobileResultCount(){
 function updatePollMobileFilterToggle(){
   const filters=$('pollFilters'),button=$('pollMobileFilterToggle'),state=$('pollMobileFilterState');
   if(!filters||!button||!state)return;
-  const active=($('pollResultState')?.value||'all')!=='all'||($('pollResultOption')?.value||'all')!=='all'||($('pollResultAlliance')?.value||'all')!=='all'||($('pollResultTroop')?.value||'all')!=='all'||($('pollResultSort')?.value||'power_desc')!=='power_desc'||!!$('pollResultSearch')?.value.trim();
+  const active=$('pollResultTier').value!=='all'||($('pollResultState')?.value||'all')!=='all'||($('pollResultOption')?.value||'all')!=='all'||($('pollResultAlliance')?.value||'all')!=='all'||($('pollResultTroop')?.value||'all')!=='all'||($('pollResultSort')?.value||'power_desc')!=='power_desc'||!!$('pollResultSearch')?.value.trim();
   const open=filters.classList.contains('mobile-open');
   button.classList.toggle('has-filter',active);button.setAttribute('aria-expanded',String(open));button.setAttribute('aria-label',(active?'필터 적용 중 / ':'')+'필터와 정렬 '+(open?'접기':'펼치기'));state.textContent=open?'접기':'펼치기';
 }
@@ -10352,6 +10470,7 @@ function resetPollResults(message='투표를 선택해 주세요.'){
   pollAllianceSummaryData=null;participationDisplayRows=[];
   $('pollAllianceSummary').hidden=true;$('pollAllianceGroups').replaceChildren();
   $('pollCountExplanation')?.remove();
+  $('pollReadiness').hidden=true;$('pollReadiness').replaceChildren();
   $('pollStats').innerHTML=['대상 명단','명단 응답','미응답','명단 일치 확인 필요','참여 응답','부분 참여 응답','미참여 응답','전체 응답 기록'].map(label=>`<div><span>${label}</span><b>-</b></div>`).join('');
   $('pollResultSummary').textContent=message;$('pollResultsTable').innerHTML='<div class="empty">'+esc(message)+'</div>';updatePollMobileResultCount();updatePollMobileFilterToggle();
 }
@@ -10369,7 +10488,7 @@ async function loadPollResults(showToast=true){
   if(responseResult.error||optionResult.error){resetPollResults(participationErrorText(responseResult.error||optionResult.error));return;}
   const targets=new Set((poll.target_alliances||[]).map(v=>normalizeIdentity(v)));
   const targetAllianceRows=get213Alliances().filter(a=>!targets.size||targets.has(normalizeIdentity(a.name)));
-  const memberResult=targetAllianceRows.length?await readAllRows(()=>sb.from('members').select('id,alliance_id,nickname,troop_type,shelter,is_active').in('alliance_id',targetAllianceRows.map(a=>a.id)).eq('is_active',true).order('nickname').order('id')):{data:[],error:null};
+  const memberResult=targetAllianceRows.length?await readAllRows(()=>sb.from('members').select('id,alliance_id,nickname,troop_type,shelter,has_t11,is_active').in('alliance_id',targetAllianceRows.map(a=>a.id)).eq('is_active',true).order('nickname').order('id')):{data:[],error:null};
   if(!current())return;
   if(memberResult.error){resetPollResults(participationErrorText(memberResult.error));return;}
   let latest=new Map(),powerError=false;
@@ -10424,7 +10543,7 @@ function buildParticipationRows(){
     if(member)matched.add(String(member.id));
     const option=optionById.get(String(response.option_id));
     const alliance=member?allianceById.get(String(member.alliance_id))?.name:response.alliance_name;
-    rows.push({response,member,option,state:option?.category||'other',alliance:alliance||response.alliance_name,nickname:member?.nickname||response.nickname,submittedNickname:response.nickname,matchKind:resolved.kind,troop:response.troop_type||member?.troop_type||'',industry:response.industry_level||member?.shelter||'',power:+response.squad1||0,submittedAt:response.submitted_at,unresolved:!member});
+    rows.push({response,member,option,t11:response.has_t11,teleports:response.advanced_teleports??null,state:option?.category||'other',alliance:alliance||response.alliance_name,nickname:member?.nickname||response.nickname,submittedNickname:response.nickname,matchKind:resolved.kind,troop:response.troop_type||member?.troop_type||'',industry:response.industry_level||member?.shelter||'',power:+response.squad1||0,submittedAt:response.submitted_at,unresolved:!member});
   });
   participationMembers.forEach(member=>{
     if(matched.has(String(member.id)))return;
@@ -10519,14 +10638,29 @@ $('pollLinkOverlay').addEventListener('click',event=>{if(event.target===$('pollL
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('pollLinkOverlay').classList.contains('show'))closePollMemberLink();});
 function filteredParticipationRows(all){
   const state=$('pollResultState').value,option=$('pollResultOption').value,alliance=$('pollResultAlliance').value,troop=$('pollResultTroop').value,search=normalizeIdentity($('pollResultSearch').value),sort=$('pollResultSort').value;
-  const rows=all.filter(row=>(state==='all'||row.state===state)&&(option==='all'||String(row.option?.id)===option)&&(alliance==='all'||normalizeIdentity(row.alliance)===normalizeIdentity(alliance))&&(troop==='all'||row.troop===troop)&&(!search||normalizeIdentity(row.nickname).includes(search)||normalizeIdentity(row.submittedNickname).includes(search)));
+  const t11Only=$('pollResultTier').value==='t11';
+  const rows=all.filter(row=>(!t11Only||row.t11===true)&&
+    (state==='all'||row.state===state||(state==='available'&&['attend','partial'].includes(row.state)))&&(option==='all'||String(row.option?.id)===option)&&(alliance==='all'||normalizeIdentity(row.alliance)===normalizeIdentity(alliance))&&(troop==='all'||row.troop===troop)&&(!search||normalizeIdentity(row.nickname).includes(search)||normalizeIdentity(row.submittedNickname).includes(search)));
   rows.sort((a,b)=>{
+    if(sort==='teleports')return ((b.teleports??-1)-(a.teleports??-1))||(b.power-a.power);
     if(sort==='power_asc')return (a.power-b.power)||String(a.nickname).localeCompare(String(b.nickname),'ko');
     if(sort==='name')return String(a.nickname).localeCompare(String(b.nickname),'ko');
     if(sort==='recent')return new Date(b.submittedAt||0)-new Date(a.submittedAt||0);
     return (b.power-a.power)||String(a.nickname).localeCompare(String(b.nickname),'ko');
   });
   return rows;
+}
+function renderPollReadiness(rows){
+  const box=$('pollReadiness');
+  const answers=rows.filter(row=>row.response);
+  const tiers=answers.filter(row=>row.t11===true);
+  const supplied=answers.filter(row=>row.teleports!=null);
+  const total=supplied.reduce((sum,row)=>sum+row.teleports,0);
+  const byState=state=>tiers.filter(row=>row.state===state).length;
+  box.hidden=false;
+  box.innerHTML=`<span>표시된 응답 <b>${answers.length}건</b></span>
+    <span><b>T11 ${tiers.length}명</b> · 참여 ${byState('attend')} · 부분 ${byState('partial')} · 미참여 ${byState('absent')}${byState('other')?' · 기타 '+byState('other'):''}</span>
+    <span>고급 텔레포트 <b>${supplied.length?total.toLocaleString('ko-KR')+'개':'미입력'}</b> · 입력 ${supplied.length}명</span>`;
 }
 function renderPollResults(rowsForPoll){
   if(!participationCurrent?.id){resetPollResults();return;}
@@ -10539,11 +10673,12 @@ function renderPollResults(rowsForPoll){
   if(!explanation){explanation=document.createElement('p');explanation.id='pollCountExplanation';explanation.className='poll-count-explanation';$('pollStats').after(explanation);}
   explanation.textContent=`명단 응답 ${matched.length}명 + 미응답 ${missing.length}명 = 대상 명단 ${participationMembers.length}명. 명단에 연결되지 않은 응답 ${unresolved.length}건은 별도로 확인해 주세요.${duplicates?` 같은 인원의 이전 응답 ${duplicates}건은 현재 집계에서 제외했습니다.`:''}`;
   const rows=filteredParticipationRows(all);participationDisplayRows=rows;
+  renderPollReadiness(rows);
   const powerTotal=rows.reduce((sum,row)=>sum+(row.power||0),0);
   $('pollResultSummary').textContent=`${participationCurrent.title_ko} / 표시 ${rows.length}명 / 1편대 합계 ${fmtG(powerTotal)}${unresolved.length?` / 명단 자동 일치 실패 ${unresolved.length}명`:''}`;
   if(!rows.length){$('pollResultsTable').innerHTML='<div class="empty">선택한 조건에 해당하는 인원이 없습니다.</div>';return;}
   const roleOptions=['','공격','수비','견제','집결','대기','미정'];
-  $('pollResultsTable').innerHTML=`<table class="poll-result-table"><thead><tr><th>#</th><th>상태</th><th>연맹</th><th>닉네임</th><th>병종</th><th>산업</th><th>1편대</th><th>선택 항목</th><th>응답 시간</th><th>전달 사항</th><th>역할</th><th>운영 메모</th></tr></thead><tbody>${rows.map((row,index)=>{
+  $('pollResultsTable').innerHTML=`<table class="poll-result-table"><thead><tr><th>#</th><th>상태</th><th>연맹</th><th>닉네임</th><th>병종</th><th>산업</th><th>1편대</th><th>고급 텔레포트</th><th>선택 항목</th><th>응답 시간</th><th>전달 사항</th><th>역할</th><th>운영 메모</th></tr></thead><tbody>${rows.map((row,index)=>{
     const response=row.response,option=row.option,color=/^#[0-9a-f]{6}$/i.test(option?.color||'')?option.color:'#4E9BFF';
     const role=response?.assigned_role||'';
     const userNote=String(response?.note||'').trim();
@@ -10551,7 +10686,7 @@ function renderPollResults(rowsForPoll){
     const hasAlias=response&&row.member&&normalizeIdentity(row.submittedNickname)!==normalizeIdentity(row.nickname);
     const aliasLabel=hasAlias?`${row.matchKind==='decoration'?'자동 연결':'별칭'}: ${row.submittedNickname}`:'';
     const nicknameTitle=aliasLabel?`${row.nickname} / ${aliasLabel}`:row.nickname;
-    return `<tr class="${row.state}"><td class="poll-cell-num rank-num" data-label="번호">${index+1}</td><td class="poll-cell-state" data-label="상태">${stateControl}</td><td class="poll-cell-alliance" data-label="연맹">${esc(row.alliance)}</td><td class="poll-cell-nickname" data-label="닉네임" title="${esc(nicknameTitle)}"><span class="poll-nickname-wrap"><b>${esc(row.nickname)}</b>${aliasLabel?`<small class="poll-nickname-alias">${esc(aliasLabel)}</small>`:''}</span></td><td class="poll-cell-troop" data-label="병종">${esc(row.troop||'-')}</td><td class="poll-cell-industry" data-label="산업">${esc(row.industry||'-')}</td><td class="poll-cell-power power" data-label="1편대">${row.power?fmtG(row.power):'-'}</td><td class="poll-cell-choice" data-label="선택">${option?`<span class="poll-choice-chip" style="--chip:${color}" title="${esc(option.label_ko)}">${esc(option.label_ko)}</span>`:'-'}</td><td class="poll-cell-time" data-label="응답">${response?fmtTime(response.submitted_at):'-'}</td><td class="poll-cell-user-note ${userNote?'has-note':'no-note'}" data-label="전달 사항">${userNote?`<span class="poll-user-note" title="${esc(userNote)}">${esc(userNote)}</span>`:'-'}</td><td class="poll-cell-role" data-label="역할">${response?`<select class="poll-role-select" aria-label="${esc(row.nickname)} 역할" onchange="savePollResponseField(${response.id},'assigned_role',this.value)">${roleOptions.map(value=>`<option value="${value}" ${role===value?'selected':''}>${value||'역할 선택'}</option>`).join('')}</select>`:'-'}</td><td class="poll-cell-staff-note" data-label="운영 메모">${response?`<input class="poll-note-input" aria-label="${esc(row.nickname)} 운영 메모" value="${esc(response.staff_note||'')}" maxlength="200" placeholder="메모 입력" onchange="savePollResponseField(${response.id},'staff_note',this.value)">`:'-'}</td></tr>`;
+    return `<tr class="${row.state}"><td class="poll-cell-num rank-num" data-label="번호">${index+1}</td><td class="poll-cell-state" data-label="상태">${stateControl}</td><td class="poll-cell-alliance" data-label="연맹">${esc(row.alliance)}</td><td class="poll-cell-nickname" data-label="닉네임" title="${esc(nicknameTitle)}"><span class="poll-nickname-wrap"><b>${esc(row.nickname)}</b>${aliasLabel?`<small class="poll-nickname-alias">${esc(aliasLabel)}</small>`:''}</span></td><td class="poll-cell-troop" data-label="병종">${esc(row.troop||'-')}</td><td class="poll-cell-industry" data-label="산업">${esc(row.industry||'-')}${row.t11?' '+tierBadge:''}</td><td class="poll-cell-power power" data-label="1편대">${row.power?fmtG(row.power):'-'}</td><td class="poll-cell-teleports" data-label="고급 텔레포트">${row.teleports==null?'—':row.teleports.toLocaleString('ko-KR')+'개'}</td><td class="poll-cell-choice" data-label="선택">${option?`<span class="poll-choice-chip" style="--chip:${color}" title="${esc(option.label_ko)}">${esc(option.label_ko)}</span>`:'-'}</td><td class="poll-cell-time" data-label="응답">${response?fmtTime(response.submitted_at):'-'}</td><td class="poll-cell-user-note ${userNote?'has-note':'no-note'}" data-label="전달 사항">${userNote?`<span class="poll-user-note" title="${esc(userNote)}">${esc(userNote)}</span>`:'-'}</td><td class="poll-cell-role" data-label="역할">${response?`<select class="poll-role-select" aria-label="${esc(row.nickname)} 역할" onchange="savePollResponseField(${response.id},'assigned_role',this.value)">${roleOptions.map(value=>`<option value="${value}" ${role===value?'selected':''}>${value||'역할 선택'}</option>`).join('')}</select>`:'-'}</td><td class="poll-cell-staff-note" data-label="운영 메모">${response?`<input class="poll-note-input" aria-label="${esc(row.nickname)} 운영 메모" value="${esc(response.staff_note||'')}" maxlength="200" placeholder="메모 입력" onchange="savePollResponseField(${response.id},'staff_note',this.value)">`:'-'}</td></tr>`;
   }).join('')}</tbody></table>`;
 }
 async function savePollResponseField(id,field,value){
@@ -10564,8 +10699,8 @@ function pollCsvCell(value){const text=String(value??'');return /[",\n]/.test(te
 function exportPollResultsCsv(){
   if(!participationCurrent?.id){toast('투표를 먼저 선택해 주세요');return;}
   const rows=participationDisplayRows||[];if(!rows.length){toast('저장할 결과가 없습니다');return;}
-  const headers=['상태','연맹','닉네임','병종','산업 레벨','1편대 전투력(M)','선택 항목','응답 시간','전달 사항','배정 역할','운영 메모'];
-  const lines=[headers,...rows.map(row=>[participationCategoryLabel(row.state),row.alliance,row.nickname,row.troop,row.industry,row.power||'',row.option?.label_ko||'',row.response?.submitted_at||'',row.response?.note||'',row.response?.assigned_role||'',row.response?.staff_note||''])].map(cols=>cols.map(pollCsvCell).join(','));
+  const headers=['상태','연맹','닉네임','병종','산업 레벨','T11','고급 텔레포트(개)','1편대 전투력(M)','선택 항목','응답 시간','전달 사항','배정 역할','운영 메모'];
+  const lines=[headers,...rows.map(row=>[participationCategoryLabel(row.state),row.alliance,row.nickname,row.troop,row.industry,tierCell(row.t11),row.teleports??'',row.power||'',row.option?.label_ko||'',row.response?.submitted_at||'',row.response?.note||'',row.response?.assigned_role||'',row.response?.staff_note||''])].map(cols=>cols.map(pollCsvCell).join(','));
   const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download=`213_${String(participationCurrent.title_ko||'참여투표').replace(/[\\/:*?"<>|]/g,'_')}_${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('✅ 현재 필터 결과를 CSV로 저장했습니다');
 }
@@ -10574,7 +10709,7 @@ init();
 </script>
 <script src="./power-screenshot-ocr.js?v=2"></script>
 <script src="./power-screenshot-import.js?v=3"></script>
-<script src="./sheet-ui.js?v=20261127-growth"></script>
+<script src="./sheet-ui.js?v=20261228-2"></script>
 <script src="./season7-shared.js?v=20261222-1"></script>
 <script src="./season7-progress.js?v=20261228-1"></script>
 <script src="./season7-tile-detail.js?v=20261222-5"></script>
@@ -10585,7 +10720,7 @@ init();
 <script src="./season7-overview-arrows.js?v=20261222-4"></script>
 <script src="./season7-export.js?v=20261221-3"></script>
 <script src="./season7-display.js?v=20261228-1"></script>
-<script src="./season7-editor.js?v=20261228-1"></script>
+<script src="./season7-editor.js?v=20261228-2"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

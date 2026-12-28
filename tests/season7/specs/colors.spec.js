@@ -6,6 +6,45 @@ function controls(map){
   return {el,click,menu:()=>click('MarkMenu > summary')};
 }
 
+test('@coords 점령지 글자 직접 선택 중에도 원래 칸의 글자와 배경색을 즉시 변경',async({map})=>{
+  const {el,click,menu}=controls(map);
+  await click('PaintMenu > summary');await click('FactionTwo');await click('PaintMenu > summary');
+  await click('PaintToggle');await map.tap(10.5,8.5);await click('PaintToggle');
+  await map.control('zin');await map.control('zin');
+  const before=await map.state();
+  const pixels=hex=>map.frame.evaluate(hex=>{
+    const cv=document.querySelector('#cv'),{scale,ox,oy}=window.__app.S.view;
+    const ratio=cv.width/parseFloat(cv.style.width),pitch=44*scale;
+    const {data}=cv.getContext('2d').getImageData((ox+10*pitch)*ratio,(oy+8*pitch)*ratio,pitch*ratio,pitch*ratio);
+    const rgb=parseInt(hex,16);
+    let hits=0;
+    for(let i=0;i<data.length;i+=4)if(((data[i]<<16)|(data[i+1]<<8)|data[i+2])===rgb)hits++;
+    return hits;
+  },hex);
+  await menu();await click('NameColors > summary');
+  await expect(el('NameTeam option:checked')).toHaveText('NXT');
+  await click('NamePalette [data-hex-color="#ffde59"]');
+  await expect(el('NameColor')).toHaveValue('#ffde59');
+  await expect.poll(()=>pixels('ffde59')).toBeGreaterThan(0);
+  await el('NamePicker').evaluate(input=>{
+    input.value='#33f1f2';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  await expect.poll(()=>pixels('33f1f2')).toBeGreaterThan(0);
+  await expect.poll(()=>pixels('ffde59')).toBe(0);
+  await click('NameColors [data-ink=NameBg]');
+  await click('NamePalette [data-hex-color="#000000"]');
+  await expect.poll(()=>pixels('000000')).toBeGreaterThan(3);
+  await el('NameColor').fill('FF6868');
+  await el('NameColor').press('Enter');
+  await expect.poll(()=>pixels('ff6868')).toBeGreaterThan(0);
+  await menu();await menu();await click('NameColors > summary');
+  await expect(el('NameColor')).toHaveValue('#ff6868');
+  await expect(el('NameBg')).toHaveValue('#000000');
+  await expect(el('NamePalette [aria-pressed=true]')).toHaveAttribute('data-hex-color','#ff6868');
+  expect((await map.state()).territory).toEqual(before.territory);
+});
+
 test('@coords 같은 진영의 연맹명 색상 분리, 전체 적용과 실행 취소, 기본색과 재접속',async({map,page})=>{
   const {el,click,menu}=controls(map);
   await click('PaintMenu > summary');await click('FactionTwo');

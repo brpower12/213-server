@@ -28,7 +28,12 @@ export class MapDriver {
     }
     await this.frame.waitForFunction(editable => document.body.classList.contains('season7-overview') &&
       window.__app?.S.mapMode === 'world' && (!editable || window.__tacticalHost?.policy.workspaceCanEdit),personal);
-    await this.frame.evaluate(() => document.fonts.ready);
+    // The parent toolbar can wrap as its web font loads, resizing the
+    // iframe even when the canvas font is already available.
+    await Promise.all([this.page,this.frame].map(context=>context.evaluate(async()=>{
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+    })));
     await this.ready();
   }
 

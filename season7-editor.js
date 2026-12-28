@@ -874,7 +874,10 @@ function season7TerritoryCommand(data){
         else delete team[key];
       }
     }
-    if(changed)commit();
+    if(changed){
+      if(data.continuous){save();draw();}
+      else commit();
+    }
     return;
   }
   if(data.action==='territory-style'){
@@ -1127,7 +1130,7 @@ function cellAt(sx,sy){`);
     const roster=(Array.isArray(state?.allies)?state.allies:[]).filter(team=>team?.name&&color(team.color));
     const teams=season7Grouped(roster.filter(team=>counts.has(team.id)||crystals.has(team.id)));
     const codes=season7TerritoryCodes(roster);
-    const summary=teams.map(team=>[paintTeamName(team),team.color,counts.get(team.id),season7TeamStyle(roster,team).pattern,codes.get(team.id),crystals.get(team.id)]);
+    const summary=teams.map(team=>[paintTeamName(team),team.color,counts.get(team.id),season7TeamStyle(roster,team).pattern,codes.get(team.id),crystals.get(team.id),team.season7NameColor,team.season7NameBg]);
     const signature=JSON.stringify(summary);
     if(legend.dataset.summary===signature)return;
     legend.dataset.summary=signature;
@@ -1138,6 +1141,9 @@ function cellAt(sx,sy){`);
       key.setAttribute('aria-hidden','true');
       const badge=document.createElement('b');
       badge.textContent=code;
+      const {season7NameColor:ink,season7NameBg:bg}=progress.season7Colors(teams[i]);
+      if(bg)badge.style.backgroundColor=bg;
+      if(ink||bg)badge.style.color=ink||season7AutoInk(bg);
       const totals=[count&&`${count}칸`,sites&&`크리스털 ${sites}개`].filter(Boolean).join(' / ');
       item.append(key,badge,document.createTextNode(` ${name} ${totals}`));
       return item;
@@ -1510,7 +1516,11 @@ function cellAt(sx,sy){`);
   }
 
   function colorSample(input,hex){
-    if(input.value!==hex)input.value=hex;
+    input.dataset.hex=hex;
+    if(document.activeElement!==input){
+      if(input.value!==hex)input.value=hex;
+      input.removeAttribute('aria-invalid');
+    }
     input.parentElement.style.setProperty('--sample',hex);
   }
 
@@ -1530,6 +1540,7 @@ function cellAt(sx,sy){`);
     const ink=colors.season7NameColor||(colors.season7NameBg?season7AutoInk(bg):'#fffdf4');
     colorSample(inks.NameColor,ink);
     colorSample(inks.NameBg,bg);
+    syncInkPalette('Name');
     colorPreview('Name',team?paintTeamName(team):'연맹 선택',ink,bg);
     inks.NameAuto.disabled=!colors.season7NameColor;
     inks.NameReset.disabled=!colors.season7NameColor&&!colors.season7NameBg;
@@ -1545,6 +1556,7 @@ function cellAt(sx,sy){`);
     colorSample(inks.PlanColor,accent);
     colorSample(inks.PlanTextColor,ink);
     colorSample(inks.PlanBg,bg);
+    syncInkPalette('Plan');
     colorPreview('Plan',colors.color?'직접 지정':'연맹색',ink,bg);
     inks.PlanPreview.style.setProperty('--marker',accent);
     inks.PlanPreview.style.borderColor=accent;
@@ -2676,19 +2688,10 @@ function cellAt(sx,sy){`);
     if(canMarkTerritory()&&paintAlliance&&paint.color.value)send('territory',{action:'color',ally:paintAlliance,color:paint.color.value});
   });
   paint.toggle.addEventListener('click',()=>setPaintMode(paintMode?'':'paint'));
-  // Preview the native picker immediately. Only its committed color creates
-  // an undo entry, and changing the target here never changes the paint tool.
-  function setNameColor(field,value=null){
-    if(canMarkTerritory()&&inks.NameTeam.value)send('territory',{action:'name-colors',ally:inks.NameTeam.value,field,value});
+  function setNameColor(field,value=null,continuous=false){
+    if(canMarkTerritory()&&inks.NameTeam.value)send('territory',{action:'name-colors',ally:inks.NameTeam.value,field,value,continuous});
   }
   inks.NameTeam.addEventListener('change',()=>renderNameColors());
-  for(const [input,field] of [[inks.NameColor,'season7NameColor'],[inks.NameBg,'season7NameBg']]){
-    input.addEventListener('input',()=>{
-      const team=paintRoster.find(t=>t.id===inks.NameTeam.value);
-      renderNameColors({...progress.season7Colors(team),[field]:input.value});
-    });
-    input.addEventListener('change',()=>setNameColor(field,input.value));
-  }
   inks.NameAuto.addEventListener('click',()=>setNameColor('season7NameColor'));
   inks.NameReset.addEventListener('click',()=>setNameColor('reset'));
   inks.NameAll.addEventListener('click',()=>{
@@ -2702,9 +2705,66 @@ function cellAt(sx,sy){`);
     else delete colors[key];
     renderMarkColors();
   }
-  for(const [input,field] of [[inks.PlanColor,'color'],[inks.PlanTextColor,'textColor'],[inks.PlanBg,'bgColor']]){
-    input.addEventListener('input',()=>setMarkColor(field,input.value));
+  function syncInkPalette(prefix){
+    const group=inks[prefix+'Colors'];
+    const selected=group.querySelector('[data-ink][aria-pressed="true"]');
+    const hex=inks[selected?.dataset.ink]?.dataset.hex;
+    if(!hex)return;
+    for(const swatch of group.querySelectorAll('[data-hex-color]')){
+      swatch.setAttribute('aria-pressed',String(swatch.dataset.hexColor===hex));
+    }
+    const picker=group.querySelector('input[type=color]');
+    if(picker.value!==hex)picker.value=hex;
+    picker.setAttribute('aria-label',selected.textContent+' 색상 직접 선택');
   }
+  function buildInkPalette(prefix,fields){
+    const group=inks[prefix+'Colors'],buttons=[...group.querySelectorAll('[data-ink]')];
+    const picker=group.querySelector('input[type=color]'),palette=picker.closest('.s7-palette');
+    let active;
+    function select(button){
+      active=button.dataset.ink;
+      for(const b of buttons)b.setAttribute('aria-pressed',String(b===button));
+      syncInkPalette(prefix);
+    }
+    function apply(hex,continuous=false){
+      const key=fields[active];
+      if(prefix==='Plan')return setMarkColor(key,hex);
+      // Native pickers can emit input without change. Update the actual
+      // territory layer and the menu on the same event.
+      const team=paintRoster.find(t=>t.id===inks.NameTeam.value);
+      if(!team)return;
+      renderNameColors({...progress.season7Colors(team),[key]:hex});
+      setNameColor(key,hex,continuous);
+    }
+    for(const button of buttons){
+      const input=inks[button.dataset.ink];
+      button.addEventListener('click',()=>select(button));
+      input.addEventListener('focus',()=>{select(button);input.select();});
+      input.addEventListener('input',()=>{
+        const hex='#'+input.value.trim().replace(/^#/,'').toLowerCase();
+        input.setAttribute('aria-invalid',String(!color(hex)));
+        if(color(hex)){select(button);apply(hex);}
+      });
+      input.addEventListener('blur',()=>{input.value=input.dataset.hex;input.removeAttribute('aria-invalid');});
+      input.addEventListener('keydown',event=>{if(event.key==='Enter')input.blur();});
+    }
+    for(const [label,hex] of [['흰색','#ffffff'],['검정','#000000'],['노랑','#ffde59'],['하늘색','#66ddff'],['빨강','#ff6868']]){
+      const button=document.createElement('button');
+      button.type='button';button.dataset.hexColor=hex;
+      button.title=label+' '+hex.toUpperCase();
+      button.setAttribute('aria-label',button.title);
+      button.style.setProperty('--sample',hex);
+      button.style.setProperty('--check',season7AutoInk(hex));
+      button.addEventListener('click',()=>apply(hex));
+      palette.insertBefore(button,picker.parentElement);
+    }
+    picker.addEventListener('input',()=>apply(picker.value,true));
+    picker.addEventListener('change',()=>apply(picker.value,true));
+    group.addEventListener('toggle',()=>{if(group.open)select(buttons[0]);});
+    select(buttons[0]);
+  }
+  buildInkPalette('Name',{NameColor:'season7NameColor',NameBg:'season7NameBg'});
+  buildInkPalette('Plan',{PlanColor:'color',PlanTextColor:'textColor',PlanBg:'bgColor'});
   inks.PlanFollow.addEventListener('click',()=>setMarkColor('color'));
   inks.PlanAuto.addEventListener('click',()=>setMarkColor('textColor'));
   inks.PlanReset.addEventListener('click',()=>setMarkColor());

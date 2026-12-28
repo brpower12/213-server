@@ -18,6 +18,8 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | 목적 | 명령 |
 | --- | --- |
 | 전체 회귀 검사 | `npm test` |
+| 전투력·투표의 T11, 고급 텔레포트와 운영진 집계 | `npm test -- readiness.spec.js` |
+| 점령지 글자색의 즉시 반영과 실제 지도 픽셀 | `npm test -- colors.spec.js --grep '글자 직접'` |
 | 좌표 관련 검사 | `npm run test:coords` |
 | PC 또는 모바일만 실행 | `npm test -- --project=desktop` / `npm test -- --project=mobile` |
 | 좌표 정합성 집중 검사 | `npm test -- coordinates.spec.js` |
@@ -49,6 +51,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 
 ## 격리 방식
 
+- `readiness.spec.js`는 로컬 `submit.html`과 `sheet.html`을 열고 테스트용 응답을 사용합니다. 운영 DB에 연결하지 않고 전송할 값과 화면, 필터와 CSV를 확인합니다. 실제 저장 프로시저의 동작은 별도 데이터베이스에서 검증합니다.
 - 게시된 공용지도가 있는 작업공간은 처음에 보기 전용으로 열립니다. 편집 검사의 `MapDriver.open()`은 처음에 공용지도가 보이면 **내 작업본**을 누릅니다. 접속 직후 상태를 확인하는 검사는 `open({personal:false})`로 최초 화면을 유지합니다.
 - AST 공유 검사는 모의 서버의 NXT 기록과 AST 기록을 작업공간별로 나눕니다. AST 단독 열람자는 NXT 기록과 기기 저장소에 접근할 수 없는 별도 환경에서 공유된 날짜만 열어 봅니다. 실제 운영 계정의 권한을 부여하거나 변경하지 않습니다.
 - 날짜별 운영진 공유 검사는 작성자와 열람자를 별도 브라우저 환경에 둡니다. 열람자 쪽 모의 서버에 저장 결과를 전달하고 보기 권한에서 같은 지도를 읽을 수 있는지 검사합니다. 브라우저의 기기 저장 기록과 입력자 이름은 공유하지 않습니다.
@@ -70,6 +73,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 
 | 파일 | 검사 대상 |
 | --- | --- |
+| `specs/readiness.spec.js` | 산업과 T11 동시 제출, UID 변경과 임시 저장, 투표 수량의 미입력·0·정수 구분, 재투표, CSV, 제출 페이지 합산, 명단 편집과 순위 |
 | `specs/colors.spec.js` | 같은 진영의 연맹별 이름표, 자동 글자색과 대비 안내, 전체 적용과 취소, 날짜 마커 편집과 이동, 다시 열기 |
 | `specs/display.spec.js` | 진하기 조절과 복원, 제작자 권한, PIN 오류와 승인, 숨김 만료, 같은 색의 영역과 화살표, 화면과 PNG의 칸별 약자 |
 | `specs/coordinates.spec.js` | 기본 시설 17곳, 모든 칸 중심, 축별 게임 좌표, 내부 경계의 양옆과 선 위, 화면과 저장값 |

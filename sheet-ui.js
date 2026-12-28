@@ -50,11 +50,15 @@
     quickMode.value=rankMode;
     quickTop.innerHTML=[...byId('rankTopSeg').querySelectorAll('button')].map(b=>`<option value="${b.dataset.t}">${esc(b.textContent)}</option>`).join('');quickTop.value=String(rankTopN);
     advanced.hidden=rankMode!=='user';
-    advancedSummary.textContent=`고급 필터 / ${rankBandScopeLabel().replaceAll('·','/')} / ${rankBandRangeLabel().replaceAll('·','/')}`;
+    const tier=byId('rankBandTier').value==='t11'?' / T11만':'';
+    advancedSummary.textContent=`고급 필터 / ${rankBandScopeLabel().replaceAll('·','/')} / ${rankBandRangeLabel().replaceAll('·','/')}${tier}`;
     const box=byId('rankBox'),table=box.querySelector('table');if(!table)return;
     const headers=[...table.querySelectorAll('thead th')];
     const required=new Set([0,1]);
-    headers.forEach((h,i)=>{if(h.classList.contains('selected-power')||(rankMode!=='user'&&[2,3].includes(i)))required.add(i);});
+    headers.forEach((h,i)=>{
+      const label=h.textContent.trim();
+      if(h.classList.contains('selected-power')||(rankMode==='user'?label==='산업':['인원','T11','1편대 총합'].includes(label)))required.add(i);
+    });
     const defaults=new Set(required),selected=preferences.get(rankMode)||defaults;
     box.dataset.extraColumns=String([...selected].some(i=>!defaults.has(i)));
     const options=columns.querySelector('.sheet-column-options');options.replaceChildren();
@@ -72,7 +76,7 @@
   scope.after(period);period.querySelector('select').onchange=e=>{if(!e.target.value)return;const d=new Date(Date.now()+9*3600000);d.setUTCDate(d.getUTCDate()-Number(e.target.value)+1);byId('subDateFrom').value=d.toISOString().slice(0,10);onSubScopeChange();};
   const shortcuts=document.createElement('div');shortcuts.className='sheet-shortcuts';
   for(const [label,filter] of [['미제출 확인','missing'],['명단 일치 실패 확인','unmatched']]){const b=document.createElement('button');b.className='btn';b.type='button';b.textContent=label;b.onclick=()=>{subAuditFilter=filter;setSubFilter('audit');document.querySelectorAll('#subAuditSeg button').forEach(x=>x.classList.toggle('active',x.dataset.audit===filter));};shortcuts.append(b);}
-  const scopeNote=document.createElement('p');scopeNote.className='sheet-info';scopeNote.textContent='기준일 이후 최신 1,000건까지 조회합니다. 더 보기는 조회된 기록에서 표시 항목을 늘립니다.';
+  const scopeNote=document.createElement('p');scopeNote.className='sheet-info';scopeNote.textContent='기준일 이후 제출을 모두 집계합니다. 더 보기를 누르면 40건씩 추가로 표시합니다.';
   byId('subList').before(shortcuts,scopeNote);
   const unmatched=document.createElement('button');unmatched.type='button';unmatched.dataset.audit='unmatched';unmatched.textContent='일치 실패';unmatched.onclick=()=>setSubAuditFilter('unmatched');byId('subAuditSeg').append(unmatched);
 

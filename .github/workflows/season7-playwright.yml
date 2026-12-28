@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'sheet.html'
+      - 'submit.html'
       - 'sheet-ui.*'
       - 'tactical-ui.js'
       - 'season7-*'
