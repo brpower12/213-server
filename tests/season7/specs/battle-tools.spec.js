@@ -215,10 +215,11 @@ test('@coords 기존 단색 구분선과 지형, 글자 마커 유지와 새 색
   expect(restored.structures).toEqual(legacy.structures);
 });
 
-test('@coords 작은 화면 회전 후 마커와 구분선, 맞춤 상태의 첫 칸부터 마지막 칸까지', async ({map,page})=>{
+test('@coords 작은 화면 회전 후 마커, 구분선, 수로와 맞춤 상태의 첫 칸부터 마지막 칸까지', async ({map,page})=>{
+  test.slow();
   await map.battle();
   const sizes=map.touch?[[320,568],[844,390],[390,844]]:[[1024,768],[1440,960]];
-  for(const tool of ['marker','border']){
+  for(const tool of ['marker','border','river']){
     await map.tool(tool);
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height});

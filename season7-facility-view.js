@@ -406,6 +406,7 @@ facilitySizeButton.onclick=()=>{
   target.restore();
   const marker={cell:st,cx,cy,angle,span:length*26/38,depth:thickness*15.6/20};
   drawSeason7GateInscription(target,marker,Math.max(.8,cell/16));
+  drawSeason7Entrance(target,st,x,y,cell);
   if(selected){
     target.save();
     target.strokeStyle='#f4bd55';target.lineWidth=2;target.setLineDash([5,4]);

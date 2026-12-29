@@ -61,15 +61,9 @@
   function season7GateOnField(target,map,parent,x,y,cell){
     const gate=season7FieldGate(map,parent);
     if(!gate)return;
-    const {waterAngle,angle}=gate;
-    const length=cell*Math.hypot(map.cols,map.rows);
+    const {angle}=gate;
     target.save();
     target.beginPath();target.rect(x,y,map.cols*cell,map.rows*cell);target.clip();
-    target.save();target.translate(x+map.cols*cell/2,y+map.rows*cell/2);target.rotate(waterAngle);
-    for(const [width,color] of [[1.2,'#455e4e'],[.88,'#34747c'],[.38,'#80b8b2']]){
-      target.fillStyle=color;target.fillRect(-length/2,-cell*width/2,length,cell*width);
-    }
-    target.restore();
     const cx=x+gate.cx*cell,cy=y+gate.cy*cell,w=gate.width*cell,h=gate.depth*cell;
     target.save();target.translate(cx,cy);target.rotate(angle);
     target.beginPath();target.rect(-w/2,-h/2,w,h);target.clip();

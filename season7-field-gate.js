@@ -56,19 +56,68 @@
     return 'X '+(conflict.x+1)+', Y '+(conflict.y+1)+'의 '+name+'과 겹쳐 변경하지 않았습니다.';
   }
 
+  function season7ManualGate(map){
+    // A selection takes precedence over a linked crossing. A single gate
+    // on a standalone field stays accessible even when the inspector closes.
+    let single=null;
+    for(const st of map.structures||[]){
+      if(st.kind!=='gate')continue;
+      if(st.id===selTacticalId)return st;
+      single=single===null?st:false;
+    }
+    return single&&battleParent(map)?.poi!=='gate'?single:null;
+  }
+
+  function season7ManualOpening(st){
+    const vertical=st.gateDir?st.gateDir==='v':st.h>st.w;
+    const length=vertical?st.h:st.w,depth=vertical?st.w:st.h;
+    const width=Number.isInteger(st.season7Entrance)?st.season7Entrance:5;
+    return season7Opening(st.w,st.h,vertical?Math.PI/2:0,Math.min(length,width),depth);
+  }
+
+  function drawSeason7Entrance(target,st,x,y,cell){
+    const gate=season7ManualOpening(st);
+    const span=gate.width*cell,depth=gate.depth*cell;
+    const band=Math.min(depth*.15,cell*.7),gap=Math.min(cell*.12,Math.max(.5,cell*.055));
+    target.save();
+    target.translate(x+gate.cx*cell,y+gate.cy*cell);
+    target.rotate(gate.angle);
+    for(const edge of [-1,1]){
+      target.save();
+      target.scale(1,edge);
+      target.translate(-span/2,-depth/2);
+      target.fillStyle='#192d2b';target.fillRect(0,0,span,band);
+      for(let i=0;i<gate.width;i++){
+        const px=i*cell+gap/2;
+        target.fillStyle=i%2?'#788783':'#a1aaa3';target.fillRect(px,0,cell-gap,band*.88);
+        target.fillStyle='#f6d178';target.fillRect(px,0,cell-gap,Math.min(band*.88,Math.max(1.8,band*.34)));
+      }
+      target.restore();
+    }
+    target.restore();
+  }
+
   function syncSeason7Opening(error=''){
     const map=HOST_POLICY.canEdit&&S.mapMode==='tactical'&&S.tacticalMaps[S.tacticalKey];
-    const gate=map&&season7FieldGate(map);
-    const key=gate?JSON.stringify([S.tacticalKey,map.cols,map.rows,gate.angle,gate.width,gate.depth]):'';
+    const st=map&&season7ManualGate(map);
+    const gate=st?season7ManualOpening(st):map&&season7FieldGate(map);
+    const field=gate?{id:S.tacticalKey,cols:st?st.w:map.cols,rows:st?st.h:map.rows,angle:gate.angle,
+      width:gate.width,depth:gate.depth,...(st?{manualId:st.id,x:st.x,y:st.y}:{})}:null;
+    const key=JSON.stringify(field);
     if(!error&&key===syncSeason7Opening.last)return;
     syncSeason7Opening.last=key;
-    sendSeason7Opening(gate?{id:S.tacticalKey,cols:map.cols,rows:map.rows,angle:gate.angle,
-      width:gate.width,depth:gate.depth}:null,error);
+    sendSeason7Opening(field,error);
   }
 
   function changeSeason7Opening(request){
     if(!HOST_POLICY.canEdit||S.mapMode!=='tactical'||S.tacticalKey!==request.id)return;
     const map=S.tacticalMaps[request.id];
+    if(!map)return;
+    const st=season7ManualGate(map);
+    if(st||request.manualId){
+      if(st&&st.id===request.manualId)changeSeason7ManualOpening(map,st,request.width);
+      return;
+    }
     const gate=map&&season7FieldGate(map,battleParent(map),request);
     if(!gate)return;
     if(gate.width!==request.width||gate.depth!==request.depth){
@@ -81,12 +130,45 @@
     toast('관문 입구 '+gate.width+'칸, 깊이 '+gate.depth+'칸');
   }
 
+  function changeSeason7ManualOpening(map,st,width){
+    if(!HOST_POLICY.canEdit||S.mapMode!=='tactical'||map!==S.tacticalMaps[S.tacticalKey]||
+      !map.structures.includes(st))return;
+    const gate=season7ManualOpening(st);
+    if(!Number.isInteger(width)||width<1||width>gate.maxWidth){
+      toast('입구 폭은 1~'+gate.maxWidth+'칸입니다.');return;
+    }
+    if(width===gate.width)return;
+    st.season7Entrance=width;
+    commit();renderInspector();
+  }
+
   // A manually placed gate can also be turned and resized via the inspector.
   // Compute the candidate without moving the original until it is clear.
   function bindSeason7ManualGate(map,st){
     if(st.kind!=='gate')return;
     const dir=st.gateDir||(st.h>st.w?'v':'h');
     const length=document.getElementById('tGateEditLength'),depth=document.getElementById('tGateEditThickness');
+    const entry=season7ManualOpening(st);
+    const box=document.createElement('div');
+    box.className='s7-manual-opening';
+    box.innerHTML=`<div class="s7-cell-stepper">
+      <label for="s7EntryWidth">입구 폭</label>
+      <button type="button" aria-label="입구 한 칸 줄이기">−</button>
+      <input id="s7EntryWidth" type="number" min="1" step="1" inputmode="numeric">
+      <button type="button" aria-label="입구 한 칸 늘리기">＋</button><span>칸</span>
+    </div><small></small>`;
+    document.getElementById('tName').closest('.field').before(box);
+    const input=box.querySelector('input'),[less,more]=box.querySelectorAll('button');
+    input.value=entry.width;input.max=entry.maxWidth;
+    less.disabled=!HOST_POLICY.canEdit||entry.width<=1;
+    more.disabled=!HOST_POLICY.canEdit||entry.width>=entry.maxWidth;
+    input.disabled=!HOST_POLICY.canEdit;
+    less.onclick=()=>changeSeason7ManualOpening(map,st,entry.width-1);
+    more.onclick=()=>changeSeason7ManualOpening(map,st,entry.width+1);
+    input.onchange=()=>{changeSeason7ManualOpening(map,st,input.valueAsNumber);input.value=season7ManualOpening(st).width;};
+    input.onkeydown=e=>{if(e.key==='Enter')input.blur();};
+    const start=entry.vertical?st.y+entry.top:st.x+entry.left;
+    box.querySelector('small').textContent='금색 입구 / '+(entry.vertical?'Y ':'X ')+(start+1)+(entry.width>1?'–'+(start+entry.width):'');
     const apply=nextDir=>{
       const v=nextDir==='v',len=length.valueAsNumber,thick=depth.valueAsNumber;
       const w=clamp(v?thick:len,1,map.cols),h=clamp(v?len:thick,1,map.rows);
@@ -98,7 +180,9 @@
       }else if(!tacticalPlacementIsFree(map,next,st.id)){
         toast('관문이나 다른 건물과 겹쳐 변경하지 않았습니다.');
       }else{
-        Object.assign(st,next);commit();
+        Object.assign(st,next);
+        if(st.season7Entrance!=null)st.season7Entrance=season7ManualOpening(st).width;
+        commit();
       }
       renderInspector();
     };
@@ -111,6 +195,7 @@
   function adapt(replace,origin,nonce){
     replace(/function tacticalPlacementIsFree\(map,next,ignoreId=null\)\{/,[
       season7Opening,season7FieldGate,season7GateConflict,season7CrossingError,
+      season7ManualGate,season7ManualOpening,drawSeason7Entrance,changeSeason7ManualOpening,
       syncSeason7Opening,changeSeason7Opening,bindSeason7ManualGate,
       `function sendSeason7Opening(field,error){
         parent.postMessage({type:'season7-editor:opening',channel:${JSON.stringify(nonce)},field,error},${JSON.stringify(origin)});
@@ -158,6 +243,17 @@ $&`);
       renderInspector();toast("관문이나 다른 건물과 겹쳐 원래 위치로 돌렸습니다.");
     }else{save();toast("전투맵 건물을 옮겼습니다");}
   }`);
+    // Leave the grid guides visible outside a selected gate. The cursor
+    // otherwise obscures the gate name and the highlighted opening cells.
+    replace(/  drawTacticalCellCursor\(ctx\);/,`  if(tacticalCursorIsActive()&&['pan','select','river'].includes(S.tacticalTool)){
+    const {tx,ty}=tacticalCellCursor;
+    const gate=map.structures.find(st=>st.kind==='gate'&&tx>=st.x&&ty>=st.y&&tx<st.x+st.w&&ty<st.y+st.h);
+    if(gate){
+      ctx.save();ctx.beginPath();ctx.rect(x,y,bw,bh);
+      ctx.rect(x+gate.x*tc,y+gate.y*tc,gate.w*tc,gate.h*tc);
+      ctx.clip('evenodd');drawTacticalCellCursor(ctx);ctx.restore();
+    }else drawTacticalCellCursor(ctx);
+  }else drawTacticalCellCursor(ctx);`);
     // Manual gates retain their original 9 × 1 default and saved dimensions.
     replace(/(id="tGate(?:Edit)?Length" type="number" min=")5"/g,(_,prefix)=>prefix+'1"');
     replace(/S\.tacticalGateLength=Math\.max\(5,/,'S.tacticalGateLength=Math.max(1,');
@@ -180,10 +276,13 @@ $&`);
       const w=width.valueAsNumber,h=depth.valueAsNumber;
       const gate=season7Opening(current.cols,current.rows,current.angle,w,h);
       const invalid=w!==gate.width||h!==gate.depth;
-      const span=(lo,hi)=>String(lo+1)+(hi-lo>1?'–'+hi:'');
+      const span=(lo,hi,offset=0)=>String(offset+lo+1)+(hi-lo>1?'–'+(offset+hi):'');
       const direction=gate.vertical?'세로':'가로';
       hint.dataset.error=String(invalid);
-      hint.textContent=invalid?(gate.diagonal?'폭과 깊이의 합을 '+gate.diagonalLimit+'칸 이내로 입력하세요.':
+      hint.textContent=current.manualId?(invalid?'입구 폭은 1~'+gate.maxWidth+'칸까지 가능합니다.':
+        '금색 입구 / '+(gate.vertical?'Y '+span(gate.top,gate.bottom,current.y):'X '+span(gate.left,gate.right,current.x))+
+        ' / 건물 '+current.cols+'×'+current.rows+'칸 유지'):
+        invalid?(gate.diagonal?'폭과 깊이의 합을 '+gate.diagonalLimit+'칸 이내로 입력하세요.':
         '폭 1–'+gate.maxWidth+'칸, 깊이 1–'+gate.maxDepth+'칸까지 가능합니다.'):
         gate.diagonal?'대각선 '+(gate.angle<0?'↗':'↘')+' / 관문 방향 기준 '+w+' × '+h+'칸':
         direction+' / X '+span(gate.left,gate.right)+' / Y '+span(gate.top,gate.bottom);
@@ -206,7 +305,10 @@ $&`);
       }
       current=field;menu.hidden=!field;menu.open=false;
       if(!field)return;
-      const title='관문 입구 '+field.width+'칸, 깊이 '+field.depth+'칸 조정';
+      depth.parentElement.hidden=!!field.manualId;
+      menu.querySelector('strong').textContent=field.manualId?'직접 배치한 관문':'이 전장의 관문';
+      reset.textContent=field.manualId?'기본 '+Math.min(5,field.angle?field.rows:field.cols)+'칸':'기본 5 × 2';
+      const title='관문 입구 '+field.width+'칸'+(field.manualId?'':', 깊이 '+field.depth+'칸')+' 조정';
       summary.title=title;summary.setAttribute('aria-label',title);
       summary.dataset.mobile='관문 '+field.width+'칸';
       el('Label').textContent='관문 입구 '+field.width+'칸';
@@ -222,9 +324,13 @@ $&`);
         if(event.key==='Enter'){event.preventDefault();apply.click();}
       });
     }
-    reset.addEventListener('click',()=>{width.value='5';depth.value='2';preview();});
+    reset.addEventListener('click',()=>{
+      width.value=Math.min(5,+width.max);
+      depth.value=current.manualId?current.depth:2;
+      preview();
+    });
     apply.addEventListener('click',()=>{
-      if(current&&!apply.disabled)send('opening',{id:current.id,width:width.valueAsNumber,depth:depth.valueAsNumber});
+      if(current&&!apply.disabled)send('opening',{id:current.id,manualId:current.manualId,width:width.valueAsNumber,depth:depth.valueAsNumber});
     });
     return {menu,sync};
   }

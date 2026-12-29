@@ -609,11 +609,11 @@ body.season7-local #season7RosterMenu > summary::after {
 body.season7-local #season7RosterMenu[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
 body.season7-local .s7-roster-body { display: grid; gap: 9px; padding-bottom: 10px; }
 
-body.season7-local #tacticalContextDock:is([data-tool=marker],[data-tool=border]) {
+body.season7-local #tacticalContextDock:is([data-tool=marker],[data-tool=border],[data-tool=river]) {
   background: var(--s7-panel) !important;
   border-color: var(--s7-line) !important;
 }
-body.season7-local #tacticalContextDock :is(#tacticalMarkerCard,#s7BorderCard) {
+body.season7-local #tacticalContextDock :is(#tacticalMarkerCard,#s7BorderCard,#s7RiverCard) {
   display: grid;
   grid-template-columns: minmax(0,1fr);
   gap: 8px;
@@ -728,21 +728,21 @@ body.season7-local .s7-marker-dimensions input::-webkit-inner-spin-button { appe
 body.season7-local #tMarkerPreview { width: 100%; }
 
 @media (max-width: 1000px) {
-  body.season7-local #tacticalContextDock.open:is([data-tool=marker],[data-tool=border]) {
+  body.season7-local #tacticalContextDock.open:is([data-tool=marker],[data-tool=border],[data-tool=river]) {
     display: flex !important;
     flex-direction: row-reverse !important;
     align-items: flex-start;
     flex: 0 0 auto !important;
   }
-  body.season7-local #tacticalContextDock:is([data-tool=marker],[data-tool=border]) .tactical-context-head {
+  body.season7-local #tacticalContextDock:is([data-tool=marker],[data-tool=border],[data-tool=river]) .tactical-context-head {
     flex: 0 0 auto;
     padding: 5px 4px 0 0 !important;
     background: transparent;
     border: none;
   }
-  body.season7-local #tacticalContextDock:is([data-tool=marker],[data-tool=border]) .tactical-context-head div,
+  body.season7-local #tacticalContextDock:is([data-tool=marker],[data-tool=border],[data-tool=river]) .tactical-context-head div,
   body.season7-local #tMarkerPreview { display: none !important; }
-  body.season7-local #tacticalContextDock:is([data-tool=marker],[data-tool=border]) .tactical-context-body {
+  body.season7-local #tacticalContextDock:is([data-tool=marker],[data-tool=border],[data-tool=river]) .tactical-context-body {
     flex: 1 1 auto;
     min-width: 0;
     align-self: stretch;
@@ -779,7 +779,7 @@ body.season7-local #tMarkerPreview { width: 100%; }
     background: transparent !important;
   }
   body.season7-local.embedded .app .topbar .statusline :is(#gridStatus,#countStatus) { display: none !important; }
-  body.season7-local.embedded[data-mapmode=tactical] #tacticalContextDock.open:is([data-tool=marker],[data-tool=border]) {
+  body.season7-local.embedded[data-mapmode=tactical] #tacticalContextDock.open:is([data-tool=marker],[data-tool=border],[data-tool=river]) {
     max-height: 122px !important;
   }
   body.season7-local #tacticalContextDock :is(#s7BorderCard,#tacticalMarkerCard:not([data-shape=box])) {
@@ -793,4 +793,81 @@ body.season7-local #tMarkerPreview { width: 100%; }
   }
   body.season7-local #tMarkerPresets button { min-height: 36px; }
   body.season7-local #tacticalMarkerCard :is(#tMarkerText,.s7-marker-dimensions input) { min-height: 36px; }
+}
+
+/* Battle geometry is measured in cells, including on a touch screen. */
+body.season7-local .s7-manual-opening {
+  background: #192e27;
+  border: 1px solid #527366;
+  border-radius: 9px;
+  padding: 8px;
+  margin: 4px 0 8px;
+}
+body.season7-local .s7-manual-opening small {
+  display: block;
+  color: #f6d178;
+  margin-top: 6px;
+  font-size: 12px;
+}
+body.season7-local .s7-cell-stepper {
+  display: grid;
+  grid-template-columns: minmax(39px,1fr) 38px minmax(42px,1.25fr) 38px auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--s7-sand);
+  font-size: 13px;
+  font-weight: 650;
+}
+body.season7-local .s7-cell-stepper :is(input,button),
+body.season7-local #s7RiverCard button {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 3px;
+  text-align: center;
+  background: var(--s7-tool);
+  border: 1px solid var(--s7-line);
+  color: var(--s7-sand);
+  border-radius: 7px;
+  font: 650 16px/1.2 var(--ui-font);
+}
+body.season7-local .s7-cell-stepper input { background: #11221e; appearance: textfield; }
+body.season7-local .s7-cell-stepper input::-webkit-inner-spin-button { appearance: none; }
+body.season7-local :is(.s7-cell-stepper,#s7RiverCard) button { cursor: pointer; }
+body.season7-local :is(.s7-cell-stepper,#s7RiverCard) button:disabled { opacity: .42; cursor: default; }
+
+body.season7-local #s7RiverCard .s7-river-actions {
+  display: grid;
+  grid-template-columns: .9fr 1fr 1fr;
+  gap: 4px;
+}
+body.season7-local #s7RiverCard .s7-river-actions button {
+  padding: 3px 1px;
+  line-height: 1.2;
+  font-size: 12px;
+  word-break: keep-all;
+}
+body.season7-local #s7RiverCard #s7RiverGate:enabled {
+  color: #b4f4f0;
+  background: #1c4544;
+  border-color: #589997;
+}
+body.season7-local #s7RiverCard #s7RiverRemove:enabled { color: #ffc5a1; }
+body.season7-local #s7RiverHint { font-size: 12px; line-height: 1.25; color: var(--s7-muted); }
+body.season7-local #s7RiverCard[data-selected=true] #s7RiverHint { color: #ffdf91; }
+body.season7-local #tools [data-ttool=river] { --tool-accent: #83dfdd; }
+@media (max-width: 1000px) {
+  body.season7-local #s7RiverCard .s7-river-actions button,
+  body.season7-local .s7-cell-stepper :is(button,input) { min-height: 44px; }
+  body.season7-local .s7-cell-stepper { grid-template-columns: 1fr 44px minmax(50px,1fr) 44px auto; }
+  body.season7-local #tacticalContextDock #s7RiverCard { gap: 5px; }
+  body.season7-local #s7RiverHint { text-align: center; }
+}
+@media (min-width: 640px) and (max-width: 1000px) {
+  body.season7-local #tacticalContextDock #s7RiverCard {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    column-gap: 12px;
+  }
+  body.season7-local #s7RiverHint { grid-column: 1/-1; }
 }

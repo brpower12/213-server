@@ -247,7 +247,7 @@
       }`;
     const policy=`script-src 'nonce-${nonce}'; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'`;
     replace(/<head>/,`<head><meta http-equiv="Content-Security-Policy" content="${policy}">`);
-    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261229-2"></head>`);
+    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261229-3"></head>`);
     replace(/<body>/,'<body class="season7-local season7-overview">');
     replace(/<title>[^<]+<\/title>/,`<title>213 ${alliance} 시즌 7</title>`);
     replace(/COORD_MAX=1000/,'COORD_MAX=1599');
@@ -332,6 +332,7 @@
     window.Season7Display.adapt(replace,origin);
     adaptBoardControls(replace);
     window.Season7BattleTools.adapt(replace);
+    window.Season7Rivers.adapt(replace);
     replace(/(<div class="coordread" id="coordread">)칸 —/,'$1');
     replace(/readout\.textContent="칸 —"/g,'readout.textContent=""');
     replace(/const toWorld=\(sx,sy\)=>[^\n]+/,match=>match+`
