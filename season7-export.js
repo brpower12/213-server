@@ -92,10 +92,17 @@
     target.restore();
   }
 
+  // A phone in landscape can leave less than 180px for the field. Keep
+  // identical grid geometry for hit testing, drawing and the fit button.
+  function season7FieldBaseCell(cols,rows){
+    const pad=Math.max(24,Math.min(48,W*.045));
+    const usable=size=>Math.max(1,Math.min(size-8,Math.max(180,size-pad*2)));
+    return Math.min(usable(W)/cols,usable(H)/rows);
+  }
+
   function season7FitWork(map){
     const box=tacticalExportContentBounds(map,battleParent(map));
-    const pad=Math.max(24,Math.min(48,W*.045));
-    const base=Math.min(Math.max(180,W-pad*2)/map.cols,Math.max(180,H-pad*2)/map.rows);
+    const base=season7FieldBaseCell(map.cols,map.rows);
     const cell=Math.min((W-20)/(box.x1-box.x0),Math.max(1,H-78)/(box.y1-box.y0));
     map.zoom=clamp(cell/base,1,12);
     map.panX=(map.cols-box.x1-box.x0)*base*map.zoom/2;
@@ -127,7 +134,7 @@
 
   function adapt(replace,origin){
     replace(/function closePngExportDialog\(\)\{/,[
-      'let season7Encoding=false,season7ExportDate="";',season7SaveCanvas,season7GateOnField,season7FitWork,season7NoteLayout,
+      'let season7Encoding=false,season7ExportDate="";',season7SaveCanvas,season7GateOnField,season7FieldBaseCell,season7FitWork,season7NoteLayout,
       'function closePngExportDialog(){'
     ].join('\n'));
     replace(/if\(event\.data\.type==="nxt-tactical-map:configure"\)\{/,`
@@ -152,6 +159,8 @@
     document.getElementById('s7FullGrid').textContent=map.cols+' × '+map.rows+'칸 전체 저장';
     openPngExportDialog();return;
   }`);
+    replace(/  const pad=Math.max\(24,Math.min\(48,W\*\.045\)\),top=52,availW=[^\n]+\n  const baseCell=Math.min\(availW\/cols,availH\/rows\)/,
+      '  const top=0,baseCell=season7FieldBaseCell(cols,rows)');
     replace(/function fit\(force=false\)\{[^\n]*?if\(S\.mapMode==="tactical"\)\{/,`$&
     if(force&&S.tacticalKey)return season7FitWork(tacticalMap(S.tacticalKey));`);
     replace(/  if\(parent\?\.poi==="gate"\)\{\n    const horizontal=[^\n]+midX=cols\/2[\s\S]*?\n  \}/,

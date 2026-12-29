@@ -364,7 +364,7 @@ test('@coords NXT와 AST에 날짜별 진출 공유, AST 보기 계정으로 배
   await menu(map);
   await button(page,'LocalDate').fill('2026-12-24');
   await click('AstTogether');
-  await expect(button(page,'ShareDate')).toHaveText('NXT · AST 저장');
+  await expect(button(page,'ShareDate')).toHaveText('NXT와 AST에 저장');
   await click('ShareDate');
   await expect(button(page,'SharedStatus')).toContainText('AST 공유 완료');
   await expect(button(page,'AstTogether')).not.toBeChecked();
@@ -690,8 +690,9 @@ test('@coords 저장을 누른 뒤 서버가 응답하기 전에 칠한 땅은 �
   expect(rows.map(row=>row.revision)).toEqual([1,1,1]);
 });
 
-test('저장·열기 메뉴 날짜와 버튼이 화면 너비 안에 표시되고 상세 메뉴는 닫힌 상태로 시작',async({map,page})=>{
+test('저장 및 열기 메뉴 날짜와 버튼이 화면 너비 안에 표시되고 상세 메뉴는 닫힌 상태로 시작',async({map,page})=>{
   const el=id=>button(page,id);
+  await expect(el('SharedMenu > summary')).toHaveText('저장 및 열기');
   await menu(map);await el('LocalDate').fill('2026-12-28');await map.click(el('ShareDate'));
   await expect(el('SharedStatus')).toContainText('2026-12-28 지도 공유 완료');
   await map.click(el('SharedMenu > summary'));

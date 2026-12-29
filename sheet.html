@@ -3050,9 +3050,13 @@ body.migration-tab-open footer{display:none!important}
   .season7-mode-tabs #season7SavePng{padding:4px 7px;gap:3px}
   #season7SavePng span{display:none}
 }
-@media(max-height:700px) and (max-width:1000px){
+@media(max-height:760px) and (max-width:1000px){
   body.tactical-tab-open:not(.strategy-fullscreen):has(#view-tactical.season7-current .season7-edit-active){overflow-y:auto}
-  body.tactical-tab-open:not(.strategy-fullscreen) #view-tactical.season7-current:has(.season7-edit-active){min-height:510px}
+  body.tactical-tab-open:not(.strategy-fullscreen):has(#view-tactical.season7-current .season7-edit-active) #appShell :is(header,.sheet-nav-shell){position:relative;top:auto}
+  body.tactical-tab-open:not(.strategy-fullscreen) #view-tactical.season7-current:has(.season7-edit-active){min-height:max(448px,100dvh)}
+}
+@media(max-height:760px) and (max-width:639px){
+  body.tactical-tab-open:not(.strategy-fullscreen) #view-tactical.season7-current:has(.season7-edit-active){min-height:clamp(100dvh,640px,calc(100dvh + var(--strategy-switch-height,52px)))}
 }
 /* Keep the map controls independent of the other sheet tabs. */
 #season7Panel{
@@ -3125,7 +3129,7 @@ body.migration-tab-open footer{display:none!important}
 .s7-mobile-icon,#season7ActiveTool{display:none}
 @media(max-width:820px){
   #season7Panel .season7-mode-tabs{
-    display:grid;grid-template-columns:minmax(0,3fr) minmax(56px,.93fr) minmax(69px,1.16fr);
+    display:grid;grid-template-columns:minmax(0,3fr) minmax(56px,.93fr) minmax(78px,1.24fr);
     gap:5px 4px;padding:5px 6px 4px
   }
   #season7Panel .season7-view-controls{display:grid;grid-template-columns:1fr 1.18fr 1.16fr;gap:3px}
@@ -3185,7 +3189,7 @@ body.migration-tab-open footer{display:none!important}
 @media(max-width:359px){
   #season7Panel .season7-mode-tabs .season7-territory-legend{font-size:11px;gap:6px}
   #season7Panel .season7-territory-legend i{flex-basis:11px;height:11px}
-  #season7Panel .season7-mode-tabs{gap:4px 2px;padding-inline:3px;grid-template-columns:minmax(0,1fr) 55px 65px}
+  #season7Panel .season7-mode-tabs{gap:4px 2px;padding-inline:3px;grid-template-columns:minmax(0,1fr) 55px 72px}
   #season7Panel .season7-mode-tabs .season7-editor-note{column-gap:1px}
   #season7Panel .season7-facility-choices button{font-size:11px}
   #season7Panel .season7-view-controls button,#season7Panel .season7-shared-menu>summary{padding-inline:1px;font-size:12px}
@@ -4041,7 +4045,7 @@ body.mem-modal-open{overflow:hidden}
         <select id="season7WorkspaceAlliance"><option value="NXT">NXT</option><option value="AST">AST</option></select>
       </label>
       <details id="season7SharedMenu" class="season7-shared-menu">
-        <summary>저장·열기</summary>
+        <summary>저장 및 열기</summary>
         <div class="season7-shared-panel">
           <div class="season7-file-status">
             <p id="season7SharedStatus" role="status">시즌 7 지도</p>
@@ -4063,7 +4067,7 @@ body.mem-modal-open{overflow:hidden}
             <small id="season7ShareHint"></small>
             <div id="season7AstTools" hidden>
               <label class="season7-file-check"><input type="checkbox" id="season7AstTogether">AST에도 공유</label>
-              <label class="season7-file-check" hidden><input type="checkbox" id="season7AstMarks">화살표·전략 표시 포함</label>
+              <label class="season7-file-check" hidden><input type="checkbox" id="season7AstMarks">화살표와 전략 표시 포함</label>
               <small id="season7AstHint" hidden>AST에는 시설과 점령 현황만 공유합니다.</small>
             </div>
             <div class="season7-shared-buttons">
@@ -4084,13 +4088,13 @@ body.mem-modal-open{overflow:hidden}
             </div>
           </div>
           <details id="season7FileOptions" class="season7-file-extra">
-            <summary>작업본·파일 관리</summary>
+            <summary>작업본 및 파일 관리</summary>
             <div class="season7-file-stack">
               <output id="season7DraftInfo"></output>
               <button id="season7SharedSave" class="btn sm" type="button" hidden disabled>공유본 저장</button>
               <button id="season7ProgressSave" class="btn sm" type="button" hidden>진행 기록 저장</button>
               <div id="season7AstRecordOptions" class="season7-file-stack" hidden>
-                <label class="season7-file-check"><input type="checkbox" id="season7AstRecordMarks">AST에 화살표·전략 표시도 전송</label>
+                <label class="season7-file-check"><input type="checkbox" id="season7AstRecordMarks">AST에 화살표와 전략 표시도 전송</label>
                 <button id="season7AstRecord" class="btn sm" type="button" disabled>선택한 운영진 기록을 AST에 공유</button>
               </div>
               <div id="season7RemoteList" class="season7-progress-fields" hidden>
@@ -10785,10 +10789,11 @@ init();
 <script src="./season7-waterways.js?v=20261215-2"></script>
 <script src="./season7-overview-placement.js?v=20261221-3"></script>
 <script src="./season7-overview-arrows.js?v=20261222-4"></script>
-<script src="./season7-field-gate.js?v=20261229-1"></script>
-<script src="./season7-export.js?v=20261229-1"></script>
+<script src="./season7-field-gate.js?v=20261229-2"></script>
+<script src="./season7-export.js?v=20261229-2"></script>
 <script src="./season7-display.js?v=20261229-1"></script>
-<script src="./season7-editor.js?v=20261229-1"></script>
+<script src="./season7-battle-tools.js?v=20261229-2"></script>
+<script src="./season7-editor.js?v=20261229-2"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

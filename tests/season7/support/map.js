@@ -90,8 +90,8 @@ export class MapDriver {
     const { cols, rows, zoom, panX, panY } = s.tacticalMaps[s.tacticalKey];
     const { width, height } = box;
     const inset = Math.max(24, Math.min(48, width * 0.045));
-    const pitch = Math.min(Math.max(180, width - 2 * inset) / cols,
-      Math.max(180, height - 2 * inset) / rows) * zoom;
+    const available = axis => axis < 188 ? Math.max(1,axis-8) : Math.max(180,axis-2*inset);
+    const pitch = Math.min(available(width) / cols,available(height) / rows) * zoom;
     return { box, cols, rows, pitch, x: (width - cols * pitch) / 2 + panX,
       y: (height - rows * pitch) / 2 + panY };
   }

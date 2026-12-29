@@ -53,7 +53,7 @@
     const conflict=map.structures.find(st=>season7GateConflict(gate,st));
     if(!conflict)return '';
     const name=conflict.kind==='shelter'?'쉘터':'건물';
-    return 'X '+(conflict.x+1)+' · Y '+(conflict.y+1)+'의 '+name+'과 겹쳐 변경하지 않았습니다.';
+    return 'X '+(conflict.x+1)+', Y '+(conflict.y+1)+'의 '+name+'과 겹쳐 변경하지 않았습니다.';
   }
 
   function syncSeason7Opening(error=''){
@@ -78,7 +78,7 @@
     if(error){syncSeason7Opening(error);return;}
     map.season7Gate={width:gate.width,depth:gate.depth};
     commit();
-    toast('관문 입구 '+gate.width+'칸 · 깊이 '+gate.depth+'칸');
+    toast('관문 입구 '+gate.width+'칸, 깊이 '+gate.depth+'칸');
   }
 
   // A manually placed gate can also be turned and resized via the inspector.
@@ -185,8 +185,8 @@ $&`);
       hint.dataset.error=String(invalid);
       hint.textContent=invalid?(gate.diagonal?'폭과 깊이의 합을 '+gate.diagonalLimit+'칸 이내로 입력하세요.':
         '폭 1–'+gate.maxWidth+'칸, 깊이 1–'+gate.maxDepth+'칸까지 가능합니다.'):
-        gate.diagonal?'대각선 '+(gate.angle<0?'↗':'↘')+' · 관문 방향 기준 '+w+' × '+h+'칸':
-        direction+' · X '+span(gate.left,gate.right)+' / Y '+span(gate.top,gate.bottom);
+        gate.diagonal?'대각선 '+(gate.angle<0?'↗':'↘')+' / 관문 방향 기준 '+w+' × '+h+'칸':
+        direction+' / X '+span(gate.left,gate.right)+' / Y '+span(gate.top,gate.bottom);
       apply.disabled=invalid||(w===current.width&&h===current.depth);
       for(const btn of steps){
         const field=btn.dataset.axis==='width'?width:depth;

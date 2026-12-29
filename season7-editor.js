@@ -247,7 +247,7 @@
       }`;
     const policy=`script-src 'nonce-${nonce}'; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'`;
     replace(/<head>/,`<head><meta http-equiv="Content-Security-Policy" content="${policy}">`);
-    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261221-6"></head>`);
+    replace(/<\/head>/,`<style>${css}</style><link rel="stylesheet" href="./season7-board.css?v=20261229-2"></head>`);
     replace(/<body>/,'<body class="season7-local season7-overview">');
     replace(/<title>[^<]+<\/title>/,`<title>213 ${alliance} 시즌 7</title>`);
     replace(/COORD_MAX=1000/,'COORD_MAX=1599');
@@ -331,6 +331,7 @@
     window.Season7Export.adapt(replace,origin);
     window.Season7Display.adapt(replace,origin);
     adaptBoardControls(replace);
+    window.Season7BattleTools.adapt(replace);
     replace(/(<div class="coordread" id="coordread">)칸 —/,'$1');
     replace(/readout\.textContent="칸 —"/g,'readout.textContent=""');
     replace(/const toWorld=\(sx,sy\)=>[^\n]+/,match=>match+`
@@ -340,6 +341,7 @@ function season7FitScale(width,height){
 }
 function setSeason7Mode(overview,returnWorld){
   setSeason7Brush('',null);
+  if(overview){closeMobilePanel('panelLeft');closeMobilePanel('panelRight');}
   if(overview&&returnWorld&&S.mapMode==='tactical')exitTactical();
   if(!HOST_POLICY.canEdit&&S.mapMode==='world')S.tool='select';
   const zoomControls=document.querySelector('.zoomctl'),zoomHost=overview?document.getElementById('tools'):stage;
@@ -387,18 +389,23 @@ function setSeason7Mode(overview,returnWorld){
       });
       const files=document.querySelector('.season7-files');
       const narrow=matchMedia('(max-width: 1000px)');
+      const landscapeTools=matchMedia('(min-width: 640px) and (max-height: 460px)');
       const toolbar=document.querySelector('.topbar'),info=document.querySelector('.statusline');
       const scenario=toolbar.querySelector('.scenario'),left=document.getElementById('panelLeft');
+      scenario.querySelector('input').setAttribute('aria-label','작전명');
       function arrangeEditorBar(){
         if(narrow.matches){
-          toolbar.after(info);
+          if(landscapeTools.matches)toolbar.append(info);
+          else toolbar.after(info);
           left.prepend(scenario);
         }else{
           toolbar.prepend(info);
           toolbar.querySelector('.topbar-actions').before(scenario);
         }
       }
-      narrow.addEventListener('change',arrangeEditorBar);arrangeEditorBar();
+      narrow.addEventListener('change',arrangeEditorBar);
+      landscapeTools.addEventListener('change',arrangeEditorBar);
+      arrangeEditorBar();
       document.addEventListener('click',event=>{if(!files.contains(event.target)||event.target.closest('.season7-files-menu button'))files.open=false;});
       files.addEventListener('keydown',event=>{if(event.key==='Escape'&&files.open){files.open=false;files.querySelector('summary').focus();}});`;
     replace(/<script>/,`<script nonce="${nonce}">${bootstrap}\n`);
@@ -421,7 +428,6 @@ function setSeason7Mode(overview,returnWorld){
       back:'M10 5l-7 7 7 7M3 12h12q6 0 6 7',
       shelter:'M3 10l9-7 9 7v10H3zM9 20v-7h6v7',
       marker:'M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12zM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-      ridge:'M2 19l7-14 5 10 3-6 5 10zM6 11l3 2 3-2',
       border:'M4 5h5v5H4zM15 14h5v5h-5zM9 7h8v7',
       text:'M13 5H4v16h16v-9M8 14l10-11 3 3-10 11-4 1z',
       erase:'M3 14l11-11 7 7-11 11H9zM8 9l7 7M9 21h12',
@@ -430,17 +436,12 @@ function setSeason7Mode(overview,returnWorld){
       map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16'
     };
     const svg=key=>'<svg class="s7-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[key]+'"/></svg>';
-    // The narrow inspector cannot fit a run of OS-specific emoji. Show
-    // thickness with a scalable swatch and keep the exact row count.
-    replace(/<span class="mountain-brush-rocks">[^<]*<\/span>/,
-      '<span class="s7-thickness" aria-hidden="true" style="--depth:${n}"></span>');
     replace(/const TACTICAL_CONTEXT_META=\{[\s\S]*?\n\};/,block=>
       block.replace(/title:"[^가-힣"]+(?=[가-힣])/g,'title:"'));
     replace(/<button class="tool-button [^>]*><span[^>]*>.*?<\/span>/g,tag=>{
       const tool=tag.match(/data-(?:ttool|tool)="([^"]+)"/)?.[1];
       let key=tool;
       if(tool==='terrain')key=tag.match(/data-terrain="([^"]+)"/)?.[1];
-      if(tool==='mountain')key='ridge';
       if(tool==='route')key='arrow';
       if(tool==='place')key='site';
       if(tag.includes('btnBackWorld'))key='back';
@@ -620,7 +621,6 @@ $&
     replace(/color:kind==="shelter"\?"#f4bd55":null/,'color:kind==="shelter"?season7SelectedTeam()?.color||"#f4bd55":null');
     replace(/hexA\(templeZone\?templeZoneFill:theme.fill,/,'hexA(templeZone?templeZoneFill:(st.color||theme.fill),');
     replace(/  const source=parent&&map\.sourceKey&&parent\.poi!=="temple"[\s\S]*?(?=  if\(map\.watermark!==false\)drawCreatorWatermark\(ctx)/,'');
-    replace(/,top=52,availW=/,',top=0,availW=');
     replace(/rr\(x,y,bw,bh,Math\.min\(12,tc\*2\)\)/,'ctx.beginPath();ctx.rect(x,y,bw,bh)');
     replace(/(<button [^>]*id="btnBackWorld"><span>)[^<]+<\/span>전체맵/,'$1↩</span>지도 편집');
     // Scroll the toolbar only. scrollIntoView also pans narrow embedded pages.
@@ -674,6 +674,9 @@ $&
   }
 
   function adaptStrategyRoster(replace){
+    replace(/<div><h2>연맹 및 점령 색상<\/h2><div class="sub">[^<]+<\/div><\/div>/,
+      '<details id="season7RosterMenu"><summary>연맹 및 점령 색상</summary><div class="s7-roster-body">');
+    replace(/<div class="faction-preset-grid" id="factionPresetGrid"><\/div>\s*<\/div>/,'$&</div></details>');
     replace(/<div id="allyList"><\/div>/,`
       <button type="button" class="tb" id="season7EditorReset">영역 초기화</button>
       $&
@@ -1044,7 +1047,7 @@ function cellAt(sx,sy){`);
       files.LocalList.replaceChildren(...keys.reverse().map(key=>{
         const [date,ms]=key.slice(prefix.length).split('/');
         const time=localTime(+ms).slice(5,19).replace('T',' ');
-        return new Option(date+'  ·  저장 '+time,key);
+        return new Option(date+' / 저장 '+time,key);
       }));
       if(preferred&&keys.includes(preferred))files.LocalList.value=preferred;
       files.LocalFiles.hidden=!keys.length;
@@ -1703,7 +1706,7 @@ function cellAt(sx,sy){`);
   }
 
   function sharedStatus(target=session){
-    if(target?.unsaved)return '기기 저장 실패 / 저장·열기에서 JSON 백업을 받으세요.';
+    if(target?.unsaved)return '기기 저장 실패 / 저장 및 열기에서 JSON 백업을 받으세요.';
     if(target?.fileCopy)return (target.localSourceDate||'별도')+' 복사본 / 내 작업본 유지';
     if(target?.mapView==='public')return '공용지도 / 보기 전용';
     if(target?.mapView==='progress'){
@@ -1754,7 +1757,7 @@ function cellAt(sx,sy){`);
     const datedProject=canEditProject()&&fullMapDate(session.project.title);
     astTogether.disabled=astMarks.disabled=!idle||astTools.hidden;
     const together=!astTools.hidden&&astTogether.checked;
-    files.ShareDate.textContent=together?'NXT · AST 저장':`${session?.alliance||''} 새 기록 저장`;
+    files.ShareDate.textContent=together?'NXT와 AST에 저장':`${session?.alliance||''} 새 기록 저장`;
     progressUI.save.textContent=`${session?.progressDate||''} 진행 기록 ${session?.progressProject?'덮어쓰기':'저장'}${together?' 및 AST 공유':''}`;
     sharedUI.save.textContent=datedProject?`${session.project.title} 덮어쓰기${together?' 및 AST 공유':''}`:'열린 공유본에 저장';
     progressUI.createrow.hidden=!canCreateProgress;
@@ -1885,7 +1888,7 @@ function cellAt(sx,sy){`);
         if(!projects){sharedMessage('작업본 목록만 불러오지 못했습니다. 공용지도는 확인했습니다.');return;}
         target.projects=projects;target.needsList=false;
         showSharedProjects(target);
-        sharedMessage(target.alliance+' · '+sharedStatus(target));
+        sharedMessage(target.alliance+' / '+sharedStatus(target));
       });
     }
   }
@@ -2106,7 +2109,7 @@ function cellAt(sx,sy){`);
     }catch(error){
       if(!stillCurrent())return;
       const reason=error?.code==='auth'||error?.code==='stale'?'두 작업공간의 관리 권한을 확인하세요.':
-        'AST의 운영진 기록을 확인한 뒤 필요하면 작업본·파일 관리에서 다시 공유하세요.';
+        'AST의 운영진 기록을 확인한 뒤 필요하면 작업본 및 파일 관리에서 다시 공유하세요.';
       sharedMessage(prefix+'AST 공유 결과를 확인하지 못했습니다. '+reason);
     }
   }
@@ -2489,6 +2492,14 @@ function cellAt(sx,sy){`);
     editorPane.classList.toggle('season7-edit-active',strategyEditing);
   }
 
+  const shortScreen=matchMedia('(max-height: 760px) and (max-width: 1000px)');
+  function showEditorOnPhone(){
+    if(!strategyEditing||!shortScreen.matches||!active())return;
+    requestAnimationFrame(()=>editorPane.scrollIntoView({block:'end',inline:'nearest'}));
+  }
+  matchMedia('(orientation: landscape)').addEventListener('change',showEditorOnPhone);
+  shortScreen.addEventListener('change',showEditorOnPhone);
+
   function select(editor,focus=false){
     if(!authorized()||!active()||(editor&&editorTab.disabled))return;
     if(!editor&&viewingCopy()&&!session.busy&&!session.loading){
@@ -2499,9 +2510,7 @@ function cellAt(sx,sy){`);
     }
     strategyEditing=editor;
     renderMode(focus);
-    if(editor&&matchMedia('(max-height: 700px) and (max-width: 1000px)').matches){
-      requestAnimationFrame(()=>editorPane.scrollIntoView({block:'end',inline:'nearest'}));
-    }
+    if(editor)showEditorOnPhone();
     if(sessionCurrent()&&session.ready)configureMode(session,!editor);
     else void loadEditor();
   }

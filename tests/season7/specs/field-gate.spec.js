@@ -38,7 +38,7 @@ test('@coords 관문 입구의 양끝, 크기 적용과 실행 취소, 전체 �
   const world = await map.state();
   await settings(map);
   const hint = ui(map,'FieldHint');
-  await expect(hint).toHaveText('가로 · X 38–42 / Y 40–41');
+  await expect(hint).toHaveText('가로 / X 38–42 / Y 40–41');
   const box = await page.locator('.season7-field-panel').boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
@@ -48,7 +48,7 @@ test('@coords 관문 입구의 양끝, 크기 적용과 실행 취소, 전체 �
   }
   await click(map,'FieldReset');
   for (let i=0; i<2; i++) await click(map,'FieldGate [data-axis="width"][data-step="1"]');
-  await expect(hint).toHaveText('가로 · X 37–43 / Y 40–41');
+  await expect(hint).toHaveText('가로 / X 37–43 / Y 40–41');
   expect(await map.field()).toEqual(base);
   await apply(map,7,2);
   await map.control('btnUndo');
@@ -82,7 +82,7 @@ test('@coords 관문 바로 옆 3×3 쉘터 허용, 겹치는 배치와 확장 �
   await settings(map);
   await ui(map,'FieldWidth').fill('7');
   await click(map,'FieldApply');
-  await expect(ui(map,'FieldHint')).toHaveText(/X 43 · Y 40.*쉘터.*겹쳐/);
+  await expect(ui(map,'FieldHint')).toHaveText(/X 43, Y 40.*쉘터.*겹쳐/);
   expect(await map.field()).toEqual(field);
   await ui(map,'FieldWidth').fill('3');
   await apply(map,3,2);
@@ -95,10 +95,10 @@ test('@coords 관문 바로 옆 3×3 쉘터 허용, 겹치는 배치와 확장 �
 test('@coords 세로 관문은 입구 폭이 Y축, 깊이가 X축', async ({map}) => {
   await enter(map,5,9.5);
   await settings(map);
-  await expect(ui(map,'FieldHint')).toHaveText('세로 · X 40–41 / Y 38–42');
+  await expect(ui(map,'FieldHint')).toHaveText('세로 / X 40–41 / Y 38–42');
   await ui(map,'FieldWidth').fill('6');
   await ui(map,'FieldDepth').fill('1');
-  await expect(ui(map,'FieldHint')).toHaveText('세로 · X 40 / Y 38–43');
+  await expect(ui(map,'FieldHint')).toHaveText('세로 / X 40 / Y 38–43');
   await apply(map,6,1);
   await map.control('zin');
   await map.control('zfit');
@@ -228,7 +228,7 @@ test('@coords 전장별 입구 크기와 인접 쉘터를 다른 관문과 분�
   await settings(map);
   await ui(map,'FieldDepth').fill('5');
   await click(map,'FieldApply');
-  await expect(ui(map,'FieldHint')).toHaveText(/X 39 · Y 36.*쉘터.*겹쳐/);
+  await expect(ui(map,'FieldHint')).toHaveText(/X 39, Y 36.*쉘터.*겹쳐/);
   await settings(map);
   await click(map,'OverviewTab');
   await map.frame.waitForFunction(() => window.__app.S.mapMode==='world');
@@ -248,7 +248,7 @@ test('@coords 전장별 입구 크기와 인접 쉘터를 다른 관문과 분�
   expect(tacticalMaps[second.id]).toMatchObject({season7Gate:{width:4,depth:2},structures:[]});
   await map.battle(3.5,6);
   await settings(map);
-  await expect(ui(map,'FieldHint')).toHaveText('가로 · X 36–44 / Y 39–42');
+  await expect(ui(map,'FieldHint')).toHaveText('가로 / X 36–44 / Y 39–42');
 });
 
 test('@coords 관문 앞 쉘터를 덮는 전체 배치 이동과 전장 축소, 전체 맵 방향 변경 차단', async ({map,page})=>{

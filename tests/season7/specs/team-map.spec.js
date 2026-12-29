@@ -203,6 +203,12 @@ test('전략 편집의 네 진영과 추가 색상, 같은 색 연맹명과 저�
   await click('EditorTab');await map.ready();
   if(map.touch)await map.click(map.frame.locator('#btnLeft'));
   const list=map.frame.locator('#allyList');
+  const toggle=map.frame.locator('#season7RosterMenu > summary');
+  await expect(toggle).toBeVisible();
+  await expect(list).toBeHidden();
+  await expect(map.frame.locator('#season7EditorReset')).toBeHidden();
+  await map.click(toggle);
+  await expect(list).toBeVisible();
   await expect(list.locator('.ally')).toHaveCount(7);
   await expect(list.locator('.s7-faction-heading')).toContainText('2진영 / 노랑 / 4개');
   await expect(list.locator('.ally-name')).toContainText(['NXT','AST','Jam','JamF']);
@@ -212,5 +218,7 @@ test('전략 편집의 네 진영과 추가 색상, 같은 색 연맹명과 저�
   await expect(list.locator('.ally')).toHaveCount(before.allies.length);
   await expect(map.frame.locator('#factionPresetGrid button')).toHaveCount(8);
   await map.click(more);
+  await map.click(toggle);
+  await expect(list).toBeHidden();
   expect((await map.state()).allies).toEqual(before.allies);
 });
