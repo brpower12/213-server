@@ -2744,7 +2744,7 @@ body.migration-tab-open footer{display:none!important}
   border-color:var(--s7-active);background:#393327;color:#f4dca8;
 }
 #season7PaintCurrent{flex:0 0 11px;height:11px;border:1px solid #9caa91;border-radius:3px;background:#435242}
-.season7-mode-tabs :is(.season7-paint-panel,.season7-erase-panel,.season7-shared-panel,.season7-facility-panel,.season7-arrow-panel,.season7-mark-panel){
+.season7-mode-tabs :is(.season7-paint-panel,.season7-erase-panel,.season7-shared-panel,.season7-facility-panel,.season7-arrow-panel,.season7-mark-panel,.season7-field-panel){
   --panel-w:min(var(--panel-width),100% - 12px);
   position:absolute;z-index:7;top:calc(100% + 4px);width:var(--panel-w);
   left:clamp(6px,var(--panel-center,50%) - var(--panel-w)/2,100% - var(--panel-w) - 6px);
@@ -2766,13 +2766,25 @@ body.migration-tab-open footer{display:none!important}
 #season7FactionTwo[data-ready=true] b{background:#40513b;color:#f7edbd}
 @media(max-width:390px){#season7Panel #season7FactionTwo{font-size:12px;gap:4px;padding-inline:6px}}
 .season7-mark-panel{--panel-width:314px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
-#season7MarkMenu>summary{
+:is(#season7MarkMenu,#season7FieldGate)>summary{
   display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;list-style:none;
   border:1px solid var(--s7-line);border-radius:7px;background:var(--s7-control);padding:0 10px;cursor:pointer;font-weight:650;white-space:nowrap
 }
-#season7MarkMenu>summary::-webkit-details-marker{display:none}
-#season7MarkMenu>summary svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-#season7MarkMenu[open]>summary,#season7MarkMenu[data-off="true"]>summary{color:#ffdfaa;border-color:var(--s7-active);background:#393327}
+:is(#season7MarkMenu,#season7FieldGate)>summary::-webkit-details-marker{display:none}
+:is(#season7MarkMenu,#season7FieldGate)>summary svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#season7FieldGate[open]>summary,#season7MarkMenu[open]>summary,#season7MarkMenu[data-off="true"]>summary{color:#ffdfaa;border-color:var(--s7-active);background:#393327}
+#season7FieldGate:not([open])>.season7-field-panel{display:none}
+#season7FieldGate .season7-field-panel{--panel-width:320px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.season7-field-panel :is(strong,div,p){grid-column:1/-1;margin:0}
+.season7-field-panel div{display:grid;align-items:center;grid-template-columns:minmax(52px,1fr) 44px 60px 44px auto;gap:6px}
+.season7-field-panel :is(strong,label){font-weight:700}
+.season7-field-panel input{width:100%;min-width:0;height:44px;font:inherit;font-size:16px;background:#11221b;color:#fff;border:1px solid #608073;border-radius:7px;text-align:center;appearance:textfield}
+.season7-field-panel input::-webkit-inner-spin-button{appearance:none}
+.season7-field-panel p{background:#11221b;color:#b7ded1;padding:8px;border-radius:6px;font-weight:600;line-height:1.4;word-break:keep-all}
+#season7FieldHint[data-error=true]{color:#ffba9b}
+#season7FieldGate [data-step]{font-size:18px;padding:0}
+#season7FieldApply:enabled{background:#97e5ce;color:#142b24}
+#season7FieldGate button:disabled{opacity:.5}
 #season7MarkMenu:not([open])>.season7-mark-panel{display:none}
 #season7MarkMenu .season7-mark-panel{--panel-width:350px}
 #season7MarkMenu #season7PlanTools{display:grid;gap:7px;grid-column:1/-1;padding-bottom:10px;border-bottom:1px solid #506159}
@@ -2796,6 +2808,18 @@ body.migration-tab-open footer{display:none!important}
 .season7-mark-panel input{grid-column:1/-1;width:100%;margin:0;height:34px;accent-color:#98dfc9}
 .season7-mark-panel div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .season7-mark-panel div:has([hidden]){grid-template-columns:1fr}
+#season7MarkMenu .season7-mark-levels{grid-template-columns:repeat(3,minmax(0,1fr))}
+#season7MarkMenu .season7-mark-levels button{min-width:0;padding:3px;font-size:13px}
+#season7MarkMenu .season7-mark-levels [aria-pressed=true]{color:#a6ecda;border-color:#88c8b4;background:#224339}
+#season7MarkOff{grid-column:1/-1;color:#ffdaa1}
+#season7MarkMenu[data-stamp=true]>summary>span{display:inline}
+@media (orientation:landscape) and (max-height:500px){
+  #season7Panel .season7-mode-tabs :is(#season7FieldGate,#season7MarkMenu[data-stamp=true])>div{
+    position:fixed;z-index:80;top:50%;bottom:auto;transform:translateY(-50%);
+    left:clamp(6px,var(--panel-center,100%) - var(--panel-w) - 76px,100% - var(--panel-w) - 6px);
+    max-height:calc(100dvh - 16px)
+  }
+}
 #season7PlanTools{min-width:0;grid-template-columns:minmax(0,1fr)}
 .s7-color-panel{min-width:0;background:#13241e;border:1px solid #496458;border-radius:8px}
 .s7-color-panel summary{display:flex;gap:8px;align-items:center;min-height:44px;padding:6px 10px;font-weight:700;cursor:pointer;list-style:none}
@@ -3115,6 +3139,9 @@ body.migration-tab-open footer{display:none!important}
   }
   #season7Panel .season7-editor-note:has(.season7-map-tools>:not([hidden])){
     grid-template-columns:repeat(7,minmax(0,1fr))
+  }
+  #season7Panel .season7-editor-note:has(#season7FieldGate:not([hidden])){
+    grid-template-columns:minmax(0,1fr) minmax(64px,auto) auto auto
   }
   #season7Panel .season7-editor-note:has(.season7-map-tools>:not([hidden])):not(:has(#season7FacilityControls:not([hidden]))){
     grid-template-columns:repeat(6,minmax(0,1fr))
@@ -4232,6 +4259,32 @@ body.mem-modal-open{overflow:hidden}
           <span id="season7EditorStatus" role="status">이 기기에 저장</span>
           <ul class="season7-territory-legend" id="season7TerritoryLegend" aria-label="연맹별 진출 구역" tabindex="0" hidden></ul>
         </div>
+        <details id="season7FieldGate" hidden>
+          <summary data-mobile="관문 5칸">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V5h4v4h10V5h4v16h-4v-6H7v6zM3 12h18M10 18h4"/></svg>
+            <span id="season7FieldLabel">관문 입구 5칸</span>
+          </summary>
+          <div class="season7-field-panel">
+            <strong>이 전장의 관문</strong>
+            <div>
+              <label for="season7FieldWidth">입구 폭</label>
+              <button type="button" aria-label="입구 폭 줄이기" data-axis="width" data-step="-1">−</button>
+              <input id="season7FieldWidth" type="number" min="1" step="1" inputmode="numeric" aria-describedby="season7FieldHint">
+              <button type="button" aria-label="입구 폭 늘리기" data-axis="width" data-step="1">＋</button>
+              <span>칸</span>
+            </div>
+            <div>
+              <label for="season7FieldDepth">깊이</label>
+              <button type="button" aria-label="깊이 줄이기" data-axis="depth" data-step="-1">−</button>
+              <input id="season7FieldDepth" type="number" min="1" step="1" inputmode="numeric" aria-describedby="season7FieldHint">
+              <button type="button" aria-label="깊이 늘리기" data-axis="depth" data-step="1">＋</button>
+              <span>칸</span>
+            </div>
+            <p id="season7FieldHint" role="status"></p>
+            <button id="season7FieldReset" type="button">기본 5 × 2</button>
+            <button id="season7FieldApply" type="button" disabled>적용</button>
+          </div>
+        </details>
         <details id="season7MarkMenu">
           <summary data-mobile="표시" aria-label="전략 표시 / 점령 날짜, 글자, 마커, 워터마크" title="전략 표시 / 점령 날짜, 글자, 마커, 워터마크">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0c6-6 9 5 15 0v11c-6 5-9-6-15 0"/></svg><span>전략 표시</span>
@@ -4341,10 +4394,12 @@ body.mem-modal-open{overflow:hidden}
             <label for="season7MarkStrength">제작자 워터마크 진하기</label>
             <output id="season7MarkValue" for="season7MarkStrength">36%</output>
             <input id="season7MarkStrength" type="range" min="1" max="85" step="1" value="36">
-            <div>
-              <button id="season7MarkReset" type="button">기본 진하기</button>
-              <button id="season7MarkOff" type="button" hidden>숨기기</button>
+            <div class="season7-mark-levels">
+              <button type="button" data-strength="5">연하게 5%</button>
+              <button id="season7MarkReset" type="button" data-strength="36">기본 36%</button>
+              <button type="button" data-strength="65">진하게 65%</button>
             </div>
+            <button id="season7MarkOff" type="button" hidden>숨기기</button>
             <p id="season7MarkHint" role="status">이 기기의 전체 맵, 전략 편집과 PNG에 적용됩니다.</p>
           </div>
         </details>
@@ -10724,15 +10779,16 @@ init();
 <script src="./sheet-ui.js?v=20261228-2"></script>
 <script src="./season7-shared.js?v=20261222-1"></script>
 <script src="./season7-progress.js?v=20261228-1"></script>
-<script src="./season7-tile-detail.js?v=20261222-5"></script>
+<script src="./season7-tile-detail.js?v=20261229-1"></script>
 <script src="./season7-world.js?v=20261209-3"></script>
 <script src="./season7-facility-view.js?v=20261228-1"></script>
 <script src="./season7-waterways.js?v=20261215-2"></script>
 <script src="./season7-overview-placement.js?v=20261221-3"></script>
 <script src="./season7-overview-arrows.js?v=20261222-4"></script>
-<script src="./season7-export.js?v=20261221-3"></script>
-<script src="./season7-display.js?v=20261228-1"></script>
-<script src="./season7-editor.js?v=20261228-3"></script>
+<script src="./season7-field-gate.js?v=20261229-1"></script>
+<script src="./season7-export.js?v=20261229-1"></script>
+<script src="./season7-display.js?v=20261229-1"></script>
+<script src="./season7-editor.js?v=20261229-1"></script>
 <script src="./capital-host.js?v=20261209-3"></script>
 </body>
 </html>

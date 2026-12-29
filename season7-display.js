@@ -18,6 +18,20 @@
   }
   function watermarkControl({current,send}){
     const menu=document.getElementById('season7MarkMenu');
+    const trigger=menu.querySelector('summary');
+    const label=trigger.getAttribute('aria-label');
+    const presets=menu.querySelectorAll('button[data-strength]');
+    function setMode(stamp){
+      if(menu.dataset.stamp===String(stamp))return;
+      menu.dataset.stamp=String(stamp);
+      trigger.dataset.mobile=stamp?'워터마크':'표시';
+      trigger.querySelector('span').textContent=stamp?'워터마크':'전략 표시';
+      trigger.title=stamp?'워터마크 진하기와 표시 설정':label;
+      trigger.setAttribute('aria-label',trigger.title);
+      trigger.querySelector('path').setAttribute('d',stamp?
+        'M4 21h16M3 17v-2a3 3 0 0 1 3-3h2l1-2-1-4a4 4 0 1 1 8 0l-1 4 1 2h2a3 3 0 0 1 3 3v2z':
+        'M5 21V4m0 1c6-6 9 5 15 0v11c-6 5-9-6-15 0');
+    }
     const strength=document.getElementById('season7MarkStrength');
     const value=document.getElementById('season7MarkValue');
     const off=document.getElementById('season7MarkOff');
@@ -40,6 +54,7 @@
       strength.value=String(level);
       strength.disabled=hidden;
       value.textContent=hidden?'숨김':level+'%';
+      for(const btn of presets)btn.setAttribute('aria-pressed',String(!hidden&&level===+btn.dataset.strength));
       off.hidden=!allowed();
       off.textContent=hidden?'다시 표시':'숨기기';
       hint.textContent=hidden?'현재 화면과 PNG에서 숨겼습니다. 10분 후 자동으로 표시됩니다.':
@@ -70,7 +85,7 @@
       restore();
     }
     strength.addEventListener('input',()=>change(strength.valueAsNumber));
-    document.getElementById('season7MarkReset').addEventListener('click',()=>change(36));
+    for(const btn of presets)btn.addEventListener('click',()=>change(Number(btn.dataset.strength)));
     menu.addEventListener('toggle',()=>{if(menu.open)update();});
     off.addEventListener('click',()=>{
       if(!allowed())return restore();
@@ -105,7 +120,7 @@
     });
     window.addEventListener('pagehide',restore);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&until)update();});
-    return {menu,start,settings,restore};
+    return {menu,start,settings,restore,setMode};
   }
 
   // These routines also run in the isolated map frame. No editor account or
@@ -167,13 +182,22 @@
     function metrics(target,bx,by,bw,bh){
       if(until>Date.now()||bw<=0||bh<=0)return null;
       const world=S.mapMode==='world',screen=target===ctx;
+      if(!world&&screen){
+        // A zoomed battle can be several screens wide. Keep the credit inside
+        // the visible board, at the same relative position as a cropped PNG.
+        bw=Math.min(W,bx+bw)-Math.max(0,bx);
+        bh=Math.min(H,by+bh)-Math.max(0,by);
+        if(bw<1||bh<1)return null;
+        bx=Math.max(0,bx);by=Math.max(0,by);
+      }
       const text='213 NXT / 부앙(Bu-ang)';
       const fs=Math.min(bw*.058,bh*.09,screen?Math.max(14,Math.min(36,bw*.024)):bw*.026);
       const font='800 '+fs+'px "Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif';
       target.save();target.font=font;
       const width=Math.min(target.measureText(text).width, bw*(world ? .365 : .85));
       target.restore();
-      return {text,font,fs,width,cx:bx+bw/2,cy:by+bh*(world ? .41 : .38)};
+      const crossing=!world&&battleParent(S.tacticalMaps[S.tacticalKey])?.poi==='gate';
+      return {text,font,fs,width,cx:bx+bw/2,cy:by+bh*(world ? .41 : crossing ? .18 : .38)};
     }
     function draw(target,bx,by,bw,scale=1,bh=bw){
       const mark=metrics(target,bx,by,bw,bh);
@@ -673,7 +697,10 @@
     replace(/  if\(wmTool\)\{const wmMap=[^\n]+/,'  if(wmTool)wmTool.hidden=true;');
     replace(/    <div class="tactical-map-options"><button class="mini-btn" id="tWatermarkToggle"[^\n]+/,'');
     replace(/const wm=document\.getElementById\("tWatermarkToggle"\);.*?(?=const cp=document\.getElementById\("tCopy"\);)/,'');
-    replace(/if\(map\.watermark!==false\)drawCreatorWatermark\(/g,'drawCreatorWatermark(');
+    // Use the same background layer for battle screens and all three exports.
+    replace(/  if\(map\.watermark!==false\)drawCreatorWatermark\((?:ctx|c),[^\n]+/g,'');
+    replace(/  season7GateOnField\(ctx,map,parent,x,y,tc\);/,'$&\n  drawCreatorWatermark(ctx,x,y,bw,1,bh);');
+    replace(/  season7GateOnField\(c,map,parent,baseX,baseY,cp\);/,'$&\n  drawCreatorWatermark(c,pad,head,w,1,h);');
     replace(/function drawCreatorWatermark\([\s\S]*?\n\}(?=\nfunction label\()/,
       'const season7PatternNames='+JSON.stringify(season7PatternNames)+';\n'+
       [installMark,season7Colors,season7Luminance,season7AutoInk,season7NameStyle,

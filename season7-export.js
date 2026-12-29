@@ -59,25 +59,36 @@
   }
 
   function season7GateOnField(target,map,parent,x,y,cell){
-    if(parent?.poi!=='gate')return;
-    const cx=x+map.cols*cell/2,cy=y+map.rows*cell/2;
-    // Turning a sign or bridge must leave the underlying waterway in place.
-    const vertical=typeof parent.edge==='string'?parent.edge.startsWith('v,'):parent.orientation==='v';
-    const waterAngle=season7GateOverviewGeometry({...parent,gateHeading:null},cell,(a,b)=>[a,b])?.rotation??
-      (vertical?Math.PI/2:0);
-    const angle=season7GateAngle(parent,waterAngle);
+    const gate=season7FieldGate(map,parent);
+    if(!gate)return;
+    const {waterAngle,angle}=gate;
     const length=cell*Math.hypot(map.cols,map.rows);
     target.save();
     target.beginPath();target.rect(x,y,map.cols*cell,map.rows*cell);target.clip();
-    target.save();target.translate(cx,cy);target.rotate(waterAngle);
+    target.save();target.translate(x+map.cols*cell/2,y+map.rows*cell/2);target.rotate(waterAngle);
     for(const [width,color] of [[1.2,'#455e4e'],[.88,'#34747c'],[.38,'#80b8b2']]){
       target.fillStyle=color;target.fillRect(-length/2,-cell*width/2,length,cell*width);
     }
     target.restore();
-    const size=Math.max(21,cell*3.2);
-    drawSeason7Node(target,parent,cx,cy,size,angle,null);
+    const cx=x+gate.cx*cell,cy=y+gate.cy*cell,w=gate.width*cell,h=gate.depth*cell;
+    target.save();target.translate(cx,cy);target.rotate(angle);
+    target.beginPath();target.rect(-w/2,-h/2,w,h);target.clip();
+    // One paving block per entrance cell on each bank, including at fit zoom.
+    target.fillStyle='#263838';target.fillRect(-w/2,-h/2,w,h);
+    const gap=Math.min(cell*.14,Math.max(.8,cell*.052));
+    for(let i=0;i<gate.width;i++){
+      const left=-w/2+i*cell+gap/2;
+      target.fillStyle=i%2?'#778381':'#98a098';
+      target.fillRect(left,-h/2+gap,cell-gap,h-2*gap);
+      target.fillStyle='#f6d178';
+      for(const y of [-h/2,h/2-gap])target.fillRect(left,y,cell-gap,gap);
+    }
+    const span=Math.min(w,cell*7),depth=Math.min(h*.79,cell*2.4);
+    target.scale(span/38,depth/20);
+    drawSeason7Symbol(target,'gate',parent.sub,'',gateVariant(parent.sub).edge);
+    target.restore();
     target.textAlign='center';target.textBaseline='middle';
-    drawSeason7GateInscription(target,{cell:parent,cx,cy,size,angle},Math.max(.8,cell/16));
+    drawSeason7GateInscription(target,{cell:parent,cx,cy,angle,span:span*26/38,depth:depth*.78},Math.max(.8,cell/16));
     target.restore();
   }
 
@@ -153,7 +164,8 @@
     const {x,y,w,h}=season7NoteLayout(map,n);
     add(x/32,y/32,(x+w)/32,(y+h)/32);
   }
-  if(parent?.poi==='gate')add(map.cols/2-3,map.rows/2-3,map.cols/2+3,map.rows/2+3);`);
+  const gate=season7FieldGate(map,parent);
+  if(gate)add(gate.left,gate.top,gate.right,gate.bottom);`);
     replace(/map=ensureMainSite\(S\.tacticalKey\),parent=battleParent\(map\),full=/,
       'map=S.tacticalMaps[S.tacticalKey],parent=battleParent(map),full=');
     // Render at a stable logical cell size so text, arrowheads and markers all scale

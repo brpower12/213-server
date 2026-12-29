@@ -411,7 +411,8 @@ function createBattleMap(sourceKey=null){
     // zoom than a nine-cell core, but neither should change its footprint.
     replace(/S\.tacticalMaps\[id\]=map;if\(sourceKey\)/,`if(sourceKey){
     const size=p?.tacticalSize||7;
-    const span=source?.poi==="gate"?5:Math.max(+source?.battleW||size,+source?.battleH||size);
+    const opening=season7FieldGate(map,source);
+    const span=opening?Math.max(opening.width,opening.depth):Math.max(+source?.battleW||size,+source?.battleH||size);
     map.zoom=p?clamp((coarsePointer()?24:19)/span,1,12):(coarsePointer()?2.8:2);
     if(p)season7NewBattle=map;
   }
@@ -570,7 +571,9 @@ function cellAt(sx,sy){`);
     replace(/document\.getElementById\("tX"\)\.onchange=e=>\{st\.x=clamp\(\(\+e\.target\.value\|\|1\)-1,0,map\.cols-st\.w\);commit\(\);renderInspector\(\);\};document\.getElementById\("tY"\)\.onchange=e=>\{st\.y=clamp\(\(\+e\.target\.value\|\|1\)-1,0,map\.rows-st\.h\);commit\(\);renderInspector\(\);\};const del=/,
       `const move=(axis,limit,value)=>{
         const coordinate=clamp(Math.round(+value||1)-1,0,limit);
-        if(st.kind==="shelter"&&!tacticalPlacementIsFree(map,{...st,[axis]:coordinate},st.id)){
+        if(st.kind!=="marker"&&season7GateConflict(season7FieldGate(map),{...st,[axis]:coordinate})){
+          toast("관문과 겹쳐 이동하지 않았습니다.");
+        }else if(st.kind==="shelter"&&!tacticalPlacementIsFree(map,{...st,[axis]:coordinate},st.id)){
           toast("다른 시설과 겹칩니다. 비어 있는 3×3 위치를 선택하세요.");
         }else{st[axis]=coordinate;commit();}
         renderInspector();

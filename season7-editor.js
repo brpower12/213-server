@@ -104,6 +104,7 @@
   const newLabel=document.getElementById('season7PaintNewLabel');
   const createTeam=document.getElementById('season7PaintCreate');
   const mark=window.Season7Display.watermarkControl({current:()=>sessionCurrent()&&active()?session:null,send});
+  const fieldGate=window.Season7FieldGate.controls(send);
   let session=null, geography=null, snapshotSeq=0, strategyEditing=false;
   let selectedAlliance='NXT', selectionOwner='';
   let paintMode='',paintAlliance='',paintRoster=[],placementKind='',placementGate='',placementRequest=0;
@@ -326,6 +327,7 @@
     window.Season7OverviewPlacement.adapt(replace,seed.placementTools);
     window.Season7OverviewArrows.adapt(replace,origin,nonce);
     adaptStrategy(replace);
+    window.Season7FieldGate.adapt(replace,origin,nonce);
     window.Season7Export.adapt(replace,origin);
     window.Season7Display.adapt(replace,origin);
     adaptBoardControls(replace);
@@ -496,6 +498,7 @@ function season7QueueDraw(){
     });
     replace(/function draw\(\)\{document\.body\.dataset\.mapmode=S\.mapMode\|\|"world";document\.body\.dataset\.bigmap=S\.bigMap\?"1":"0";/,`function draw(){
   if(season7Frame){cancelAnimationFrame(season7Frame);season7Frame=0;}
+  syncSeason7Opening();
   const flags=document.body.dataset;
   if(flags.mapmode!==S.mapMode)flags.mapmode=S.mapMode||"world";
   if(flags.bigmap!==(S.bigMap?"1":"0"))flags.bigmap=S.bigMap?"1":"0";`);
@@ -1429,6 +1432,7 @@ function cellAt(sx,sy){`);
     paint.controls.hidden=eraseMenu.hidden=!canMarkTerritory();
     const current=paintRoster.find(ally=>ally.id===paintAlliance);
     plan.PlanTools.hidden=!canMarkTerritory();
+    mark.setMode(plan.PlanTools.hidden);
     if(inks.NameTeam.dataset.selected!==paintAlliance){
       inks.NameTeam.dataset.selected=paintAlliance;
       inks.NameTeam.value=paintAlliance;
@@ -2362,6 +2366,9 @@ function cellAt(sx,sy){`);
       status.textContent='지도 편집을 불러오지 못했습니다.';
       if(session.loading){session.loading=false;session.loaded=false;updateSharedControls();}
     }
+    if(data?.type==='season7-editor:opening'&&data.channel===session.nonce){
+      fieldGate.sync(strategyEditing?data.field:null,data.error);return;
+    }
     if(!session.loaded||session.loading)return;
     if(data?.type==='season7-editor:edit-plan'&&data.channel===session.nonce&&canMarkTerritory()){
       const note=data.note;
@@ -2471,6 +2478,7 @@ function cellAt(sx,sy){`);
     }
   }
   function renderMode(focus=false){
+    if(!strategyEditing)fieldGate.sync(null);
     overviewTab.textContent=viewingCopy()?'내 작업본':'전체 맵';
     editorTab.disabled=!!session?.mapView||!!session?.project&&!canEditProject();
     for(const [tab,selected] of [[overviewTab,!strategyEditing],[editorTab,strategyEditing]]){
@@ -2515,6 +2523,7 @@ function cellAt(sx,sy){`);
     }
   }
   function resetSharedPanel(){
+    fieldGate.sync(null);
     ++localListRequest;
     files.LocalList.replaceChildren();
     files.LocalFiles.hidden=true;
@@ -2600,7 +2609,7 @@ function cellAt(sx,sy){`);
     sharedMessage('작업공간 권한이 변경되었습니다. 새로고침해 주세요.');
     status.textContent=sharedStatus();
   }
-  const overviewMenus=[sharedUI.menu,paint.menu,arrowMenu,place.menu,eraseMenu,mark.menu];
+  const overviewMenus=[sharedUI.menu,paint.menu,arrowMenu,place.menu,eraseMenu,fieldGate.menu,mark.menu];
   function scrollMarkMenu(){
     const panel=mark.menu.querySelector('.season7-mark-panel');
     panel.scrollTop=0;
