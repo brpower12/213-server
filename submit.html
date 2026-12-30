@@ -17,6 +17,7 @@
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="./poll-time.js?v=20261230-2"></script>
 
 <script>
 /* ============================================================
@@ -354,6 +355,9 @@ textarea:focus{border-color:var(--ours);box-shadow:0 0 0 3px rgba(78,155,255,.18
 /* Submission form readability and touch controls. */
 ::placeholder{color:#98a7bd;opacity:1}
 .poll-select-meta small{font-size:12px;line-height:1.5;color:#9baac1}
+.poll-dual-time{display:inline-grid;grid-template-columns:auto minmax(0,1fr);gap:2px 6px;max-width:100%;line-height:1.45;font-variant-numeric:tabular-nums}
+.poll-dual-time time{grid-column:2;word-break:keep-all}
+.poll-dual-time .svt{color:#94c7ff}
 .poll-device-status{font-size:12px;line-height:1.35}
 .langbar button{min-width:44px;min-height:44px;padding:8px 6px;font-size:12px;line-height:1.25}
 .view-back{min-height:46px;font-size:13px}
@@ -1057,7 +1061,7 @@ function renderPollSelector(currentPoll){
   $('vPollStatusNote').textContent=hasCurrentVoteStatus()?(voteStatusState.error?t.statusNoteCached:t.statusNoteServer):t.statusNoteUnknown;
   list.innerHTML=data.total>1?data.polls.map(row=>{
     const active=String(row.id)===String(currentPoll?.id),state=pollSubmissionState(row),status=voteStatusLabel(state,t);
-    return `<button class="poll-select-card ${state}${active?' active':''}" type="button" data-poll-id="${escapeHtml(row.id)}" aria-label="${escapeHtml(row.title+' / '+status)}" aria-pressed="${active?'true':'false'}" onclick="selectPublicPoll(this.dataset.pollId)"><span class="poll-select-copy"><b>${escapeHtml(row.title)}</b><span class="poll-select-meta"><small>${escapeHtml(formatPollDeadline(row.closes_at))}</small><span class="poll-device-status ${state}">${escapeHtml(status)}</span></span></span><span class="poll-select-mark" aria-hidden="true">✓</span></button>`;
+    return `<button class="poll-select-card ${state}${active?' active':''}" type="button" data-poll-id="${escapeHtml(row.id)}" aria-pressed="${active?'true':'false'}" onclick="selectPublicPoll(this.dataset.pollId)"><span class="poll-select-copy"><b>${escapeHtml(row.title)}</b><span class="poll-select-meta"><small>${pollDeadlineHtml(row.closes_at)}</small><span class="poll-device-status ${state}">${escapeHtml(status)}</span></span></span><span class="poll-select-mark" aria-hidden="true">✓</span></button>`;
   }).join(''):'';
 }
 function renderVoteDoneFollowup(){
@@ -1070,7 +1074,7 @@ function renderVoteDoneFollowup(){
   $('vFollowupMessage').textContent=known?(data.pending?t.followupRemaining(data.pending):t.followupAllDone):t.followupUnknown;
   $('vFollowupList').innerHTML=data.polls.map(row=>{
     const state=pollSubmissionState(row),status=voteStatusLabel(state,t),current=String(row.id)===currentId;
-    return `<button class="vote-followup-card ${state}${current?' current':''}" type="button" data-poll-id="${escapeHtml(row.id)}" aria-label="${escapeHtml(row.title+' / '+status)}" onclick="openVotePoll(this.dataset.pollId)"><span class="vote-followup-card-copy"><b>${escapeHtml(row.title)}</b><span class="poll-select-meta"><small>${escapeHtml(formatPollDeadline(row.closes_at))}</small><span class="poll-device-status ${state}">${escapeHtml(status)}</span></span></span><span class="vote-followup-card-arrow" aria-hidden="true">›</span></button>`;
+    return `<button class="vote-followup-card ${state}${current?' current':''}" type="button" data-poll-id="${escapeHtml(row.id)}" onclick="openVotePoll(this.dataset.pollId)"><span class="vote-followup-card-copy"><b>${escapeHtml(row.title)}</b><span class="poll-select-meta"><small>${pollDeadlineHtml(row.closes_at)}</small><span class="poll-device-status ${state}">${escapeHtml(status)}</span></span></span><span class="vote-followup-card-arrow" aria-hidden="true">›</span></button>`;
   }).join('');
   const next=nextUnsubmittedPoll();
   $('voteContinueBtn').hidden=!next;$('voteContinueBtn').textContent=t.continueNext;
@@ -1183,14 +1187,13 @@ function renderVoteReceiptNotice(poll){
   $('voteReceiptNoticeText').textContent=t.serverSubmittedText;
   notice.hidden=false;
 }
-function formatPollDeadline(value){
+function pollDeadlineHtml(value){
   const t=HUB_I18N[lang]||HUB_I18N.ko;
-  if(!value)return t.noDeadline;
-  const date=new Date(value);
-  if(Number.isNaN(date.getTime()))return t.noDeadline;
-  return t.deadline+' / '+new Intl.DateTimeFormat(pollLocale(),{
-    timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false
-  }).format(date)+' (KST)';
+  const time=PollTime.deadline(value,pollLocale());
+  if(!time)return escapeHtml(t.noDeadline);
+  return `<span class="poll-dual-time"><span>${escapeHtml(t.deadline)}</span>
+    <time datetime="${time.iso}">${escapeHtml(time.kst)} (KST)</time>
+    <time class="svt" datetime="${time.iso}">${escapeHtml(time.svt)} (SVT)</time></span>`;
 }
 function parsePollPayload(data){
   if(Array.isArray(data))return data;
@@ -1265,7 +1268,7 @@ function renderPublicPoll(preserveOptionId=null){
   renderPollSelector(poll);
   $('publicPollTitle').textContent=poll.title||t.pollTitle;
   $('publicPollDescription').textContent=poll.description||'';
-  $('publicPollDeadline').textContent=formatPollDeadline(poll.closes_at);
+  $('publicPollDeadline').innerHTML=pollDeadlineHtml(poll.closes_at);
   renderVoteReceiptNotice(poll);
   const options=Array.isArray(poll.options)?poll.options:[];
   $('publicPollOptions').innerHTML=options.map(option=>{

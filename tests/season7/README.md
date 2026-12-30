@@ -18,6 +18,7 @@ Linux에서 Chromium 시스템 라이브러리도 필요하면 `npm run install:
 | 목적 | 명령 |
 | --- | --- |
 | 전체 회귀 검사 | `npm test` |
+| 투표 마감의 한국 시간 입력과 게임 시간 표시 | `npm test -- readiness.spec.js --grep "투표 마감"` |
 | 수도전과 최고의 전장 쉘터 배치, 한 칸 이동, 마커 삭제, 저장과 PNG | `npm test -- capital.spec.js` |
 | 직접 배치한 관문의 입구 폭, 수로 그리기와 폭 변경, 전장 복원과 PNG | `npm test -- rivers.spec.js` |
 | 전장 마커 모양과 크기, 구분선 색상, 저장 복원, 맞춤과 PNG | `npm test -- battle-tools.spec.js` |

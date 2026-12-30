@@ -8,7 +8,7 @@ const root = resolve(here, '../..');
 const origin = 'https://season7.test';
 const prefix = '/213-server/';
 const font = resolve(here, 'node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2');
-const localFile = /^(?:sheet\.html|(?:sheet-ui|season7-board|power-screenshot-import)\.css|(?:season7-[a-z-]+|sheet-ui|tactical-ui|migration-config|migration-round-manager|power-screenshot-(?:import|ocr)|capital-host)\.js|season7-map\/(?:geography\.js|ark-core\.webp))$/;
+const localFile = /^(?:sheet\.html|(?:sheet-ui|season7-board|power-screenshot-import)\.css|(?:season7-[a-z-]+|sheet-ui|tactical-ui|migration-config|migration-round-manager|power-screenshot-(?:import|ocr)|capital-host|poll-time)\.js|season7-map\/(?:geography\.js|ark-core\.webp))$/;
 
 export async function isolate(context, errors, creator, name='지도테스트') {
   context.on('console', msg => {

@@ -15,6 +15,7 @@
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="./poll-time.js?v=20261230-2"></script>
 
 <script>
 /* ============================================================
@@ -3287,6 +3288,11 @@ body.migration-tab-open footer{display:none!important}
 .poll-status-pill.draft{color:#aeb8c8;background:#202836}.poll-status-pill.open{color:#75e3b0;border-color:rgba(61,220,151,.32);background:rgba(61,220,151,.07)}.poll-status-pill.closed{color:#f0c65a;border-color:rgba(242,193,78,.28);background:rgba(242,193,78,.06)}.poll-status-pill.archived{color:#8f9aae}
 .poll-grid{display:grid;gap:10px}.poll-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .poll-field{display:grid;gap:6px;margin-bottom:11px}.poll-field>span b{color:var(--gold)}.poll-field small{color:var(--dim);font-size:.68rem;line-height:1.45}
+.poll-timing .poll-field{min-width:0;align-content:start;grid-template-columns:minmax(0,1fr)}
+.poll-timing .poll-field>label{font-size:.72rem;color:var(--muted);font-weight:800}
+.poll-timing input{min-width:0;width:100%;min-height:44px;color-scheme:dark}
+.poll-timing small{color:var(--muted);font-size:12px;word-break:keep-all}
+#pollServerDeadline.ready{color:#8fc5ff;font-weight:750;font-variant-numeric:tabular-nums}
 .poll-field textarea,.poll-language-card textarea,.poll-option-row textarea{width:100%;min-height:68px;resize:vertical;background:#111827;border:1px solid var(--line);border-radius:9px;color:var(--text);padding:9px 10px;font:inherit;font-size:.8rem;outline:none}.poll-field textarea:focus,.poll-language-card textarea:focus,.poll-option-row textarea:focus{border-color:var(--ours);box-shadow:0 0 0 2px rgba(78,155,255,.12)}
 .poll-targets{display:flex;gap:7px;flex-wrap:wrap;padding:9px;border:1px solid var(--line);border-radius:10px;background:#111827}.poll-target-check{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid #344056;border-radius:8px;color:#bbc5d5;font-size:.74rem;font-weight:800;background:#172031;cursor:pointer}.poll-target-check:has(input:checked){color:#eaf2ff;border-color:rgba(78,155,255,.5);background:rgba(78,155,255,.1)}.poll-target-check input{width:auto;accent-color:var(--ours)}
 .poll-language-box{margin:7px 0 17px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.012)}.poll-language-box summary{cursor:pointer;padding:11px 12px;color:#b9c5d8;font-size:.77rem;font-weight:850}.poll-language-grid{display:grid;gap:9px;padding:0 11px 11px}.poll-language-card{display:grid;grid-template-columns:72px minmax(0,1fr);gap:7px;align-items:start;padding:9px;border:1px solid #2b3548;border-radius:9px;background:#121925}.poll-language-card b{font-size:.71rem;color:#8ea1ba;padding-top:10px}.poll-language-card textarea{grid-column:2;min-height:56px}.poll-language-card input{min-width:0}
@@ -4721,9 +4727,13 @@ body.mem-modal-open{overflow:hidden}
         <label class="poll-field"><span>대상 서버</span><input value="213" disabled></label>
       </div>
       <label class="poll-field"><span>안내 문구</span><textarea id="pollDescKo" maxlength="500" placeholder="참여 가능한 시간대를 선택해 주세요."></textarea></label>
-      <div class="poll-grid two">
-        <label class="poll-field"><span>공개 시작 시간</span><input id="pollOpensAt" type="datetime-local"><small>투표 시작 버튼을 누르면 현재 시각으로 자동 설정됩니다.</small></label>
-        <label class="poll-field"><span>마감 시간</span><input id="pollClosesAt" type="datetime-local"></label>
+      <div class="poll-grid two poll-timing">
+        <label class="poll-field"><span>공개 시작 시간 (KST)</span><input id="pollOpensAt" type="datetime-local"><small>투표 시작 버튼을 누르면 현재 시각으로 자동 설정됩니다.</small></label>
+        <div class="poll-field">
+          <label for="pollClosesAt">마감 시간 (KST)</label>
+          <input id="pollClosesAt" type="datetime-local" aria-describedby="pollServerDeadline" oninput="updatePollServerDeadline()" onchange="updatePollServerDeadline()">
+          <small id="pollServerDeadline" role="status"></small>
+        </div>
       </div>
 
       <div class="poll-field"><span>대상 연맹 <b>*</b></span><div class="poll-targets" id="pollTargetAlliances"><span class="hint">연맹 목록을 불러오는 중...</span></div><small>선택한 연맹의 활성 인원만 미응답자 계산에 포함됩니다.</small></div>
@@ -10306,13 +10316,19 @@ function updatePollStatusPill(){
   const status=participationEffectiveStatus(participationCurrent),pill=$('pollStatusPill');
   if(!pill)return;pill.className='poll-status-pill '+status;pill.textContent=participationStatusLabel(status);updatePollManagerSelectionState();
 }
-function pollLocalDateValue(value){
-  if(!value)return '';
-  const date=new Date(value);if(Number.isNaN(date.getTime()))return '';
-  const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);
-  return local.toISOString().slice(0,16);
+function pollClosingInstant(){
+  return PollTime.fromKstInput($('pollClosesAt').value,participationCurrent?.closes_at);
 }
-function pollIsoValue(value){if(!value)return null;const date=new Date(value);return Number.isNaN(date.getTime())?null:date.toISOString();}
+function updatePollServerDeadline(){
+  const preview=$('pollServerDeadline'),time=PollTime.deadline(pollClosingInstant(),'ko-KR');
+  preview.classList.toggle('ready',!!time);
+  preview.textContent=time?`게임 시간 ${time.svt} (SVT)`:'한국 시간을 입력하면 게임 시간이 표시됩니다.';
+}
+function pollTimeValid(input){
+  if(input.validity.valid&&(!input.value||PollTime.fromKstInput(input.value)))return true;
+  setPollMessage('한국 시간으로 날짜와 시각을 모두 입력해 주세요.','bad');
+  input.focus();return false;
+}
 function renderPollTargets(selected=[]){
   const chosen=new Set((selected||[]).map(v=>normalizeIdentity(v)));
   const priority=['NXT','AST','G','KBAZ'];
@@ -10345,8 +10361,9 @@ function fillParticipationEditor(){
     $('pollTitle'+suffix).value=poll['title_'+key]||'';
     $('pollDesc'+suffix).value=poll['description_'+key]||'';
   });
-  $('pollOpensAt').value=pollLocalDateValue(poll.opens_at);
-  $('pollClosesAt').value=pollLocalDateValue(poll.closes_at);
+  $('pollOpensAt').value=PollTime.kstInput(poll.opens_at);
+  $('pollClosesAt').value=PollTime.kstInput(poll.closes_at);
+  updatePollServerDeadline();
   renderPollTargets(poll.target_alliances||[]);
   renderPollOptionsEditor();
   updatePollStatusPill();
@@ -10472,12 +10489,15 @@ async function loadPollDetails(id){
 function readParticipationForm(){
   syncPollOptionsFromDom();
   const targets=[...document.querySelectorAll('#pollTargetAlliances input:checked')].map(input=>input.value);
-  const result={server_name:'213',target_alliances:targets,opens_at:pollIsoValue($('pollOpensAt').value),closes_at:pollIsoValue($('pollClosesAt').value),created_by:participationCurrent?.created_by||getEditor()};
+  const result={server_name:'213',target_alliances:targets,
+    opens_at:PollTime.fromKstInput($('pollOpensAt').value,participationCurrent?.opens_at),
+    closes_at:pollClosingInstant(),created_by:participationCurrent?.created_by||getEditor()};
   ['Ko','En','Ja','Zh'].forEach(suffix=>{const key=suffix.toLowerCase();result['title_'+key]=$('pollTitle'+suffix).value.trim()||null;result['description_'+key]=$('pollDesc'+suffix).value.trim()||null;});
   result.title_ko=result.title_ko||'';
   return result;
 }
 async function saveParticipationPoll(silent=false){
+  if(!pollTimeValid($('pollOpensAt'))||!pollTimeValid($('pollClosesAt')))return null;
   const payload=readParticipationForm(),options=participationOptions.map((option,index)=>({...option,label_ko:String(option.label_ko||'').trim(),label_en:String(option.label_en||'').trim()||null,label_ja:String(option.label_ja||'').trim()||null,label_zh:String(option.label_zh||'').trim()||null,category:inferParticipationCategory(option.label_ko)||option.category,sort_order:index+1,is_active:true}));
   if(!payload.title_ko){setPollMessage('한국어 투표 제목을 입력해 주세요.','bad');return null;}
   if(!payload.target_alliances.length){setPollMessage('대상 연맹을 한 곳 이상 선택해 주세요.','bad');return null;}
@@ -10517,9 +10537,10 @@ async function changePollStatus(status){
   let openedAt=null;
   if(status==='open'){
     openedAt=new Date();
-    const closesAt=pollIsoValue($('pollClosesAt').value);
+    if(!pollTimeValid($('pollClosesAt')))return;
+    const closesAt=pollClosingInstant();
     if(closesAt&&new Date(closesAt)<=openedAt){setPollMessage('마감 시간이 이미 지났습니다. 마감 시간을 현재 이후로 변경해 주세요.','bad');return;}
-    $('pollOpensAt').value=pollLocalDateValue(openedAt.toISOString());
+    $('pollOpensAt').value=PollTime.kstInput(openedAt.toISOString());
     pollId=await saveParticipationPoll(true);if(!pollId)return;
   }
   if(!pollId){setPollMessage('투표를 먼저 저장해 주세요.','bad');return;}

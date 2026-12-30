@@ -4,7 +4,7 @@ import { test, expect } from '../support/fixture.js';
 const url='https://season7.test/213-server/';
 const entry=new URL('../../../submit.html',import.meta.url);
 
-async function openSubmit(page){
+async function openSubmit(page,polls=null){
   await page.route(url+'submit.html',async route=>route.fulfill({contentType:'text/html; charset=utf-8',body:await readFile(entry)}));
   await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js',route=>route.fulfill({
     contentType:'application/javascript',body:`
@@ -12,7 +12,7 @@ async function openSubmit(page){
       window.supabase={createClient:()=>({rpc:async(name,args)=>{
         if(name==='get_submit_guide')return {data:'{}'};
         if(name==='get_participation_submission_status')return {data:[]};
-        if(name==='get_open_participation_polls')return {data:[1,2].map(id=>({
+        if(name==='get_open_participation_polls')return {data:${JSON.stringify(polls)}||[1,2].map(id=>({
           id,title:'전장 '+id,options:[{id:7,category:'attend',label:'참여'}]}))};
         window.calls.push({name,args});
         return {data:'ok'};
@@ -275,4 +275,129 @@ test('배치용 명단의 T11 값과 1편대 숫자를 구간 이름과 구별, 
   expect(output.updates[0]).toMatchObject({has_t11:true,shelter:'10'});
   expect(output.updates[1]).toMatchObject({has_t11:false});
   for(const m of output.updates.slice(2))expect(m).not.toHaveProperty('has_t11');
+});
+
+test.describe('투표 마감 한국 시간과 게임 시간',()=>{
+  // A non-Korean computer must send the same UTC timestamp as a Korean one.
+  test.use({timezoneId:'America/Los_Angeles'});
+
+  test('KST 입력 미리보기, 자정과 날짜 경계, 기존 투표 시각 보존',async({page})=>{
+    await page.clock.setFixedTime(new Date('2026-12-30T06:00:00Z'));
+    await openSheet(page);
+    await page.click('nav button[data-view="polls"]');
+    const closes=page.locator('#pollClosesAt'),preview=page.locator('#pollServerDeadline');
+    await expect(closes).toBeVisible();
+    await expect(preview).toContainText('한국 시간');
+    for(const [input,local,iso] of [
+      ['2026-12-30T15:00','12월 30일 04:00','2026-12-30T06:00:00.000Z'],
+      ['2027-01-01T20:00','1월 1일 09:00','2027-01-01T11:00:00.000Z'],
+      ['2027-01-03T10:00','1월 2일 23:00','2027-01-03T01:00:00.000Z'],
+      ['2027-01-03T11:00','1월 3일 00:00','2027-01-03T02:00:00.000Z'],
+      ['2027-01-01T00:10','2026년 12월 31일 13:10','2026-12-31T15:10:00.000Z'],
+      ['2028-03-01T04:50','2월 29일 17:50','2028-02-29T19:50:00.000Z']
+    ]){
+      await closes.fill(input);
+      await expect(preview).toHaveText('게임 시간 '+local+' (SVT)');
+      expect(await page.evaluate(()=>readParticipationForm().closes_at)).toBe(iso);
+    }
+    await closes.clear();
+    await expect(preview).not.toContainText('(SVT)');
+    expect(await page.evaluate(()=>readParticipationForm().closes_at)).toBeNull();
+    const original={opens_at:'2026-12-30T04:20:05.123+00:00',closes_at:'2027-01-01T11:00:42.483925+00:00'};
+    await page.evaluate(data=>{Object.assign(participationCurrent,data);fillParticipationEditor();},original);
+    await expect(page.locator('#pollOpensAt')).toHaveValue('2026-12-30T13:20');
+    await expect(closes).toHaveValue('2027-01-01T20:00');
+    await expect(preview).toContainText('1월 1일 09:00 (SVT)');
+    await page.fill('#pollTitleKo','1/2 진영 쟁탈전 참여 조사 투표');
+    expect(await page.evaluate(()=>readParticipationForm())).toMatchObject(original);
+    await page.click('.poll-manager-bar .btn.primary');
+    await expect(closes).toHaveValue('');
+    await expect(preview).not.toContainText('(SVT)');
+  });
+});
+
+test('투표 마감 KST 저장과 다시 열기, 잘못된 시작과 마감 차단',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-30T06:00:00Z'));
+  await openSheet(page);
+  page.on('dialog',dialog=>dialog.accept());
+  await page.click('nav button[data-view="polls"]');
+  await expect(page.locator('#pollClosesAt')).toBeVisible();
+  // In-memory tables exercise the real save, open and reload code paths.
+  await page.evaluate(()=>{
+    const tables=window.pollTables={participation_polls:[],participation_poll_options:[],participation_responses:[],members:[]};
+    const from=sb.from.bind(sb);
+    sb.from=name=>{
+      if(!Object.hasOwn(tables,name))return from(name);
+      const data=tables[name];
+      let saved;
+      const query={
+        data,select:()=>query,eq:()=>query,order:()=>query,in:()=>query,
+        single:()=>({data:saved||data[0]}),range:(a,b)=>({data:data.slice(a,b+1)}),
+        insert:row=>{saved={...row,id:data.length+1};data.push(saved);return query;},
+        update:patch=>({eq:(key,id)=>{Object.assign(data.find(row=>row[key]===id),patch);return {};}})
+      };
+      return query;
+    };
+  });
+  await page.fill('#pollTitleKo','1/2 진영 쟁탈전 참여 조사 투표');
+  await page.check('#pollTargetAlliances input[value=NXT]');
+  const labels=page.locator('#pollOptionsEditor .poll-option-label');
+  await labels.first().fill('참여');await labels.last().fill('미참여');
+  await page.fill('#pollOpensAt','2026-12-30T15:00');
+  await page.fill('#pollClosesAt','2026-12-30T14:59');
+  await page.click('.poll-editor-actions .primary');
+  await expect(page.locator('#pollEditorMessage')).toContainText('시작 시간보다');
+  await page.click('.poll-editor-actions .ok');
+  await expect(page.locator('#pollEditorMessage')).toContainText('이미 지났습니다');
+  expect(await page.evaluate(()=>pollTables.participation_polls)).toEqual([]);
+  await page.fill('#pollClosesAt','2027-01-01T20:00');
+  await page.click('.poll-editor-actions .primary');
+  await expect(page.locator('#pollEditorMessage')).toContainText('저장하고');
+  await page.click('.poll-editor-actions .ok');
+  await expect(page.locator('#pollEditorMessage')).toContainText('진행 중');
+  await expect(page.locator('#pollServerDeadline')).toHaveText('게임 시간 1월 1일 09:00 (SVT)');
+  const saved=await page.evaluate(()=>pollTables.participation_polls[0]);
+  expect(saved).toMatchObject({status:'open',opens_at:'2026-12-30T06:00:00.000Z',closes_at:'2027-01-01T11:00:00.000Z'});
+  expect(await page.evaluate(poll=>{
+    const end=Date.parse(poll.closes_at);
+    return [end-1,end].map(now=>participationEffectiveStatus(poll,now));
+  },saved)).toEqual(['open','closed']);
+});
+
+test('투표 마감 목록, 상세와 제출 완료 후 KST와 SVT 4개 언어 확인',async({page,hasTouch})=>{
+  await page.clock.setFixedTime(new Date('2026-12-30T06:00:00Z'));
+  const polls=['2027-01-01T11:00:00Z','2027-01-03T01:00:00Z',null].map((closes_at,i)=>({
+    id:i+1,closes_at,title:['1/2 진영 쟁탈전 참여 조사 투표','1/3 분쟁관문 참여 조사 투표','무기한 투표'][i],
+    options:[{id:7,category:'attend',label:'참여'}]
+  }));
+  await openSubmit(page,polls);await page.click('#hVoteTitle');
+  const card=page.locator('.poll-select-card'),detail=page.locator('#publicPollDeadline');
+  await expect(card).toHaveCount(3);
+  await expect(card.first()).toContainText('1월 1일 20:00 (KST)');
+  await expect(card.first()).toContainText('1월 1일 09:00 (SVT)');
+  await expect(card.last()).toContainText('마감 시간 없음');
+  await card.nth(1).click();
+  await expect(detail).toContainText('1월 3일 10:00 (KST)');
+  await expect(detail).toContainText('1월 2일 23:00 (SVT)');
+  if(hasTouch)await page.setViewportSize({width:320,height:730});
+  for(const [language,label] of [['en','Closes'],['ja','締切'],['zh','截止时间'],['ko','마감']]){
+    await page.click('[data-l="'+language+'"]');
+    await expect(detail).toContainText(label);
+    await expect(detail.locator('.svt')).toContainText('23:00 (SVT)');
+    await expect(card.nth(1)).toContainText('10:00 (KST)');
+    await expect(card.first()).toContainText('09:00 (SVT)');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
+      [...document.querySelectorAll('#voteView .poll-dual-time')].every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
+  }
+  await page.click('.choice-item');
+  for(const [id,value] of Object.entries({vAllianceInput:'NXT',vNickInput:'하늘',vIndustryInput:'10',vSquad1Input:'2G'}))await page.fill('#'+id,value);
+  await page.selectOption('#vTroopInput','라이더');
+  await page.click('#voteSubmitBtn');
+  const follow=page.locator('.vote-followup-card').nth(1);
+  await expect(follow).toContainText('1월 3일 10:00 (KST)');
+  await expect(follow).toContainText('1월 2일 23:00 (SVT)');
+  expect(await page.evaluate(()=>{
+    const end=Date.parse(publicPolls[1].closes_at);
+    return [end-1,end].map(now=>activePublicPolls(now).some(o=>o.id===2));
+  })).toEqual([true,false]);
 });
