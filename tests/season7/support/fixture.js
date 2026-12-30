@@ -30,7 +30,7 @@ export async function isolate(context, errors, creator, name='지도테스트') 
     if (req.method() === 'GET') {
       if (host === origin && pathname.startsWith(prefix)) {
         const name = pathname.slice(prefix.length);
-        if (localFile.test(name)) return route.fulfill({ path: resolve(root, name) });
+        if (name === 'capital.html' || localFile.test(name)) return route.fulfill({ path: resolve(root, name) });
         if (name === 'test-font.woff2') return route.fulfill({ path: font });
       }
       if (host === 'https://cdn.jsdelivr.net') {

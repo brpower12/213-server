@@ -67,7 +67,7 @@
     try{
       if(!source){
         if(typeof window.__previewCapitalHTML==='string')source=window.__previewCapitalHTML;
-        else{const response=await fetch('./capital.html',{credentials:'same-origin',cache:'no-cache'});if(!response.ok)throw Error('HTTP '+response.status);source=await response.text();}
+        else{const response=await fetch('./capital.html?v=20261230-1',{credentials:'same-origin',cache:'no-cache'});if(!response.ok)throw Error('HTTP '+response.status);source=await response.text();}
         if(!source.includes('window.CapitalBattleBoard='))throw Error('Invalid capital tool');
       }
       if(request!==epoch||!authorized()||currentOwner!==getEditor())return;

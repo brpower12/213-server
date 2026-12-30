@@ -111,7 +111,6 @@ button.warn{color:#b64a45;border-color:#f2d9d6;background:#fff9f8}
 .shelter-tool-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #shelterBrush.active,.map-mini-tools .tool-small.active,#selectTool.active{background:#147d76!important;color:#fff!important;border-color:#147d76!important}
 .map-mini-tools{display:flex;align-items:center;gap:8px;margin:-3px 0 9px;flex-wrap:wrap}
-#shelterLiveSize{font-size:11px;font-weight:800;color:#71848d;margin-left:auto}
 #wrap.paint-on #cv{cursor:crosshair}
 @media (max-width:1190px){.board{grid-template-columns:280px minmax(0,1fr)}.grp{padding:13px}.stage-top{align-items:flex-start}}
 @media (max-width:830px){body{padding:12px 10px 26px}.board{display:flex;flex-direction:column}.stage-panel{order:1;width:100%;padding:10px}.bar{position:static;order:0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grp{padding:13px}#wrap{max-height:none;min-height:0}.stage-bottom{padding:9px 2px 0}}
@@ -604,12 +603,11 @@ input[type=color]{min-height:44px!important;height:44px!important;flex-basis:44p
 .sizeLine{flex-wrap:wrap}
 .color-palette button{min-width:32px;min-height:32px}
 .stage-bottom{font-size:12px;line-height:1.5}
-.capital-selected-name{position:fixed;z-index:50;width:max-content;box-sizing:border-box;padding:8px 12px;border:1px solid #f2c14e;border-radius:8px;background:#111925;color:#fff4cf;font-size:14px;line-height:1.5;font-weight:700;white-space:normal;overflow-wrap:anywhere;word-break:normal;overflow:auto;box-shadow:0 3px 12px #0008;user-select:text}
+.capital-selected-name{position:fixed;z-index:50;width:max-content;box-sizing:border-box;padding:8px 12px;border:1px solid #f2c14e;border-radius:8px;background:#111925;color:#fff4cf;font-size:14px;line-height:1.5;font-weight:700;white-space:normal;overflow-wrap:anywhere;word-break:normal;overflow:auto;box-shadow:0 3px 12px #0008;pointer-events:none}
 .capital-selected-name[hidden]{display:none}
 .selInfo{white-space:normal;overflow-wrap:anywhere;word-break:normal}
 @media(min-width:1201px){
  .capital-add-tools,#quickInspector,#quickEditPaletteRow{display:none!important}
- .command-actions #quickDelete{display:none}
  .command-dock{flex-direction:row;flex-wrap:wrap;align-items:center}
  .command-modes{flex:1 1 500px}
  .command-actions{flex:0 0 auto;border:0;padding:0}
@@ -647,7 +645,6 @@ input[type=color]{min-height:44px!important;height:44px!important;flex-basis:44p
  .command-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .command-modes .dock-size-label{display:block}
  .command-modes select{width:100%}
- .command-modes #quickDelete{grid-column:1/-1}
  .command-actions .tool-small{flex:1 1 calc(50% - 6px)}
  .command-add .tool-small{flex:1 1 calc(50% - 6px)}
  .command-add input[type=text]{flex-basis:calc(100% - 56px);width:0}
@@ -679,6 +676,61 @@ input[type=color]{min-height:44px!important;height:44px!important;flex-basis:44p
 .capital-map-zoom button{min-width:44px;min-height:44px;border:1px solid #42556f;border-radius:7px;background:#223349;color:#f0f5ff;font:inherit;font-size:22px}
 .capital-map-zoom output{min-width:47px;text-align:center;color:#ffda83;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
 @media(max-width:1200px){.capital-map-viewport{order:3}.capital-map-zoom{display:flex}.capital-toolbar-zoom{display:none!important}}
+
+/* Keep placement, erasing and undo in the same row above the canvas. */
+#commandDock .command-modes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.capital-tools,.capital-edits,.capital-slots{display:flex;align-items:center;gap:5px}
+.capital-tools{flex:1 1 auto}
+#commandDock .command-modes button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;height:44px;padding:0 10px;white-space:nowrap;border-radius:7px;flex:0 0 auto;font-weight:700}
+#commandDock .capital-tools button{flex:1 1 auto}
+.command-modes svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#commandDock .command-modes button:disabled{opacity:.45;cursor:default}
+#quickErase{color:#ffc9bd;border:1px solid #84544e;background:#352632}
+#quickErase.active{color:white;background:#8b3936;border-color:#ffa593}
+#wrap.erase-on #cv{cursor:crosshair}
+#wrap.pan-on #cv{cursor:grab}
+#commandDock .capital-slots select{flex:none;min-width:0;padding:5px 3px;font-weight:700;appearance:auto}
+.capital-slots label{font-size:12px;color:#bfccdc;margin:0 2px 0 5px}
+#shelterMoves{display:none}
+@media(max-width:1200px) and (max-height:600px){
+ .capital-embedded body{display:flex;flex-direction:column;gap:8px}
+ .capital-embedded header{order:1;margin:0;width:100%}
+ .capital-embedded .board{width:100%}
+ .capital-embedded #splitHint{order:5}
+}
+@media(max-width:1200px) and (max-height:400px){
+ .capital-embedded .stage-top{order:4}
+ .capital-embedded .stage-panel{padding:5px;gap:5px}
+ .capital-embedded body{padding:4px!important}
+}
+#boardFeedback{position:absolute;z-index:9;left:50%;transform:translateX(-50%);top:8px;width:max-content;max-width:94%;pointer-events:none;
+ padding:7px 12px;border:1px solid #6c827f;border-radius:8px;background:#101d2bf5;color:#f7f4db;text-align:center;line-height:1.45;font-size:13px;font-weight:700;overflow-wrap:anywhere}
+#boardFeedback[data-warn=true]{border-color:#dc9282;color:#ffd3c2}
+.nudge .stepCell input[hidden]{display:none!important}
+.nudge .stepCell input[hidden]+#moveUnit{font-size:14px!important;margin:0}
+@media(max-width:1479px){
+ .capital-edits button span,.capital-slots label{display:none}
+ #commandDock .command-modes button{padding-inline:7px}
+}
+@media(min-width:1201px) and (max-width:1330px){
+ #commandDock .command-modes{gap:5px}
+ #commandDock .command-modes button{padding-inline:5px;font-size:12px}
+ #commandDock .command-modes #quickErase svg,.zoom-hint,.stage-heading{display:none}
+ .stage-tools #quickBattleType,.stage-tools #split{flex:1 1 120px}
+}
+@media(max-width:1200px){
+ #shelterMoves:not([hidden]){display:flex;align-items:center;gap:5px;order:4}
+ #shelterMoves span{flex:1;font-size:13px;color:#c8d7e9}
+ #shelterMoves button{min-height:44px;min-width:44px;border:1px solid #465b73;border-radius:7px;background:#203044;color:#eff8ff;font-size:19px}
+}
+@media(max-width:650px){
+ #commandDock .command-modes{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+ .capital-tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .capital-slots{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+ #commandDock .capital-slots select{padding-inline:3px}
+ #commandDock .capital-edits #quickDelete{display:none}
+ #commandDock .capital-tools button{padding:0 3px;gap:3px}
+}
 </style>
 </head>
 <body>
@@ -745,7 +797,7 @@ input[type=color]{min-height:44px!important;height:44px!important;flex-basis:44p
        <button class="act shelter-action" id="shelterBrush" onclick="setActiveTool('shelter')">◎ 슬롯 찍기</button>
        <button class="act" id="selectTool" onclick="setActiveTool('select')">⌖ 선택 / 이동</button>
       </div>
-      <div class="miniHint" id="toolHint">3×3칸 유저 슬롯을 지도에서 연속 배치하세요. 선택/이동으로 옮기거나 삭제할 수 있습니다.</div>
+      <div class="miniHint" id="toolHint">쉘터는 기본 3×3칸입니다. 작은 격자 한 칸만 옮길 때는 1칸씩을 고르거나 Shift와 방향키를 누르세요.</div>
     </div>
   </div>
   <div class="grp">
@@ -758,10 +810,10 @@ input[type=color]{min-height:44px!important;height:44px!important;flex-basis:44p
       <div class="inspector-colors"><select id="editColorPresets" hidden disabled onchange="selectInspectorColor()" aria-label="선택 항목 색상"><option value="">빠른 색상 선택</option><option value="#4a86f7">파랑</option><option value="#2aa8c4">청록</option><option value="#ef5350">빨강</option><option value="#e0813e">주황</option><option value="#f0c455">노랑</option><option value="#8c70be">보라</option><option value="#ffffff">흰색</option><option value="#2b2b2b">검정</option></select><label class="palette-custom">직접 선택 <input id="editColor" type="color" value="#4a86f7" disabled onchange="applyInspectorColor()" aria-label="선택 항목 색상 직접 변경"></label></div>
     </div>
     <div class="color-palette" id="editPalette" role="group" aria-label="선택한 항목 색상 빠른 변경"></div>
-    <div class="sizeLine"><span class="miniCap">크기 / 글자</span><div class="step"><button onclick="bumpSize(-1)" aria-label="크기 줄이기">−</button><input type="number" id="fsz" min="12" max="500" value="32" oninput="applySize()" aria-label="선택 항목 크기"><button onclick="bumpSize(1)" aria-label="크기 키우기">＋</button></div></div>
+    <div class="sizeLine"><span id="sizeCaption" class="miniCap">크기 / 글자</span><div class="step"><button onclick="bumpSize(-1)" aria-label="크기 줄이기">−</button><input type="number" id="fsz" min="12" max="500" value="32" oninput="applySize()" aria-label="선택 항목 크기"><button onclick="bumpSize(1)" aria-label="크기 키우기">＋</button></div></div>
     <div class="zone-label-controls" id="zoneLabelControls" hidden><label for="zoneLabelSize">구역 글자 크기</label><div class="zone-label-step"><button type="button" onclick="bumpZoneLabelSize(-1)" aria-label="구역 글자 크기 줄이기">−</button><input type="number" id="zoneLabelSize" min="12" max="120" step="1" inputmode="numeric" aria-label="구역 글자 크기" onchange="applyZoneLabelSize(this)"><span>px</span><button type="button" onclick="bumpZoneLabelSize(1)" aria-label="구역 글자 크기 키우기">＋</button></div></div>
-    <div class="nudge" aria-label="선택 항목 미세 이동"><button class="up" onclick="moveSel(0,-1)" title="위쪽">▲</button><button class="left" onclick="moveSel(-1,0)" title="왼쪽">◀</button><div class="stepCell" title="이동 및 크기 조절 간격"><input type="number" id="stepSel" min="1" max="50" value="5" aria-label="이동 간격"><span>px</span></div><button class="right" onclick="moveSel(1,0)" title="오른쪽">▶</button><button class="down" onclick="moveSel(0,1)" title="아래쪽">▼</button></div>
-    <div class="inspector-guide">ⓘ 쉘터 또는 이름 클릭 → 오른쪽에서 수정/삭제. Delete 키로 삭제할 수 있고, 잘못 삭제하면 실행 취소하세요.</div>
+    <div class="nudge" aria-label="선택 항목 미세 이동"><button class="up" onclick="moveSel(0,-1)" title="위쪽">▲</button><button class="left" onclick="moveSel(-1,0)" title="왼쪽">◀︎</button><div class="stepCell" title="이동 및 크기 조절 간격"><input type="number" id="stepSel" min="1" max="50" value="5" aria-label="이동 간격"><span id="moveUnit">px</span></div><button class="right" onclick="moveSel(1,0)" title="오른쪽">▶︎</button><button class="down" onclick="moveSel(0,1)" title="아래쪽">▼</button></div>
+    <div class="inspector-guide">지우기를 누르고 지도의 쉘터나 표시를 누르세요. 선택한 항목은 Delete 키로 지울 수 있습니다.</div>
     <div class="selectActions"><button class="act" onclick="editSel()">✎ 이름 수정</button><button class="act warn" onclick="delSel()">🗑 삭제</button></div>
   </div>
   <div class="grp">
@@ -789,14 +841,34 @@ input[type=color]{min-height:44px!important;height:44px!important;flex-basis:44p
   <div id="splitHint" aria-live="polite">좌측 아군, 우측 상대</div>
 <div class="command-dock" id="commandDock" aria-label="지도 바로 편집하기">
   <div class="command-row command-modes">
-    <span class="dock-caption">편집 도구</span>
-    <button class="tool-small active" id="quickSelect" onclick="setActiveTool('select')" title="유저 슬롯이나 글자를 선택하고 드래그">⌖ 선택/이동</button>
-    <button class="tool-small" id="quickShelter" onclick="setActiveTool('shelter')" title="지도 빈 곳을 클릭하면 유저 쉘터 연속 배치">◎ 쉘터 배치</button><button class="tool-small" id="quickDelete" onclick="delSel()" disabled title="선택 항목 삭제 (Delete 키, 실행 취소 가능)">🗑 선택 삭제</button>
-    <label class="dock-size-label" for="quickShelterSize">칸 크기</label>
-    <select id="quickShelterSize" aria-label="배치 슬롯 크기" onchange="applyQuickShelterSize()">
-      <option value="1">1 × 1</option><option value="2">2 × 2</option><option value="3">3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option>
-    </select>
-    <span id="shelterLiveSize" class="dock-live">3 × 3칸</span>
+    <div class="capital-tools">
+      <button class="tool-small active" id="quickSelect" onclick="setActiveTool('select')" aria-pressed="true">선택/이동</button>
+      <button class="tool-small" id="quickShelter" onclick="setActiveTool('shelter')" aria-pressed="false">쉘터 배치</button>
+      <button class="tool-small" id="quickErase" onclick="setActiveTool('erase')" aria-pressed="false" title="지울 쉘터나 표시를 누르세요. Esc로 종료합니다.">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 14 10-11 8 7-10 11H9l-6-5zM8 9l8 7M11 21h10"/></svg>지우기
+      </button>
+    </div>
+    <div class="capital-slots">
+      <label for="quickShelterSize">크기</label>
+      <select id="quickShelterSize" aria-label="배치 슬롯 크기" onchange="applyQuickShelterSize()">
+       <option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option><option value="5">5×5</option>
+      </select>
+      <label for="shelterStep">이동</label>
+      <select id="shelterStep" aria-label="쉘터 배치와 이동 간격" title="쉘터 배치와 이동 간격" onchange="changeShelterStep(this.value)">
+        <option value="slot" id="slotStep">3칸씩</option>
+        <option value="cell">1칸씩</option>
+        <option value="free" hidden disabled>자유 이동</option>
+      </select>
+    </div>
+    <div class="capital-edits">
+      <button class="tool-small" id="quickDelete" onclick="delSel()" disabled title="선택 항목 삭제 (Delete)">선택 삭제</button>
+      <button class="tool-small" id="quickUndo" onclick="undoLast()" title="실행 취소" aria-label="실행 취소">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11c5 0 7 3 7 8"/></svg><span>실행 취소</span>
+      </button>
+      <button class="tool-small" id="quickRedo" onclick="redoLast()" title="다시 실행" aria-label="다시 실행">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 6 6-6 6m6-6H10c-5 0-7 3-7 8"/></svg><span>다시 실행</span>
+      </button>
+    </div>
   </div>
   <div class="label-actions" id="capitalLabelActions" aria-label="수도 및 포탑 이름 표시 설정">
     <span>지도 이름 표시</span>
@@ -827,11 +899,16 @@ input[type=color]{min-height:44px!important;height:44px!important;flex-basis:44p
     <button class="tool-small dock-nudge" onclick="moveSel(1,0)" title="오른쪽 이동">▶</button>
     <button class="tool-small dock-danger" onclick="delSel()">삭제</button>
   </div>
+  <div id="shelterMoves" hidden>
+    <span id="moveCaption"></span>
+    <button onclick="moveSel(-1,0)" aria-label="쉘터 왼쪽 이동">←</button>
+    <button onclick="moveSel(0,-1)" aria-label="쉘터 위로 이동">↑</button>
+    <button onclick="moveSel(0,1)" aria-label="쉘터 아래로 이동">↓</button>
+    <button onclick="moveSel(1,0)" aria-label="쉘터 오른쪽 이동">→</button>
+  </div>
   <div class="command-row zone-label-controls" id="quickZoneLabelControls" hidden><label for="quickZoneLabelSize">구역 글자 크기</label><div class="zone-label-step"><button type="button" onclick="bumpZoneLabelSize(-1)" aria-label="구역 글자 크기 줄이기">−</button><input type="number" id="quickZoneLabelSize" min="12" max="120" step="1" inputmode="numeric" aria-label="구역 글자 크기" onchange="applyZoneLabelSize(this)"><span>px</span><button type="button" onclick="bumpZoneLabelSize(1)" aria-label="구역 글자 크기 키우기">＋</button></div></div>
   <div class="command-row command-edit-palette" id="quickEditPaletteRow" hidden><span class="palette-edit-label">선택 색상</span><div id="quickEditPalette" class="color-palette" role="group" aria-label="선택 항목 색상 바로 변경"></div></div>
   <div class="command-row command-actions">
-    <button class="tool-small" id="quickUndo" onclick="undoLast()" title="실행 취소">↶ 실행 취소</button>
-    <button class="tool-small" id="quickRedo" onclick="redoLast()" title="다시 실행">↷ 다시 실행</button>
     <button class="tool-small" onclick="saveJSON()" title="현재 배치 백업">💾 배치 백업</button>
     <button class="tool-small" onclick="$('jsonFile').click()" title="배치 JSON 파일 불러오기">📂 배치 열기</button>
     <button class="tool-small dock-export" onclick="savePNG()" title="선택된 고화질 이미지 저장">⇩ PNG 저장</button>
@@ -852,7 +929,7 @@ input[type=color]{min-height:44px!important;height:44px!important;flex-basis:44p
       <button class="tool-small" onclick="resetAll()" title="현재 전장만 초기화">↺ 전장 초기화</button>
     </div>
   </div>
-  <div class="capital-map-viewport"><div id="wrap"><canvas id="cv" width="1400" height="900" aria-label="편집 가능한 수도전 지도"></canvas></div><div class="capital-map-zoom" role="group" aria-label="지도 확대와 축소"><button id="capitalMapZoomOut" type="button" onclick="zoomView(-1)" aria-label="지도 축소">−</button><output id="capitalMapZoomValue" aria-label="지도 확대 배율">100%</output><button id="capitalMapZoomIn" type="button" onclick="zoomView(1)" aria-label="지도 확대">+</button></div></div>
+  <div class="capital-map-viewport"><div id="boardFeedback" role="status" hidden></div><div id="wrap"><canvas id="cv" tabindex="0" width="1400" height="900" aria-label="편집 가능한 수도전 지도"></canvas></div><div class="capital-map-zoom" role="group" aria-label="지도 확대와 축소"><button id="capitalMapZoomOut" type="button" onclick="zoomView(-1)" aria-label="지도 축소">−</button><output id="capitalMapZoomValue" aria-label="지도 확대 배율">100%</output><button id="capitalMapZoomIn" type="button" onclick="zoomView(1)" aria-label="지도 확대">+</button></div></div>
   <div class="stage-bottom"><div class="legend"><span class="legend-item"><i class="legend-dot ally"></i> 아군</span><span class="legend-item"><i class="legend-dot enemy"></i> 상대</span><span class="legend-item">수도, 포탑 확대 출력 지원</span></div><span class="orientation">맵 위 휠로 확대/축소 / 3×3 쉘터 배치, 클릭 후 드래그 이동</span></div>
  </section>
  <aside class="right-panel" id="rightTools" aria-label="선택 항목 편집 및 저장"></aside>
@@ -1062,12 +1139,63 @@ function syncStructureUI(){
  if($('quickTurretScale'))$('quickTurretScale').value=Math.round(TURRET_ICON_SCALE*100);
 }
 function cellSize(){return W/GRID_COLS;}
-function snapShelter(o){const unit=cellSize(),n=validShelterSize(o.footprint),mX=GRID_COLS-n,mY=GRID_COLS*H/W-n;
-  const cx=Math.max(0,Math.min(mX,Math.round((o.x-n*unit/2)/unit)));
-  const cy=Math.max(0,Math.min(mY,Math.round((o.y-n*unit/2)/unit)));
-  o.x=(cx+n/2)*unit;o.y=(cy+n/2)*unit;}
-function syncGridUI(){if($('gridCols'))$('gridCols').value=GRID_COLS;if($('gridSummary'))$('gridSummary').textContent=`${GRID_COLS} × ${Math.round(GRID_COLS*H/W)}칸`;
- if($('quickGridCols'))$('quickGridCols').value=GRID_COLS;if($('shelterSize'))$('shelterSize').value=SHELTER_SIZE;if($('quickShelterSize'))$('quickShelterSize').value=SHELTER_SIZE;if($('shelterLiveSize'))$('shelterLiveSize').textContent=`슬롯 ${SHELTER_SIZE} × ${SHELTER_SIZE}칸`;}
+// The canvas ends in a fractional row for most grid sizes. Place shelters
+// only in complete cells and use the same origin for hints, taps and drags.
+let SHELTER_STEP='slot';
+function gridRows(){return Math.floor(H/cellSize()+1e-9);}
+function shelterStride(n){return SNAP_GRID&&SHELTER_STEP==='slot'?n:1;}
+function snapShelter(o,step=shelterStride(validShelterSize(o.footprint))){
+  const unit=cellSize(),n=validShelterSize(o.footprint);
+  function center(value,count){
+    const index=Math.round((value/unit-n/2)/step+1e-9);
+    const last=Math.floor((count-n)/step);
+    return (Math.max(0,Math.min(last,index))*step+n/2)*unit;
+  }
+  o.x=center(o.x,GRID_COLS);o.y=center(o.y,gridRows());
+  return o;
+}
+function shelterBlocked(candidate,ignore=null){
+  return objs.some(other=>{
+    if(other===ignore||other.t!=='shelter')return false;
+    const span=(validShelterSize(other.footprint)+validShelterSize(candidate.footprint))*cellSize()/2-1e-7;
+    return Math.abs(other.x-candidate.x)<span&&Math.abs(other.y-candidate.y)<span;
+  });
+}
+function shelterTarget(x,y){
+  return snapShelter({t:'shelter',x,y,footprint:SHELTER_SIZE,c:col(),name:val()||'새 슬롯',scale:1});
+}
+let noticeTimer;
+function feedback(text,warn=false){
+  const box=$('boardFeedback');
+  clearTimeout(noticeTimer);
+  box.textContent=text;box.dataset.warn=String(warn);box.hidden=!text;
+  if(text)noticeTimer=setTimeout(()=>{box.hidden=true;},1900);
+}
+function changeShelterStep(mode){
+  if(mode!=='slot'&&mode!=='cell')return;
+  pushHistory();SHELTER_STEP=mode;SNAP_GRID=true;PREVIEW_POINT=null;
+  syncChecks();draw();saveDraft();
+}
+function syncShelterTools(o){
+  const selected=o?.t==='shelter';
+  const n=selected&&ACTIVE_TOOL!=='shelter'?validShelterSize(o.footprint):SHELTER_SIZE;
+  const slot=$('slotStep'),label=n+'칸씩';
+  if(slot.textContent!==label)slot.textContent=label;
+  slot.hidden=n===1;
+  $('shelterStep').value=SNAP_GRID?(n===1?'cell':SHELTER_STEP):'free';
+  $('shelterMoves').hidden=!selected||ACTIVE_TOOL==='erase';
+  const step=selected&&SNAP_GRID?shelterStride(validShelterSize(o.footprint)):0;
+  $('stepSel').hidden=!!step;
+  const caption=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text;};
+  caption('moveUnit',step?step+'칸':'px');
+  caption('moveCaption',step?step+'칸씩 이동':'자유 이동');
+  caption('sizeCaption',selected?'한 변 (칸)':'크기 / 글자');
+  const size=$('fsz');
+  size.min=selected?1:12;size.max=selected?5:500;size.disabled=!o;
+  if(document.activeElement!==size)size.value=o?objectSizeValue(o):'';
+}
+function syncGridUI(){if($('gridCols'))$('gridCols').value=GRID_COLS;if($('gridSummary'))$('gridSummary').textContent=`${GRID_COLS} × ${gridRows()}칸`;
+ if($('quickGridCols'))$('quickGridCols').value=GRID_COLS;if($('shelterSize'))$('shelterSize').value=SHELTER_SIZE;if($('quickShelterSize'))$('quickShelterSize').value=SHELTER_SIZE;}
 function normalizeCapitalMode(m){return ['auto','lr','rl','tb','bt','g','n'].includes(m)?m:'auto';}
 function syncCapitalZoneUI(){
   if($('capitalZoneMode'))$('capitalZoneMode').value=CAPITAL_ZONE_MODE;
@@ -1091,13 +1219,13 @@ function changeCapitalZoneColor(){
   pushHistory();CAPITAL_ZONE_COLOR=next;syncCapitalZoneUI();draw();saveDraft();
 }
 function syncTypeUI(){if($('battleType'))$('battleType').value=BATTLE_TYPE;if($('quickBattleType'))$('quickBattleType').value=BATTLE_TYPE;if($('mapModeLabel'))$('mapModeLabel').textContent=BATTLE_TYPE==='supreme'?'최고의 전장':'수도전';}
-function currentBoardSnapshot(){return {objs:JSON.parse(JSON.stringify(objs)),sel,SQ,SPLIT,MLANG,SHOW_GRID,SNAP_GRID,GRID_COLS,LOST_LAND,SHELTER_SIZE,CAPITAL_ICON_SCALE,TURRET_ICON_SCALE,CAPITAL_ZONE_MODE,CAPITAL_ZONE_COLOR};}
+function currentBoardSnapshot(){return {objs:JSON.parse(JSON.stringify(objs)),sel,SQ,SPLIT,MLANG,SHOW_GRID,SNAP_GRID,GRID_COLS,LOST_LAND,SHELTER_SIZE,SHELTER_STEP,CAPITAL_ICON_SCALE,TURRET_ICON_SCALE,CAPITAL_ZONE_MODE,CAPITAL_ZONE_COLOR};}
 function restoreBoardSnapshot(snapshot){
  const d=snapshot||{};objs=Array.isArray(d.objs)?JSON.parse(JSON.stringify(d.objs)):DEFAULTS();normalizeObjects();repairOffscreenText(objs);
  sel=Number.isInteger(d.sel)&&d.sel>=0&&d.sel<objs.length?d.sel:-1;
  SQ=Math.max(85,Math.min(310,Number(d.SQ)||165));SPLIT=['lr','rl','tb','bt','g','n'].includes(d.SPLIT)?d.SPLIT:'lr';MLANG=['ko','ja','en'].includes(d.MLANG)?d.MLANG:'ko';
  SHOW_GRID=d.SHOW_GRID===undefined?true:!!d.SHOW_GRID;SNAP_GRID=d.SNAP_GRID===undefined?true:!!d.SNAP_GRID;
- GRID_COLS=validGridCols(d.GRID_COLS)||120;LOST_LAND=d.LOST_LAND===undefined?true:!!d.LOST_LAND;SHELTER_SIZE=validShelterSize(d.SHELTER_SIZE);CAPITAL_ICON_SCALE=clampIconScale(d.CAPITAL_ICON_SCALE,.40);TURRET_ICON_SCALE=clampIconScale(d.TURRET_ICON_SCALE,.25);CAPITAL_ZONE_MODE=normalizeCapitalMode(d.CAPITAL_ZONE_MODE);CAPITAL_ZONE_COLOR=/^#[0-9a-fA-F]{6}$/.test(d.CAPITAL_ZONE_COLOR||'')?d.CAPITAL_ZONE_COLOR:'#727f89';
+ GRID_COLS=validGridCols(d.GRID_COLS)||120;LOST_LAND=d.LOST_LAND===undefined?true:!!d.LOST_LAND;SHELTER_SIZE=validShelterSize(d.SHELTER_SIZE);SHELTER_STEP=d.SHELTER_STEP==='cell'?'cell':'slot';CAPITAL_ICON_SCALE=clampIconScale(d.CAPITAL_ICON_SCALE,.40);TURRET_ICON_SCALE=clampIconScale(d.TURRET_ICON_SCALE,.25);CAPITAL_ZONE_MODE=normalizeCapitalMode(d.CAPITAL_ZONE_MODE);CAPITAL_ZONE_COLOR=/^#[0-9a-fA-F]{6}$/.test(d.CAPITAL_ZONE_COLOR||'')?d.CAPITAL_ZONE_COLOR:'#727f89';
  $('sq').value=SQ;$('sqValue').textContent=SQ;if($('quickSQ'))$('quickSQ').value=SQ;if($('quickLang'))$('quickLang').value=MLANG;$('split').value=SPLIT;syncSplitHint();syncChecks();syncGridUI();
  ['mk','mj','me'].forEach(id=>$(id).classList.remove('on'));$({ko:'mk',ja:'mj',en:'me'}[MLANG]).classList.add('on');
  syncStructureUI();syncCapitalZoneUI();
@@ -1108,20 +1236,35 @@ function changeBattleType(){const target=$('battleType').value;if(target===BATTL
  if(!BOARD_SCENES[target]){const prev=objs,oldSel=sel;objs=DEFAULTS();sel=-1;BOARD_SCENES[target]=currentBoardSnapshot();objs=prev;sel=oldSel;}
  restoreBoardSnapshot(BOARD_SCENES[target]);syncTypeUI();updateMapBg();draw();saveDraft();}
 
-function changeGridCols(){const v=Number($('gridCols').value);if(!Number.isFinite(v)||v<16||v>160){syncGridUI();updateSaveInfo('격자 가로칸은 16~160 사이로 입력해 주세요.');return;}const next=Math.max(16,Math.min(160,Math.round(v/4)*4));
- if(GRID_COLS!==next){pushHistory();GRID_COLS=next;for(const o of objs)if(o.t==='shelter')snapShelter(o);}
+function changeGridCols(){PREVIEW_POINT=null;const v=Number($('gridCols').value);if(!Number.isFinite(v)||v<16||v>160){syncGridUI();updateSaveInfo('격자 가로칸은 16~160 사이로 입력해 주세요.');return;}const next=Math.max(16,Math.min(160,Math.round(v/4)*4));
+ if(GRID_COLS!==next){pushHistory();GRID_COLS=next;for(const o of objs)if(o.t==='shelter')snapShelter(o,1);}
  syncGridUI();draw();saveDraft();}
-function changeShelterSize(){SHELTER_SIZE=validShelterSize($('shelterSize').value);syncGridUI();saveDraft();draw();}
-function syncToolButtons(){for(const [id,on] of [['shelterBrush',ACTIVE_TOOL==='shelter'],['quickShelter',ACTIVE_TOOL==='shelter'],['selectTool',ACTIVE_TOOL==='select'],['quickSelect',ACTIVE_TOOL==='select']])
- if($(id))$(id).classList.toggle('active',on);$('wrap')?.classList.toggle('paint-on',ACTIVE_TOOL==='shelter');}
-function setActiveTool(t){ACTIVE_TOOL=t==='shelter'?'shelter':'select';PAN=false;PAN_DRAG=null;$('wrap')?.classList.remove('pan-on','panning');$('panBtn')?.classList.remove('active');PREVIEW_POINT=null;syncToolButtons();draw();}
+function changeShelterSize(){PREVIEW_POINT=null;SHELTER_SIZE=validShelterSize($('shelterSize').value);syncGridUI();saveDraft();draw();}
+function syncToolButtons(){
+  for(const [id,mode] of [['shelterBrush','shelter'],['quickShelter','shelter'],['selectTool','select'],['quickSelect','select'],['quickErase','erase']]){
+    const button=$(id),on=ACTIVE_TOOL===mode;
+    button.classList.toggle('active',on);
+    button.setAttribute('aria-pressed',String(on));
+  }
+  $('wrap').classList.toggle('paint-on',ACTIVE_TOOL==='shelter');
+  $('wrap').classList.toggle('erase-on',ACTIVE_TOOL==='erase');
+}
+let eraseTap=null;
+function setActiveTool(t){
+  ACTIVE_TOOL=t==='erase'&&ACTIVE_TOOL==='erase'?'select':t;
+  PAN=false;PAN_DRAG=null;eraseTap=null;PREVIEW_POINT=null;
+  $('wrap').classList.remove('pan-on','panning');$('panBtn').classList.remove('active');
+  lastTap={t:0};
+  syncToolButtons();draw();
+  feedback(ACTIVE_TOOL==='erase'?'지울 쉘터나 표시를 누르세요.':'');
+}
 
 let CAPITAL_ZONE_MODE='auto',CAPITAL_ZONE_COLOR='#727f89';
 let CAPITAL_ICON_SCALE=0.40;
 let TURRET_ICON_SCALE=0.25;
 let historyStack=[];
 const SAVE_KEY='battle_layout_editor_v28_repaired_regions'; // 구버전 자동불러오기 없음, V27 작업은 보존
-function cloneState(){return JSON.stringify({v:28,objs,sel,SQ,SPLIT,MLANG,SHOW_GRID,SNAP_GRID,GRID_COLS,LOST_LAND,BATTLE_TYPE,SHELTER_SIZE,CAPITAL_ICON_SCALE,TURRET_ICON_SCALE,CAPITAL_ZONE_MODE,CAPITAL_ZONE_COLOR,BOARD_SCENES:{...BOARD_SCENES,[BATTLE_TYPE]:currentBoardSnapshot()},title:($('appTitle')?.textContent||'서버전 / 수도전 전략 배치도')});}
+function cloneState(){return JSON.stringify({v:28,objs,sel,SQ,SPLIT,MLANG,SHOW_GRID,SNAP_GRID,GRID_COLS,LOST_LAND,BATTLE_TYPE,SHELTER_SIZE,SHELTER_STEP,CAPITAL_ICON_SCALE,TURRET_ICON_SCALE,CAPITAL_ZONE_MODE,CAPITAL_ZONE_COLOR,BOARD_SCENES:{...BOARD_SCENES,[BATTLE_TYPE]:currentBoardSnapshot()},title:($('appTitle')?.textContent||'서버전 / 수도전 전략 배치도')});}
 function validateLayout(d){
   const types=new Set(['al','pe','ar','text','zone','line','shelter']);
   function scene(value){
@@ -1138,6 +1281,7 @@ function validateLayout(d){
   if(d.BOARD_SCENES)for(const key of ['capital','supreme'])if(d.BOARD_SCENES[key])scene(d.BOARD_SCENES[key]);
 }
 function loadState(st){
+  PREVIEW_POINT=null;
   const d=JSON.parse(st);
   validateLayout(d);
   if(!d || !Array.isArray(d.objs) || d.objs.length>1200)throw Error('Invalid layout');
@@ -1211,7 +1355,7 @@ function loadState(st){
   sel=Number.isInteger(d.sel)&&d.sel>=0&&d.sel<objs.length?d.sel:-1;
   SQ=Math.max(85,Math.min(310,Number(d.SQ)||165));SPLIT=['lr','rl','tb','bt','g','n'].includes(d.SPLIT)?d.SPLIT:'lr';MLANG=['ko','ja','en'].includes(d.MLANG)?d.MLANG:'ko';
   SHOW_GRID=d.SHOW_GRID===undefined?true:!!d.SHOW_GRID;SNAP_GRID=d.SNAP_GRID===undefined?true:!!d.SNAP_GRID;
-  GRID_COLS=validGridCols(d.GRID_COLS)||120;LOST_LAND=d.LOST_LAND===undefined?true:!!d.LOST_LAND;BATTLE_TYPE=['capital','supreme'].includes(d.BATTLE_TYPE)?d.BATTLE_TYPE:'supreme';SHELTER_SIZE=validShelterSize(d.SHELTER_SIZE);CAPITAL_ICON_SCALE=clampIconScale(d.CAPITAL_ICON_SCALE,.40);TURRET_ICON_SCALE=clampIconScale(d.TURRET_ICON_SCALE,.25);CAPITAL_ZONE_MODE=normalizeCapitalMode(d.CAPITAL_ZONE_MODE);CAPITAL_ZONE_COLOR=/^#[0-9a-fA-F]{6}$/.test(d.CAPITAL_ZONE_COLOR||'')?d.CAPITAL_ZONE_COLOR:'#727f89';
+  GRID_COLS=validGridCols(d.GRID_COLS)||120;LOST_LAND=d.LOST_LAND===undefined?true:!!d.LOST_LAND;BATTLE_TYPE=['capital','supreme'].includes(d.BATTLE_TYPE)?d.BATTLE_TYPE:'supreme';SHELTER_SIZE=validShelterSize(d.SHELTER_SIZE);SHELTER_STEP=d.SHELTER_STEP==='cell'?'cell':'slot';CAPITAL_ICON_SCALE=clampIconScale(d.CAPITAL_ICON_SCALE,.40);TURRET_ICON_SCALE=clampIconScale(d.TURRET_ICON_SCALE,.25);CAPITAL_ZONE_MODE=normalizeCapitalMode(d.CAPITAL_ZONE_MODE);CAPITAL_ZONE_COLOR=/^#[0-9a-fA-F]{6}$/.test(d.CAPITAL_ZONE_COLOR||'')?d.CAPITAL_ZONE_COLOR:'#727f89';
   syncChecks();syncToolButtons();syncGridUI();syncStructureUI();
   $('sq').value=SQ;if($('sqValue'))$('sqValue').textContent=SQ;if($('quickSQ'))$('quickSQ').value=SQ;if($('quickLang'))$('quickLang').value=MLANG;$('split').value=SPLIT;syncSplitHint();syncTypeUI();syncGridUI();syncChecks();
   syncCapitalZoneUI();
@@ -1268,8 +1412,8 @@ function loadJSONFile(inp){
 }
 function pushHistory(){historyStack.push(cloneState());if(historyStack.length>60)historyStack.shift();redoStack=[];updateUndoBtn();}
 function updateUndoBtn(){for(const id of ['undoBtn','quickUndo']){const b=$(id);if(b)b.disabled=historyStack.length===0;}for(const id of ['redoBtn','quickRedo']){const r=$(id);if(r)r.disabled=redoStack.length===0;}}
-function undoLast(){if(!historyStack.length)return;redoStack.push(cloneState());loadState(historyStack.pop());updateUndoBtn();saveDraft();}
-function redoLast(){if(!redoStack.length)return;historyStack.push(cloneState());loadState(redoStack.pop());updateUndoBtn();saveDraft();}
+function undoLast(){if(!historyStack.length)return;redoStack.push(cloneState());loadState(historyStack.pop());updateUndoBtn();saveDraft();feedback('실행 취소했습니다.');}
+function redoLast(){if(!redoStack.length)return;historyStack.push(cloneState());loadState(redoStack.pop());updateUndoBtn();saveDraft();feedback('다시 실행했습니다.');}
 (function(){let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
  for(let i=0;i<1800;i++)noise.push({x:r()*W,y:r()*H,r:2+r()*6,a:(r()-.5)*26});})();
 const MAP_FONT='"Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic","Segoe UI",Arial,sans-serif';
@@ -1369,7 +1513,10 @@ function paintCapitalOwnership(){
   ctx.strokeStyle='rgba(239,218,156,.9)';ctx.lineWidth=2.6;ctx.strokeRect(x,y,a,a);
   ctx.restore();
 }
-function scenery(){
+// The texture never changes while placing or dragging shelters. Render its
+// 1,800 dots once for the editor and at full resolution for PNG output.
+let terrainLayer;
+function drawTerrain(ctx){
   // 지도 전체가 잃어버린 땅: 연한 회갈색 바닥에 아주 약한 질감만 적용
   // 수도 점령 구역(아래의 정사각형)과 별도의 잃어버린 땅 폴리곤을 혼동하지 않도록 한다.
   const land=ctx.createLinearGradient(0,0,W,H);
@@ -1384,6 +1531,15 @@ function scenery(){
   ctx.strokeStyle='rgba(110,100,90,.09)';ctx.lineWidth=3;
   for(let i=0;i<7;i++){let y=120+i*128;ctx.beginPath();ctx.moveTo(-40,y);ctx.bezierCurveTo(W*.2,y-30,W*.7,y+54,W+40,y-25);ctx.stroke();}
   ctx.restore();
+}
+function scenery(){
+  if(ctx.canvas===cv){
+    if(!terrainLayer){
+      terrainLayer=document.createElement('canvas');terrainLayer.width=W;terrainLayer.height=H;
+      drawTerrain(terrainLayer.getContext('2d'));
+    }
+    ctx.drawImage(terrainLayer,0,0);
+  }else drawTerrain(ctx);
   // Every map pixel outside the capital square gets exactly ONE faction tint.
   // ㄱ = full-width upper bar + full-height right bar;
   // ㄴ = full-height left bar + full-width lower bar.
@@ -1423,9 +1579,7 @@ function scenery(){
   ctx.stroke();ctx.restore();
   // 전체 지도가 잃어버린 땅이므로 중앙에 별도 팔각형, 마름모 경계 및 명칭을 그리지 않음.
   // 정사각 1×1 격자, 출력 이미지에도 벡터 수준의 선명도로 반영
-  if(SHOW_GRID){const d=cellSize();ctx.save();ctx.strokeStyle='rgba(249,252,246,.22)';ctx.lineWidth=1;
-    ctx.beginPath();for(let x=0;x<=W+.01;x+=d){ctx.moveTo(x,0);ctx.lineTo(x,H);}for(let y=0;y<=H+.01;y+=d){ctx.moveTo(0,y);ctx.lineTo(W,y);}ctx.stroke();
-    ctx.lineWidth=2;ctx.strokeStyle='rgba(255,255,249,.14)';ctx.beginPath();for(let x=0;x<=W+.01;x+=d*5){ctx.moveTo(x,0);ctx.lineTo(x,H);}for(let y=0;y<=H+.01;y+=d*5){ctx.moveTo(0,y);ctx.lineTo(W,y);}ctx.stroke();ctx.restore();}
+  if(SHOW_GRID)drawBoardGrid();
   // 수도 점령 구역은 네 면이 수평/수직인 정사각형. 포탑은 각 꼭짓점에 배치.
   paintCapitalOwnership();
   corners().forEach(drawTurret);drawCapital();
@@ -1569,7 +1723,7 @@ function applyZoneLabelSize(source){
 }
 function bumpZoneLabelSize(direction){if(sel>=0&&objs[sel]?.t==='zone')applyZoneLabelSize(zoneLabelFontSize(objs[sel])+direction*2);}
 
-function objectSizeValue(o){return o?.t==='text' ? Math.round(Number(o.sz)||32) : o?.t==='shelter'?validShelterSize(o.footprint)*100 : Math.round(objScale(o)*100);}
+function objectSizeValue(o){return o?.t==='text' ? Math.round(Number(o.sz)||32) : o?.t==='shelter'?validShelterSize(o.footprint) : Math.round(objScale(o)*100);}
 function textVisibleWidth(o){
   ctx.save();ctx.font=FONT(Math.max(12,Math.min(120,Number(o.sz)||32)));
   const width=Math.min(W-64,ctx.measureText(String(o.text||o.ko||'')).width);
@@ -1612,49 +1766,46 @@ function wrapName(t,maxW,sz){
   if(cur)lines.push(cur);
   return lines.slice(0,3);
 }
-/* Shelter labels may extend outside their grid footprint; keep the full name. */
-const capitalShelterLabelBounds=new WeakMap();
+// Keep every caption inside its own slot. At overview scale the slot
+// number is more legible than a row of overlapping nameplates.
 function drawShelterName(o,on=false,ghost=false){
- const name=String(o.name||'').trim();if(!name||o.hidden)return;
- const n=validShelterSize(o.footprint),wh=n*cellSize();
- // Keep names readable when the map is reduced on a phone. PNG uses map units.
- const screenScale=ctx===cv.getContext('2d')?cv.getBoundingClientRect().width/W:1;
- const unit=1/Math.max(.25,screenScale),fs=(on?14:13)*unit;
- const padding=6*unit,lineHeight=fs*1.25,maxTextWidth=Math.min(W-padding*4,200*unit);
- ctx.save();if(ghost)ctx.globalAlpha=.62;
- ctx.font=FONT(fs);ctx.textAlign='center';ctx.textBaseline='middle';
- const lines=[];let line='';
- for(const ch of name){
-  if(ch==='\n'){lines.push(line);line='';continue;}
-  if(line&&ctx.measureText(line+ch).width>maxTextWidth){lines.push(line);line=ch;}
-  else line+=ch;
- }
- if(line)lines.push(line);
- const width=Math.max(...lines.map(s=>ctx.measureText(s).width))+padding*2;
- const height=lines.length*lineHeight+padding;
- const x=Math.max(2,Math.min(W-width-2,o.x-width/2));
- const ring=Math.min(wh*.22,n===1?18:24);
- const y=Math.max(2,Math.min(H-height-2,o.y-wh*.1+ring+4*unit));
- if(!ghost&&ctx===cv.getContext('2d'))capitalShelterLabelBounds.set(o,{x,y,width,height});
- ctx.fillStyle=on?'rgba(17,25,37,.97)':'rgba(25,27,29,.93)';
- ctx.strokeStyle=on?'#ffcf54':'rgba(255,255,255,.30)';ctx.lineWidth=unit;
- ctx.beginPath();ctx.roundRect(x,y,width,height,4*unit);ctx.fill();ctx.stroke();
- ctx.fillStyle=on?'#fff4cf':'#fff';
- lines.forEach((text,i)=>ctx.fillText(text,x+width/2,y+padding/2+lineHeight*(i+.5)));
- ctx.restore();
+  const name=String(o.name||'').trim();
+  if(!name||o.hidden)return;
+  const side=validShelterSize(o.footprint)*cellSize();
+  const scale=ctx.canvas===cv?cv.clientWidth/W:ctx.getTransform().a;
+  const compact=side*scale<34,unit=1/Math.max(.2,scale);
+  const gap=Math.min(side*.09,Math.max(1,unit*1.3));
+  const height=compact?side-2*gap:Math.min(side*.32,21*unit);
+  const maxWidth=side-2*gap;
+  const y=o.y+side/2-gap-height;
+  const fontSize=Math.min(height*.74,14*unit);
+  ctx.save();ctx.font=FONT(fontSize);ctx.textAlign='center';ctx.textBaseline='middle';
+  const measure=t=>ctx.measureText(t).width;
+  let text=name;
+  if(compact||measure(text)>maxWidth*.95)text=text.replace(/^슬롯 (\d+)$/,'$1');
+  // Preserve custom names in the export. On small screens show a short
+  // label and keep the full name available on selection.
+  const letters=Array.from(text);
+  const split=measure(text)>maxWidth*1.22&&!/^\d+$/.test(text)&&letters.length>2;
+  if(ctx.canvas===cv&&split&&letters.length>8)letters.splice(7,letters.length-7,'…');
+  const mid=Math.ceil(letters.length/2);
+  const lines=split?[letters.slice(0,mid).join(''),letters.slice(mid).join('')]:[text];
+  const width=compact||split?maxWidth:Math.min(maxWidth,measure(text)+fontSize*.8);
+  const rows=lines.length;
+  const boxHeight=compact?height:Math.min(height*rows,side*.48);
+  const top=y+height-boxHeight;
+  const x=o.x-width/2;
+  if(ghost)ctx.globalAlpha=.7;
+  ctx.beginPath();ctx.roundRect(x,top,width,boxHeight,Math.min(4*unit,height*.2));
+  ctx.fillStyle=compact?'rgba(13,30,50,.90)':'rgba(19,24,32,.94)';ctx.fill();
+  ctx.save();ctx.clip();
+  ctx.fillStyle=on?'#ffdc88':'#fff';
+  ctx.font=FONT(Math.min(fontSize,boxHeight/rows*.8));
+  lines.forEach((line,i)=>ctx.fillText(line,o.x,top+boxHeight*(i+.51)/rows,width*.93));
+  ctx.restore();ctx.restore();
 }
 function drawShelterNames(){
- objs.forEach((o,i)=>{if(o.t==='shelter'&&i!==sel)drawShelterName(o);});
- if(objs[sel]?.t==='shelter')drawShelterName(objs[sel],true);
-}
-function pickShelterName(x,y){
- const contains=i=>{
-  const o=objs[i],r=o&&!o.hidden?capitalShelterLabelBounds.get(o):null;
-  return r&&x>=r.x&&x<=r.x+r.width&&y>=r.y&&y<=r.y+r.height;
- };
- if(contains(sel))return {i:sel,mode:'move'};
- for(let i=objs.length-1;i>=0;i--)if(contains(i))return {i,mode:'move'};
- return null;
+  objs.forEach((o,i)=>{if(o.t==='shelter')drawShelterName(o,i===sel);});
 }
 
 function drawShelter(o,on=false,ghost=false){
@@ -1664,17 +1815,16 @@ function drawShelter(o,on=false,ghost=false){
   const squareStroke=hexA(color,.55);
   const ringColor=n===1?'#d7b45a':'#d7b45a';
   const iconFill=color;
-  const label=String(o.name||'').trim();
   ctx.save();
   if(ghost){ctx.globalAlpha=.62;ctx.setLineDash([7,5]);}
-  ctx.fillStyle='rgba(0,0,0,.08)';ctx.fillRect(x+2,y+3,wh,wh);
+  ctx.fillStyle='rgba(0,0,0,.08)';ctx.fillRect(x,y,wh,wh);
   ctx.fillStyle=squareFill;ctx.fillRect(x,y,wh,wh);
   ctx.strokeStyle=squareStroke;ctx.lineWidth=1.5;ctx.strokeRect(x+.75,y+.75,wh-1.5,wh-1.5);
   if(n>1){
     ctx.strokeStyle='rgba(0,0,0,.07)';ctx.lineWidth=1;
     for(let i=1;i<n;i++){ctx.beginPath();ctx.moveTo(x+i*a,y);ctx.lineTo(x+i*a,y+wh);ctx.stroke();ctx.beginPath();ctx.moveTo(x,y+i*a);ctx.lineTo(x+wh,y+i*a);ctx.stroke();}
   }
-  const cx=o.x, cy=o.y-wh*.1;
+  const cx=o.x,cy=o.y-wh*.15;
   const ring=Math.min(wh*.22, n===1?18:24);
   ctx.fillStyle='rgba(0,0,0,.10)';ctx.beginPath();ctx.ellipse(cx,cy+ring*1.18,ring*.98,ring*.44,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle=iconFill;ctx.strokeStyle=ringColor;ctx.lineWidth=Math.max(2,ring*.16);
@@ -1683,7 +1833,7 @@ function drawShelter(o,on=false,ghost=false){
   ctx.beginPath();ctx.arc(cx,cy-ring*.28,ring*.22,0,Math.PI*2);ctx.stroke();
   ctx.beginPath();ctx.moveTo(cx,cy-ring*.02);ctx.lineTo(cx,cy+ring*.48);ctx.moveTo(cx-ring*.42,cy+ring*.22);ctx.lineTo(cx+ring*.42,cy+ring*.22);ctx.stroke();
   if(ghost)drawShelterName(o,false,true);
-  if(on&&!ghost){ctx.strokeStyle='#ffcf54';ctx.lineWidth=2.5;ctx.setLineDash([8,4]);ctx.strokeRect(x-4,y-4,wh+8,wh+8);ctx.setLineDash([]);}
+  if(on&&!ghost){ctx.strokeStyle='#ffcf54';ctx.lineWidth=2.5;ctx.setLineDash([8,4]);ctx.strokeRect(x+1.25,y+1.25,wh-2.5,wh-2.5);ctx.setLineDash([]);}
   ctx.restore();
 }
 function drawObj(o,i){
@@ -1777,18 +1927,20 @@ function updateCapitalSelectedName(){
  }
  const label=capitalSelectedNameNode,o=sel>=0?objs[sel]:null,wrap=$('wrap');
  label.hidden=true;
- if(!o||o.t!=='shelter'||!String(o.name||'').trim())return;
+ if(!o||o.t!=='shelter'||ACTIVE_TOOL!=='select'||drag?.moved)return;
+ const name=String(o.name||'').trim();
+ if(!name||/^슬롯 \d+$/.test(name))return;
  const r=wrap.getBoundingClientRect(),c=cv.getBoundingClientRect();
  const left=Math.max(8,r.left+wrap.clientLeft+6),right=Math.min(innerWidth-8,r.left+wrap.clientLeft+wrap.clientWidth-6);
  const top=Math.max(8,r.top+wrap.clientTop+6),bottom=Math.min(innerHeight-8,r.top+wrap.clientTop+wrap.clientHeight-6);
  const x=c.left+o.x/W*c.width,y=c.top+o.y/H*c.height,half=validShelterSize(o.footprint)*cellSize()/H*c.height/2;
  if(right-left<60||bottom-top<50||x+half<left||x-half>right||y+half<top||y-half>bottom)return;
- label.textContent=o.name;label.style.maxWidth=Math.min(320,right-left)+'px';
+ label.textContent=name;label.style.maxWidth=Math.min(320,right-left)+'px';
  label.style.maxHeight=Math.max(40,(bottom-top)*.5)+'px';label.hidden=false;
  const box=label.getBoundingClientRect();
- label.style.left=Math.max(left,Math.min(right-box.width,x-box.width/2))+'px';
- const preferred=y-half-box.height-8;
- label.style.top=Math.max(top,Math.min(bottom-box.height,preferred>=top?preferred:y+half+8))+'px';
+ // Keep the readable name away from the rows a player is editing.
+ label.style.left=left+'px';
+ label.style.top=(y-half>top+box.height+6?top:bottom-box.height)+'px';
 }
 window.addEventListener('scroll',updateCapitalSelectedName,{passive:true});
 $('wrap').addEventListener('scroll',updateCapitalSelectedName,{passive:true});
@@ -1797,6 +1949,7 @@ function selectedName(){if(sel<0||!objs[sel])return '선택 항목 없음';const
 function updateSelInfo(){updateCapitalSelectedName();syncZoneLabelUI();const el=$('selInfo');if(el)el.textContent=selectedName();
   if($('mapCount'))$('mapCount').textContent=`${BATTLE_TYPE==='supreme'?'최고의 전장':'수도전'} / 배치 ${objs.length}개 / 슬롯 ${objs.filter(o=>o.t==='shelter').length}개`;
   const o=sel>=0?objs[sel]:null, editable=o&&['al','pe','text','zone','shelter'].includes(o.t);
+  syncShelterTools(o);
   const v=o?(o.text??o.name??''):'';
   if($('editName')){if(document.activeElement!==$('editName'))$('editName').value=v;$('editName').disabled=!editable;}
   if($('editColor')){if(o&&/^#[0-9a-fA-F]{6}$/.test(o.c||''))$('editColor').value=o.c;$('editColor').disabled=!o;}
@@ -1815,7 +1968,38 @@ function updateSelInfo(){updateCapitalSelectedName();syncZoneLabelUI();const el=
     if($('quickEditColor'))$('quickEditColor').disabled=true;
   }
 }
-function draw(){scenery();objs.forEach(drawObj);drawShelterNames();if(PREVIEW_POINT&&ACTIVE_TOOL==='shelter'&&!PAN){const n=SHELTER_SIZE,d=cellSize(),g={t:'shelter',x:PREVIEW_POINT.x,y:PREVIEW_POINT.y,footprint:n,c:col(),name:val()||'새 슬롯'};snapShelter(g);drawShelter(g,false,true);}updateSelInfo();}
+// Use the same origin as snapShelter. PNGs always use the normal grid.
+function drawBoardGrid(){
+  const d=cellSize();
+  const n=ctx.canvas===cv&&SNAP_GRID&&SHELTER_STEP==='slot'&&!PAN
+    ?drag?.origin?.footprint||(ACTIVE_TOOL==='shelter'?SHELTER_SIZE:0):0;
+  function lines(step,width,height,color,weight){
+    ctx.beginPath();
+    for(let x=0;x<=width+1e-7;x+=step){ctx.moveTo(x,0);ctx.lineTo(x,height);}
+    for(let y=0;y<=height+1e-7;y+=step){ctx.moveTo(0,y);ctx.lineTo(width,y);}
+    ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.stroke();
+  }
+  ctx.save();
+  lines(d,W,H,'rgba(249,252,246,.22)',1);
+  if(n>1){
+    const step=n*d;
+    lines(step,Math.floor(GRID_COLS/n)*step,Math.floor(gridRows()/n)*step,'rgba(246,252,251,.53)',1.35);
+  }else lines(d*5,W,H,'rgba(255,255,249,.14)',2);
+  ctx.restore();
+}
+function draw(syncPanel=true){
+  scenery();objs.forEach(drawObj);drawShelterNames();
+  const preview=drag?.blocked||(!drag&&ACTIVE_TOOL==='shelter'&&!PAN?PREVIEW_POINT:null);
+  if(preview){
+    const blocked=!!drag?.blocked||shelterBlocked(preview);
+    if(!blocked)drawShelter(preview,false,true);
+    const size=preview.footprint*cellSize(),x=preview.x-size/2,y=preview.y-size/2;
+    ctx.save();ctx.fillStyle=blocked?'#e74d4544':'#5eedda1f';ctx.fillRect(x,y,size,size);
+    ctx.lineWidth=2;ctx.strokeStyle=blocked?'#ff7966':'#95fff3';
+    ctx.strokeRect(x+1,y+1,size-2,size-2);ctx.restore();
+  }
+  if(syncPanel)updateSelInfo();
+}
 /* ---------- interaction ---------- */
 function hitText(o,x,y){
   const w=textVisibleWidth(o);
@@ -1824,8 +2008,18 @@ function distSeg(px,py,x1,y1,x2,y2){const l2=(x2-x1)**2+(y2-y1)**2;
   if(!l2)return Math.hypot(px-x1,py-y1);
   let t=((px-x1)*(x2-x1)+(py-y1)*(y2-y1))/l2;t=Math.max(0,Math.min(1,t));
   return Math.hypot(px-(x1+t*(x2-x1)),py-(y1+t*(y2-y1)));}
+function shelterContains(o,x,y){
+  const half=validShelterSize(o.footprint)*cellSize()/2;
+  return x>=o.x-half&&x<o.x+half&&y>=o.y-half&&y<o.y+half;
+}
 function pick(x,y){
-  const nameHit=pickShelterName(x,y);if(nameHit)return nameHit;
+  if(ACTIVE_TOOL==='shelter'){
+    for(let i=objs.length-1;i>=0;i--){
+      const o=objs[i];
+      if(o.t==='shelter'&&!o.hidden&&shelterContains(o,x,y))return {i,mode:'move'};
+    }
+    return null;
+  }
   if(sel>=0&&objs[sel]&&objs[sel].t==='al'){
     for(const h of handles(objs[sel]))
       if(Math.abs(x-h.x)<20&&Math.abs(y-h.y)<20)return{i:sel,mode:h.m};
@@ -1835,7 +2029,7 @@ function pick(x,y){
       const s=objScale(o);
       if(((x-o.x)/(o.rx*s))**2+((y-o.y)/(o.ry*s))**2<=1.08)return{i,mode:'move'};}
     else if(o.t==='pe'){const s=objScale(o);if((x-o.x)**2+(y-o.y)**2<(44*s)**2)return{i,mode:'move'};}
-    else if(o.t==='shelter'){const size=validShelterSize(o.footprint)*cellSize();if(Math.abs(x-o.x)<=size/2&&Math.abs(y-o.y)<=size/2)return{i,mode:'move'};}
+    else if(o.t==='shelter'){if(shelterContains(o,x,y))return{i,mode:'move'};}
     else if(o.t==='zone'){const sc=objScale(o);if(Math.abs(x-o.x-o.rx*sc)<25&&Math.abs(y-o.y-o.ry*sc)<25)return{i,mode:'se'};if(Math.abs(x-o.x)<=o.rx*sc&&Math.abs(y-o.y)<=o.ry*sc)return{i,mode:'move'};}
     else if(o.t==='line'||o.t==='ar'){
       const s=objScale(o);
@@ -1863,6 +2057,7 @@ function touchPair(){
  return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(a.x-b.x,a.y-b.y)};
 }
 function restoreCapitalTouchEdit(){
+ eraseTap=null;
  if(capitalTouchBefore){objs=JSON.parse(JSON.stringify(capitalTouchBefore.objs));sel=capitalTouchBefore.sel;}
  drag=null;PAN_DRAG=null;pendingTouchShelter=null;pendingTouchEdit=false;PREVIEW_POINT=null;
  lastTap={t:0,x:0,y:0};$('wrap').classList.remove('panning');draw();
@@ -1879,9 +2074,30 @@ function moveCapitalPinch(){
  wrap.scrollTop+=rect.top+capitalPinch.y*rect.height-pair.y;rememberMapCenter();
 }
 function clearCapitalTouch(){capitalTouchPointers.clear();capitalPinch=null;capitalTouchBefore=null;pendingTouchShelter=null;pendingTouchEdit=false;}
-window.addEventListener('blur',()=>{if(capitalTouchPointers.size){restoreCapitalTouchEdit();clearCapitalTouch();}});
+window.addEventListener('blur',()=>{eraseTap=null;if(capitalTouchPointers.size){restoreCapitalTouchEdit();clearCapitalTouch();}});
+function confineShelter(o){
+  const half=validShelterSize(o.footprint)*cellSize()/2;
+  o.x=Math.max(half,Math.min(W-half,o.x));o.y=Math.max(half,Math.min(H-half,o.y));
+}
+function moveShelterDrag(e){
+  if(!drag?.origin||e.pointerId!==drag.id)return;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<2)return;
+  drag.moved=true;lastTap={t:0};
+  const p=pos(e),o=objs[drag.i],base=drag.origin;
+  // Measure displacement from the original grab. Rounding each pointer
+  // delta separately loses slow movements or shifts off-center grabs.
+  const target={...base,x:base.x+p.x-drag.ox,y:base.y+p.y-drag.oy};
+  if(SNAP_GRID)snapShelter(target);else confineShelter(target);
+  const blocked=shelterBlocked(target,o);
+  const result=blocked?base:target;
+  if(o.x===result.x&&o.y===result.y&&!blocked&&!drag.blocked)return;
+  drag.blocked=blocked?target:null;
+  o.x=result.x;o.y=result.y;draw();
+}
 cv.addEventListener('pointerdown',e=>{
+  if(e.button!==0&&e.button!==1)return;
   e.preventDefault();
+  cv.focus({preventScroll:true});
   if(e.pointerType==='touch'){
     if(!capitalTouchPointers.size)capitalTouchBefore={objs:JSON.parse(JSON.stringify(objs)),sel};
     capitalTouchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});captureCapitalPointer(e.pointerId);
@@ -1897,19 +2113,29 @@ cv.addEventListener('pointerdown',e=>{
     captureCapitalPointer(e.pointerId);$('wrap').classList.add('panning');
     syncSizeInput();draw();return;
   }
+  if(ACTIVE_TOOL==='erase'){
+    if(!h||objs[h.i].tag){feedback('쉘터나 직접 추가한 표시를 누르세요.');return;}
+    eraseTap={id:e.pointerId,item:objs[h.i],x:e.clientX,y:e.clientY};
+    captureCapitalPointer(e.pointerId);return;
+  }
   if(ACTIVE_TOOL==='shelter'&&!h){
     if(e.pointerType==='touch'){pendingTouchShelter={pointerId:e.pointerId,x,y,clientX:e.clientX,clientY:e.clientY,moved:false};return;}
     placeShelter(x,y);lastTap={t:0,x:0,y:0};return;
   }
   sel=h?h.i:-1;drag=h?{...h,ox:x,oy:y,moved:false,before:cloneState()}:null;
-  if(h)captureCapitalPointer(e.pointerId);
+  PREVIEW_POINT=null;
+  if(h){
+    captureCapitalPointer(e.pointerId);
+    if(objs[h.i].t==='shelter')Object.assign(drag,{id:e.pointerId,startX:e.clientX,startY:e.clientY,origin:{...objs[h.i]}});
+  }
   syncSizeInput();draw();
   // double-tap detection (works on touch where dblclick doesn't)
   const now=Date.now();
-  if(h&&ACTIVE_TOOL==='select'&&now-lastTap.t<400&&Math.hypot(x-lastTap.x,y-lastTap.y)<30){
+  if(h&&ACTIVE_TOOL==='select'&&lastTap.i===h.i&&now-lastTap.t<400&&Math.hypot(x-lastTap.x,y-lastTap.y)<30){
+    if(drag.origin){lastTap={t:0};drag.edit=true;return;}
     lastTap={t:0,x:0,y:0};drag=null;if(e.pointerType==='touch')pendingTouchEdit=true;else editSel();return;
   }
-  lastTap={t:now,x,y};
+  lastTap={t:now,x,y,i:h?.i};
 });
 cv.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch'&&capitalTouchPointers.has(e.pointerId)){
@@ -1917,8 +2143,20 @@ cv.addEventListener('pointermove',e=>{
     if(capitalPinch){e.preventDefault();moveCapitalPinch();return;}
     if(pendingTouchShelter){pendingTouchShelter.moved=pendingTouchShelter.moved||Math.hypot(e.clientX-pendingTouchShelter.clientX,e.clientY-pendingTouchShelter.clientY)>8;return;}
   }
+  if(eraseTap&&e.pointerId===eraseTap.id){
+    if(Math.hypot(e.clientX-eraseTap.x,e.clientY-eraseTap.y)>8)eraseTap=null;
+    return;
+  }
+  if(drag?.origin){moveShelterDrag(e);return;}
   if(PAN_DRAG){$('wrap').scrollLeft=PAN_DRAG.left+(PAN_DRAG.x-e.clientX);$('wrap').scrollTop=PAN_DRAG.top+(PAN_DRAG.y-e.clientY);return;}
-  if(!drag){if(ACTIVE_TOOL==='shelter'){PREVIEW_POINT=pos(e);draw();}return;}const{x,y}=pos(e),o=objs[drag.i];
+  if(!drag){
+    if(ACTIVE_TOOL==='shelter'&&!PAN){
+      const p=pos(e),next=shelterTarget(p.x,p.y);
+      if(!PREVIEW_POINT||PREVIEW_POINT.x!==next.x||PREVIEW_POINT.y!==next.y){PREVIEW_POINT=next;draw(false);}
+    }
+    return;
+  }
+  const{x,y}=pos(e),o=objs[drag.i];
   const dx=x-drag.ox,dy=y-drag.oy;drag.ox=x;drag.oy=y;
   if(Math.abs(dx)+Math.abs(dy)>0)drag.moved=true;
   if(o.t==='ar'||o.t==='line'){
@@ -1942,15 +2180,43 @@ cv.addEventListener('pointerup',e=>{
   if(pendingTouchShelter){const tap=pendingTouchShelter;clearCapitalTouch();if(!tap.moved)placeShelter(tap.x,tap.y);return;}
   if(pendingTouchEdit){clearCapitalTouch();editSel();return;}
  }
- PAN_DRAG=null;$('wrap').classList.remove('panning');if(drag&&drag.moved&&SNAP_GRID&&drag.mode==='move'&&objs[drag.i]){const o=objs[drag.i];if(o.t==='shelter')snapShelter(o);else if(['al','pe','text','zone'].includes(o.t)){o.x=Math.max(20,Math.min(W-20,snapPos(o.x)));o.y=Math.max(20,Math.min(H-20,snapPos(o.y)));if(o.t==='text')keepTextInsideMap(o);}}if(drag&&drag.moved&&objs[drag.i]?.t==='text')keepTextInsideMap(objs[drag.i]);if(drag&&drag.moved&&drag.before&&drag.before!==cloneState()){historyStack.push(drag.before);if(historyStack.length>60)historyStack.shift();redoStack=[];updateUndoBtn();saveDraft();}drag=null;
+ if(eraseTap&&eraseTap.id===e.pointerId){
+   const tap=eraseTap,p=pos(e);eraseTap=null;
+   const hit=pick(p.x,p.y);
+   if(hit&&objs[hit.i]===tap.item&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8)deleteItem(hit.i);
+   if(e.pointerType==='touch')clearCapitalTouch();
+   return;
+ }
+ if(drag?.origin){
+   moveShelterDrag(e);
+   if(drag.edit&&!drag.moved){drag=null;clearCapitalTouch();editSel();return;}
+   if(drag.blocked)feedback('다른 쉘터와 겹쳐 원래 위치로 돌아왔습니다.',true);
+ }
+ PAN_DRAG=null;$('wrap').classList.remove('panning');
+ if(drag?.moved){
+   const o=objs[drag.i];
+   if(SNAP_GRID&&drag.mode==='move'&&['al','pe','text','zone'].includes(o?.t)){
+     o.x=Math.max(20,Math.min(W-20,snapPos(o.x)));
+     o.y=Math.max(20,Math.min(H-20,snapPos(o.y)));
+   }
+   if(o?.t==='text')keepTextInsideMap(o);
+   if(drag.before&&drag.before!==cloneState()){
+     historyStack.push(drag.before);if(historyStack.length>60)historyStack.shift();
+     redoStack=[];updateUndoBtn();saveDraft();
+   }
+ }
+ const redraw=drag?.moved||drag?.origin;drag=null;
+ if(redraw)draw();
  if(e.pointerType==='touch')clearCapitalTouch();
 });
 cv.addEventListener('pointercancel',e=>{
+ eraseTap=null;
  if(e.pointerType==='touch'){
   capitalTouchPointers.delete(e.pointerId);restoreCapitalTouchEdit();
   if(!capitalTouchPointers.size)clearCapitalTouch();else capitalPinch=capitalPinch||{zoom:ZOOM,distance:8,x:.5,y:.5};return;
  }
- if(drag?.before)loadState(drag.before);PAN_DRAG=null;drag=null;PREVIEW_POINT=null;$('wrap').classList.remove('panning');draw();
+ if(drag?.before)loadState(drag.before);
+ PAN_DRAG=null;drag=null;PREVIEW_POINT=null;$('wrap').classList.remove('panning');draw();
 });
 cv.addEventListener('pointerleave',()=>{if(!drag&&PREVIEW_POINT){PREVIEW_POINT=null;draw();}});
 cv.addEventListener('dblclick',e=>{e.preventDefault();}); // handled via pointerdown double-tap
@@ -1958,7 +2224,12 @@ window.addEventListener('keydown',e=>{
  const tag=document.activeElement?.tagName||'';
  const isEditing=['INPUT','TEXTAREA','SELECT'].includes(tag)||document.activeElement?.isContentEditable;
  if(e.key==='Escape'&&!isEditing){sel=-1;setActiveTool('select');draw();}
+ if(drag||capitalPinch||PAN_DRAG||eraseTap)return;
  if((e.key==='Delete'||e.key==='Backspace')&&sel>=0&&!isEditing){delSel();e.preventDefault();}
+ if(!isEditing&&objs[sel]?.t==='shelter'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+   const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+   if(delta){e.preventDefault();moveSel(...delta,e.shiftKey);return;}
+ }
  if(!isEditing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
    e.preventDefault();if(e.shiftKey)redoLast();else undoLast();
  }
@@ -1971,15 +2242,18 @@ $('col').addEventListener('change',()=>{$('customColor').value=$('col').value;if
 $('nm').addEventListener('input',()=>{if($('quickName'))$('quickName').value=$('nm').value;});
 $('customColor').addEventListener('input',()=>{if($('quickColor'))$('quickColor').value=$('customColor').value;syncPaletteState();});
 function placeShelter(x,y){
-  const n=SHELTER_SIZE;const index=objs.filter(o=>o.t==='shelter').length+1;
-  const o={t:'shelter',name:val()||`슬롯 ${index}`,x,y,footprint:n,c:col(),scale:1};snapShelter(o);
-  // 겹침 경고: 이미 있는 쉘터와 완전히 동일한 셀에는 추가하지 않음
-  if(objs.some(v=>v.t==='shelter'&&Math.abs(v.x-o.x)<(validShelterSize(v.footprint)+n)*cellSize()/2-.1&&Math.abs(v.y-o.y)<(validShelterSize(v.footprint)+n)*cellSize()/2-.1)){
-    if($('toolHint'))$('toolHint').textContent='다른 쉘터와 겹칩니다. 빈 3×3 공간을 눌러주세요.';
-    updateSaveInfo('쉘터 겹침 방지: 다른 빈 공간에 배치하세요.');return;
+  const n=SHELTER_SIZE;
+  const names=new Set(objs.filter(o=>o.t==='shelter').map(o=>o.name));
+  let index=1;
+  while(names.has('슬롯 '+index))index++;
+  const o=shelterTarget(x,y);
+  o.name=val()||'슬롯 '+index;
+  if(shelterBlocked(o)){
+    feedback('다른 쉘터와 겹칩니다. 빈 '+n+'×'+n+'칸을 눌러 주세요.',true);
+    return;
   }
   pushHistory();objs.push(o);sel=objs.length-1;PREVIEW_POINT=null;syncSizeInput();draw();saveDraft();
-  if($('toolHint'))$('toolHint').textContent=`슬롯 ${index} 배치됨 / 지도 빈 칸을 계속 누르면 추가됩니다. 배치한 슬롯은 드래그할 수 있습니다.`;
+  $('toolHint').textContent=o.name+' 배치됨 / 다음 빈 칸을 누르세요.';
 }
 function addAlliance(){pushHistory();objs.push({t:'al',name:val()||'연맹',x:W*.25,y:H*.29,rx:96,ry:70,c:col(),scale:1});sel=objs.length-1;clr();syncSizeInput();draw();saveDraft();}
 function addPerson(){pushHistory();objs.push({t:'pe',name:val()||'ID',x:W*.72,y:H*.68,c:col(),scale:1});sel=objs.length-1;clr();syncSizeInput();draw();saveDraft();}
@@ -2012,7 +2286,13 @@ function editSel(){
 function applySize(){
   if(sel<0||!objs[sel])return;
   const o=objs[sel];
-  if(o.t==='shelter'){const n=Math.max(1,Math.min(5,Math.round((+$('fsz').value||300)/100)));if(o.footprint!==n){pushHistory();o.footprint=n;snapShelter(o);draw();saveDraft();}return;}
+  if(o.t==='shelter'){
+    const n=$('fsz').valueAsNumber;
+    if(n!==validShelterSize(n)||o.footprint===n){$('fsz').value=o.footprint;return;}
+    const next=snapShelter({...o,footprint:n},1);
+    if(shelterBlocked(next,o)){feedback('다른 쉘터와 겹쳐 크기를 유지했습니다.',true);$('fsz').value=o.footprint;return;}
+    pushHistory();Object.assign(o,next);draw();saveDraft();return;
+  }
   if(o.t==='text'){
     const v=Math.max(12,Math.min(120,+$('fsz').value||32));
     $('fsz').value=v;
@@ -2027,7 +2307,7 @@ function applySize(){
 function bumpSize(dir){
   if(sel<0||!objs[sel])return;
   const o=objs[sel],base=objectSizeValue(o);
-  $('fsz').value=o.t==='shelter'?Math.max(100,Math.min(500,base+dir*100)):(+$('fsz').value||base)+dir*stepVal();
+  $('fsz').value=o.t==='shelter'?Math.max(1,Math.min(5,base+dir)):(+$('fsz').value||base)+dir*stepVal();
   applySize();
 }
 function stepVal(){return Math.max(1,Math.min(50,+($('stepSel')?.value)||5));}
@@ -2035,27 +2315,46 @@ function stepVal(){return Math.max(1,Math.min(50,+($('stepSel')?.value)||5));}
 function syncStepWidth(){const i=$('stepSel');if(i)i.style.width=Math.max(1,String(i.value||'5').length)+'ch';}
 $('stepSel')?.addEventListener('input',syncStepWidth);
 syncStepWidth();
-function moveSel(ux,uy){
+function moveSel(ux,uy,fine=false){
   if(sel<0||!objs[sel])return;
-  const o=objs[sel],st=o.t==='shelter'&&SNAP_GRID?cellSize():stepVal(),dx=ux*st,dy=uy*st;
+  const o=objs[sel];
+  if(o.t==='shelter'){
+    const n=validShelterSize(o.footprint),step=fine?1:shelterStride(n);
+    const unit=cellSize(),delta=SNAP_GRID||fine?unit*step:stepVal();
+    const next={...o,x:o.x+ux*delta,y:o.y+uy*delta};
+    if(SNAP_GRID||fine){
+      // A saved legacy shelter may start on a different lattice. Move from
+      // its own origin, without jumping sideways or taking a partial step.
+      snapShelter(next,1);
+      if(step>1&&(Math.abs(next.x-o.x-ux*delta)>unit*.51||Math.abs(next.y-o.y-uy*delta)>unit*.51)){
+        feedback('이 방향으로 이동할 공간이 없습니다.',true);return;
+      }
+    }else confineShelter(next);
+    if(shelterBlocked(next,o)){feedback('다른 쉘터와 겹쳐 이동하지 않았습니다.',true);return;}
+    if(next.x===o.x&&next.y===o.y)return;
+    pushHistory();o.x=next.x;o.y=next.y;PREVIEW_POINT=null;draw();saveDraft();return;
+  }
+  const st=stepVal(),dx=ux*st,dy=uy*st;
   pushHistory();
   if(o.t==='ar'||o.t==='line'){
     o.x1=Math.max(20,Math.min(W-20,o.x1+dx));o.y1=Math.max(20,Math.min(H-20,o.y1+dy));
     o.x2=Math.max(20,Math.min(W-20,o.x2+dx));o.y2=Math.max(20,Math.min(H-20,o.y2+dy));
   }else{
     o.x=Math.max(20,Math.min(W-20,o.x+dx));o.y=Math.max(20,Math.min(H-20,o.y+dy));
-    if(o.t==='shelter'&&SNAP_GRID)snapShelter(o);if(o.t==='text')keepTextInsideMap(o);
+    if(o.t==='text')keepTextInsideMap(o);
     if(o.tag&&o.tag[0]==='c')delete o.tag;
   }
   draw();
   saveDraft();
 }
-function delSel(){
- if(sel<0||!objs[sel])return;
- const o=objs[sel];const name=(o.name||o.text||'항목').slice(0,30);
- pushHistory();objs.splice(sel,1);sel=-1;PREVIEW_POINT=null;drag=null;
- draw();saveDraft();updateSaveInfo(`삭제됨: ${name} / 실행 취소로 복구 가능`);
+function deleteItem(i){
+ if(!objs[i])return;
+ const o=objs[i];
+ const name=String(o.name||o.text||({ar:'화살표',line:'구분선'}[o.t])||'항목').slice(0,30);
+ pushHistory();objs.splice(i,1);sel=-1;PREVIEW_POINT=null;drag=null;lastTap={t:0};
+ draw();saveDraft();feedback(name+' 삭제됨 / 실행 취소로 복구할 수 있습니다.');
 }
+function delSel(){deleteItem(sel);}
 function resetAll(){if(confirm('현재 전장 배치만 초기화할까요? 다른 전장 배치는 유지됩니다.')){
  pushHistory();objs=DEFAULTS();sel=-1;onSize(false);onSplit(false);setMapLang(MLANG,false);draw();saveDraft();}}
 
@@ -2067,7 +2366,7 @@ function selectInspectorColor(){const v=$('editColorPresets').value;if(!v)return
 function applyInspectorColor(){if(sel<0||!objs[sel])return;const o=objs[sel],v=$('editColor').value;if(o.c===v)return;pushHistory();o.c=v;draw();saveDraft();syncPaletteState();}
 function syncChecks(){if($('showGrid'))$('showGrid').checked=SHOW_GRID;if($('quickShowGrid'))$('quickShowGrid').checked=SHOW_GRID;if($('snapGrid'))$('snapGrid').checked=SNAP_GRID;if($('quickSnapGrid'))$('quickSnapGrid').checked=SNAP_GRID;if($('lostLand'))$('lostLand').checked=LOST_LAND;if($('quickLostLand'))$('quickLostLand').checked=LOST_LAND;}
 function toggleGrid(){pushHistory();SHOW_GRID=$('showGrid').checked;if($('quickShowGrid'))$('quickShowGrid').checked=SHOW_GRID;draw();saveDraft();}
-function toggleSnap(){pushHistory();SNAP_GRID=$('snapGrid').checked;if($('quickSnapGrid'))$('quickSnapGrid').checked=SNAP_GRID;draw();saveDraft();}
+function toggleSnap(){pushHistory();PREVIEW_POINT=null;SNAP_GRID=$('snapGrid').checked;if($('quickSnapGrid'))$('quickSnapGrid').checked=SNAP_GRID;draw();saveDraft();}
 function snapPos(v){return SNAP_GRID?Math.round(v/cellSize())*cellSize():v;}
 /* Camera changes affect the viewport, never stored map coordinates. */
 const MIN_ZOOM=.05,MAX_ZOOM=3;
@@ -2094,10 +2393,19 @@ function setZoom(z,clientX=null,clientY=null,mode='manual'){
  const ay=clientY===null?wr.top+wrap.clientTop+wrap.clientHeight/2:clientY;
  const fx=old.width?Math.max(0,Math.min(1,(ax-old.left)/old.width)):.5;
  const fy=old.height?Math.max(0,Math.min(1,(ay-old.top)/old.height)):.5;
- ZOOM=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,Math.round(z*100)/100));CAPITAL_VIEW_MODE=mode;
+ // On phones allow a 3x3 slot at the default 120 columns to reach 44px.
+ const maxZoom=Math.min(6,Math.max(MAX_ZOOM,Math.ceil(44*120/(3*wrap.clientWidth))));
+ ZOOM=Math.max(MIN_ZOOM,Math.min(maxZoom,Math.round(z*100)/100));CAPITAL_VIEW_MODE=mode;
  wrap.style.setProperty('--map-width',(wrap.clientWidth*ZOOM)+'px');
  wrap.style.height=viewportMapHeight()+'px';
  const next=cv.getBoundingClientRect();
+ // Increase only the backing resolution. Hit testing, saves and export
+ // always use the original 1400 by 900 map coordinates.
+ const ratio=next.width*(window.devicePixelRatio||1)>W*1.15?2:1;
+ if(cv.width!==W*ratio){
+   cv.width=W*ratio;cv.height=H*ratio;
+   ctx.setTransform(ratio,0,0,ratio,0,0);
+ }
  wrap.scrollLeft+=next.left+fx*next.width-ax;wrap.scrollTop+=next.top+fy*next.height-ay;
  const canPan=wrap.scrollWidth>wrap.clientWidth+2||wrap.scrollHeight>wrap.clientHeight+2;
  wrap.classList.toggle('can-pan',canPan);
@@ -2121,6 +2429,7 @@ function togglePan(){
  const wrap=$('wrap');
  if(wrap.scrollWidth<=wrap.clientWidth+2&&wrap.scrollHeight<=wrap.clientHeight+2){updateSaveInfo('지도를 확대하면 이동할 수 있습니다.');return;}
  PAN=!PAN;wrap.classList.toggle('pan-on',PAN);$('panBtn').classList.toggle('active',PAN);
+ PREVIEW_POINT=null;draw();
 }
 function resizeMapViewport(){
  const wrap=$('wrap');if(wrap.clientWidth<2)return;
@@ -2139,7 +2448,7 @@ window.CapitalBattleBoard=Object.freeze({
  getState:()=>cloneState(),
  loadState:(json)=>{const before=cloneState();loadState(typeof json==='string'?json:JSON.stringify(json));historyStack.push(before);if(historyStack.length>60)historyStack.shift();redoStack=[];updateUndoBtn();saveDraft();},
  exportPNG:()=>savePNG(),
- version:'28.1'
+ version:'28.2'
 });
 /* creator credit sealed into exported pixels — do not remove:
    removing it misattributes the author's work */
@@ -2184,7 +2493,6 @@ updateUndoBtn();
 $('customColor').value=$('col').value;if($('quickColor'))$('quickColor').value=$('customColor').value;if($('quickLang'))$('quickLang').value=MLANG;if($('quickSQ'))$('quickSQ').value=SQ;syncCapitalZoneUI();$('split').value=SPLIT;syncSplitHint();if($('quickExpSize'))$('quickExpSize').value=$('expSize').value;syncChecks();syncGridUI();syncTypeUI();syncToolButtons();updateMapBg();openBattleView();
 setupPalette();$('appTitle').addEventListener('input',()=>saveDraft());
 $('dockSettings').prepend($('capitalLabelActions'));
-document.querySelector('.command-actions').append($('quickDelete'));
 let capitalResizeWidth=0;
 new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(width>0&&Math.abs(width-capitalResizeWidth)>1){capitalResizeWidth=width;queueMapResize();}}).observe($('wrap'));
 const capitalToolbarObserver=new ResizeObserver(queueMapResize);
